@@ -16,10 +16,11 @@
  * real `<code>` now rather than something `mdInline()` had to be asked to
  * make one.
  */
-import type { ReactNode, CSSProperties } from 'react'
-import { Column } from '@tiagopedras/tenon'
+import type { ReactNode } from 'react'
+import { BoardView, Column } from '@tiagopedras/tenon'
+import type { BoardColumnConfig } from '@tiagopedras/tenon'
 import {
-  TasksFinishedColumn, WrittenReportsColumn, type ReportsColumnsProps,
+  tasksFinishedColumn, writtenReportsColumn, type ReportsColumnsProps,
 } from './ReportsColumns'
 
 /* A body a section builder already rendered — `{ html, n, filters, sort }`
@@ -91,41 +92,63 @@ export interface OverviewViewProps {
   reports: ReportsColumnsProps | null
 }
 
-/* Tasks finished leads the row, then three reference columns, each on its own
-   track with a 380px floor. The row fills the window at desktop width and
-   scrolls sideways below the floor (and snaps one column per screen on a phone,
-   see board.css). Context moved to the Memory page, so nothing else shares the
-   row.
+/* Overview's row and the Reports page are one `BoardView` each, drawn locked
+   and in `fill` layout: nothing on them is dragged, and the columns share the
+   window's width by their `grow`, stop at their floors and scroll sideways
+   under them, a column to a screen below 768px. The board is given no items,
+   since every column brings its own body. */
+const noItems: never[] = []
+const noKey = () => ''
+const noMove = () => false
 
-   Tasks finished is two reference columns wide, exactly: 380 twice plus the
-   14px gap between them, so it lines up with the pairs beside it. It grows
-   twice as fast too, 2fr against their 1fr. */
-const REF_TRACK = { css: 'minmax(380px,1fr)', min: 394 }
-const FINISHED_TRACK = { css: 'minmax(774px,2fr)', min: 788 }
+/* A reference section as a column of the row: the same title and hint every
+   one has always had, and the body, count, sort and open state the section
+   builder returned. */
+function refColumn(key: string, label: string, description: ReactNode, body: SectionBody & { open: boolean }): BoardColumnConfig {
+  return {
+    key,
+    label,
+    description,
+    count: body.count != null ? body.count : null,
+    sort: body.sort ?? (body.sortHTML ? <span dangerouslySetInnerHTML={{ __html: body.sortHTML }} /> : null),
+    filters: body.filters ?? (body.filtersHTML ? <span dangerouslySetInnerHTML={{ __html: body.filtersHTML }} /> : null),
+    className: 'refcol prose',
+    collapsible: true,
+    collapseKey: 'ov:' + label,
+    open: body.open,
+    body: body.body ?? <span dangerouslySetInnerHTML={{ __html: body.bodyHTML ?? '' }} />,
+  }
+}
+
+function FillRow({ columns }: { columns: BoardColumnConfig[] }) {
+  return (
+    <BoardView
+      layout="fill"
+      locked
+      columnTitleAs="h3"
+      columns={columns}
+      items={noItems}
+      getKey={noKey}
+      getColumn={noKey}
+      onMove={noMove}
+    />
+  )
+}
 
 export function OverviewView(props: OverviewViewProps) {
   const { bigRocks, thisWeek, quickWins, reports } = props
   /* What got done is the thing to read before picking up anything else, so it
      leads, and the row runs backwards through the week from there. */
-  const tracks = reports ? [FINISHED_TRACK] : []
-  tracks.push(REF_TRACK, REF_TRACK, REF_TRACK)
-  const gridStyle: CSSProperties = {
-    gridTemplateColumns: tracks.map(t => t.css).join(' '),
-    minWidth: tracks.reduce((n, t) => n + t.min, 0) + 'px',
-  }
-
+  const columns: BoardColumnConfig[] = []
+  if (reports) columns.push(tasksFinishedColumn(reports))
+  columns.push(
+    refColumn('big-rocks', 'Big rocks', 'High impact, L effort. Needs protected time.', bigRocks),
+    refColumn('this-week', 'This week', <>Everything tagged <code>week</code>, soonest first.</>, thisWeek),
+    refColumn('quick-wins', 'Quick wins', <>Yours to do: meeting agendas, <code>effort:S</code> and written messages.</>, quickWins),
+  )
   return (
     <>
-      <div className="lists split" style={gridStyle}>
-        {reports ? <TasksFinishedColumn {...reports} /> : null}
-        <Section title="Big rocks" hint="High impact, L effort. Needs protected time."
-          body={bigRocks} collapsible collapseKey="ov:Big rocks" open={bigRocks.open} />
-        <Section title="This week" hint={<>Everything tagged <code>week</code>, soonest first.</>}
-          body={thisWeek} collapsible collapseKey="ov:This week" open={thisWeek.open} />
-        <Section title="Quick wins"
-          hint={<>Yours to do: meeting agendas, <code>effort:S</code> and written messages.</>}
-          body={quickWins} collapsible collapseKey="ov:Quick wins" open={quickWins.open} />
-      </div>
+      <FillRow columns={columns} />
       <ListNote />
     </>
   )
@@ -138,20 +161,10 @@ export interface ReportsViewProps {
   reports: ReportsColumnsProps | null
 }
 
-/* Written reports alone: a reading width and no more. */
-const WRITTEN_TRACK = { css: 'minmax(420px,600px)', min: 434 }
-
+/* Written reports alone: a reading width and no more, 420px to 600px. */
 export function ReportsView({ reports }: ReportsViewProps) {
   if (!reports) return null
-  const gridStyle: CSSProperties = {
-    gridTemplateColumns: WRITTEN_TRACK.css,
-    minWidth: WRITTEN_TRACK.min + 'px',
-  }
-  return (
-    <div className="lists split" style={gridStyle}>
-      <WrittenReportsColumn {...reports} />
-    </div>
-  )
+  return <FillRow columns={[{ ...writtenReportsColumn(reports), minWidth: '420px' }]} />
 }
 
 /* ---- Matrix ---- */

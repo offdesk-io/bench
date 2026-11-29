@@ -161,20 +161,20 @@ await new Promise(r => setTimeout(r, 700))
 /* ---- Tasks finished leads Overview's row ---- */
 
 check('Tasks finished leads the Overview row', await evalJS(`(() => {
-  const t = [...document.querySelectorAll('.lists.split .tenon-column .tenon-column__head h3')].map(h => h.textContent);
+  const t = [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent);
   return t[0];
 })()`) === 'Tasks finished', await evalJS(`
-  [...document.querySelectorAll('.lists.split .tenon-column .tenon-column__head h3')].map(h => h.textContent).join('|')`))
+  [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent).join('|')`))
 
 check('the counted head says how many the window holds', await evalJS(`(() => {
-  const c = [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
+  const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
   return c.querySelector('.tenon-column__head-end .tenon-column__count')?.textContent;
 })()`) === '3', await evalJS(`(() => {
-  const c = [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
+  const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
   return c.querySelector('.tenon-column__head-end .tenon-column__count')?.textContent;
 })()`))
 
-const countedCol = `[...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished')`
+const countedCol = `[...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished')`
 
 check('the window picker is in the counted column’s head, not its body', await evalJS(`
   !!${countedCol}.querySelector('.tenon-column__head #reportWindow') &&
@@ -305,7 +305,7 @@ await new Promise(r => setTimeout(r, 400))
 await evalJS(`state.view = 'reports'; renderView()`)
 await new Promise(r => setTimeout(r, 700))
 check('Reports holds the written reports only, with no Tasks finished panel', await evalJS(`
-  [...document.querySelectorAll('.lists.split .tenon-column .tenon-column__head h3')].map(h => h.textContent).join('|')
+  [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent).join('|')
 `) === 'Written reports' && await evalJS(`!document.querySelector('#reportWindow, #countedOut')`))
 
 check('every report in the folder gets a row', await evalJS(`
@@ -391,7 +391,7 @@ check('the counted lead counts the three real ones and leaves the two out', awai
 `), await evalJS(`(document.body.innerText.replace(/\\s+/g,' ').match(/\\d+ tasks? finished across \\d+ categor\\w+/) || ['—'])[0]`))
 
 check('and neither shows up in the list of what was finished', await evalJS(`
-  !/Called off|No longer relevant/.test(document.querySelector('.lists.split')?.innerText || '')
+  !/Called off|No longer relevant/.test(document.querySelector('.tenon-board')?.innerText || '')
 `))
 
 /* ---- the point of the second guard ---- */

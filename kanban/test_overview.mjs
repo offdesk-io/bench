@@ -120,17 +120,18 @@ await evalJS(`state.view = 'overview'; renderView()`)
 /* ---- the shell: Tasks finished, then three columns, in reading order ---- */
 
 check('the four columns are drawn, in reading order', await evalJS(`
-  [...document.querySelectorAll('.lists.split .tenon-column h3')].map(h => h.textContent).join('|')
+  [...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')
 `) === 'Tasks finished|Big rocks|This week|Quick wins',
-  await evalJS(`[...document.querySelectorAll('.lists.split .tenon-column h3')].map(h => h.textContent).join('|')`))
+  await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
 
-check('the split grid carries four tracks', await evalJS(`
-  (document.querySelector('.lists.split').style.gridTemplateColumns.match(/minmax/g) || []).length
-`) === 4, await evalJS(`document.querySelector('.lists.split').style.gridTemplateColumns`))
-
-check('and the row is as wide as the four tracks it holds', await evalJS(`
-  document.querySelector('.lists.split').style.minWidth
-`) === (788 + 394 * 3) + 'px', await evalJS(`document.querySelector('.lists.split').style.minWidth`))
+/* The row is Tenon's fill board: four columns, sharing the width by their grow. */
+await evalJS(`window.__cols = () => [...document.querySelectorAll('.tenon-board--fill > .tenon-column')]`)
+check('the row is a fill board of four columns', await evalJS(`
+  __cols().length === 4 && getComputedStyle(document.querySelector('.tenon-board--fill')).display === 'flex'
+`))
+check('and Tasks finished grows twice as fast as a reference column', await evalJS(`
+  __cols().map(c => getComputedStyle(c).flexGrow).join(',')
+`) === '2,1,1,1', await evalJS(`__cols().map(c => getComputedStyle(c).flexGrow).join(',')`))
 
 /* Context lives on the Memory page and Delegate to Claude is not drawn. */
 check('Overview has no Context column and no Delegate to Claude panel', await evalJS(`
@@ -142,19 +143,20 @@ check('Written reports is not here, it has the Reports page', await evalJS(`
 `))
 
 /* Two reference columns and the gap between them, so the wide column lines up
-   with the pair beside it rather than being merely bigger than them. */
-check('Tasks finished leads the row at exactly two reference columns wide', await evalJS(`
-  document.querySelector('.lists.split').style.gridTemplateColumns.split(') ')[0] + ')'
-`) === 'minmax(774px, 2fr)', await evalJS(`document.querySelector('.lists.split').style.gridTemplateColumns`))
+   with the pair beside it when the row is down to its floors. */
+check('Tasks finished stops at two reference floors and the gap between them', await evalJS(`
+  (() => { const w = __cols().map(c => parseFloat(getComputedStyle(c).minWidth));
+    return w[0] === 2 * w[1] + 16 && w[1] === w[2] && w[2] === w[3] && w[1] > 300 })()
+`), await evalJS(`__cols().map(c => getComputedStyle(c).minWidth).join(',')`))
 
 check('a hint with a tag in it renders the tag as code, not literal backticks', await evalJS(`
-  document.querySelector('.lists.split .tenon-column:nth-child(3) .tenon-column__desc code')?.textContent
-`) === 'week', await evalJS(`document.querySelector('.lists.split .tenon-column:nth-child(3) .tenon-column__desc')?.innerHTML`))
+  document.querySelector('.tenon-board .tenon-column:nth-child(3) .tenon-column__desc code')?.textContent
+`) === 'week', await evalJS(`document.querySelector('.tenon-board .tenon-column:nth-child(3) .tenon-column__desc')?.innerHTML`))
 
 /* ---- each section counts what it holds ---- */
 
 const countOf = title => evalJS(`(() => {
-  const h = [...document.querySelectorAll('.lists.split .tenon-column h3')].find(h => h.textContent === ${JSON.stringify(title)});
+  const h = [...document.querySelectorAll('.tenon-board .tenon-column h3')].find(h => h.textContent === ${JSON.stringify(title)});
   return h?.closest('.tenon-column')?.querySelector('.tenon-column__head-end .tenon-column__count')?.textContent;
 })()`)
 
@@ -167,7 +169,7 @@ check('Quick wins counts the message task and the small one', await countOf('Qui
 /* ---- Tasks finished, the lead column of the row ---- */
 
 check('Tasks finished carries the window picker in its head', await evalJS(`(() => {
-  const c = [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
+  const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
   return !!c?.querySelector('summary #reportWindow');
 })()`))
 /* The report columns carry `.reportsview`, which styles the folds inside the
@@ -176,13 +178,13 @@ check('Tasks finished carries the window picker in its head', await evalJS(`(() 
    second chevron on a line of its own. They are scoped under `.tenon-column__body` now,
    so the head is the same object as any other column's. */
 check('and its head is drawn exactly like a reference column\'s', await evalJS(`(() => {
-  const at = t => [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === t);
+  const at = t => [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === t);
   const shape = el => { const s = el.querySelector('summary'), cs = getComputedStyle(s);
     return [cs.fontSize, cs.padding, getComputedStyle(s, '::before').content,
             s.querySelectorAll('.tenon-column__chevron').length].join('/') };
   return shape(at('Tasks finished')) === shape(at('Big rocks')) ? 'same' : shape(at('Tasks finished')) + ' vs ' + shape(at('Big rocks'));
 })()`) === 'same', await evalJS(`(() => {
-  const at = t => [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === t);
+  const at = t => [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === t);
   const s = at('Tasks finished').querySelector('summary'), cs = getComputedStyle(s);
   return cs.fontSize + '/' + getComputedStyle(s, '::before').content;
 })()`))
@@ -190,11 +192,11 @@ check('and its head is drawn exactly like a reference column\'s', await evalJS(`
 /* The head, used the way every other column on this row uses it: a count of
    the thing the column holds, and one line saying what that is. */
 check('and a count and a description, like every other column here', await evalJS(`(() => {
-  const c = [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
+  const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
   return c.querySelector('.tenon-column__head-end .tenon-column__count')?.textContent + '|' +
     (c.querySelector('.tenon-column__desc')?.textContent || '').slice(0, 24);
 })()`) === '0|Everything ticked off in', await evalJS(`(() => {
-  const c = [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
+  const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
   return c.querySelector('.tenon-column__head-end .tenon-column__count')?.textContent + '|' + c.querySelector('.tenon-column__desc')?.textContent;
 })()`))
 /* ---- Written reports, on the Reports page ---- */
@@ -205,13 +207,13 @@ check('Reports is a tab right after Overview and #reports opens it', await evalJ
   state.view === 'reports' && /reports/.test(location.hash)
 `), await evalJS(`location.hash`))
 check('the Reports page draws Written reports alone, with no Tasks finished', await evalJS(`
-  [...document.querySelectorAll('.lists.split .tenon-column h3')].map(h => h.textContent).join('|')
-`) === 'Written reports', await evalJS(`[...document.querySelectorAll('.lists.split .tenon-column h3')].map(h => h.textContent).join('|')`))
+  [...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')
+`) === 'Written reports', await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
 check('and no charts panel: no window picker, no completed-by-bucket report', await evalJS(`
   !document.querySelector('#lists #reportWindow') 
 `))
 check('Written reports folds on the same key the other six use', await evalJS(`(() => {
-  const c = [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Written reports');
+  const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Written reports');
   return c?.tagName === 'DETAILS' && c.dataset.columnCollapse === 'ov:Written reports';
 })()`))
 
@@ -228,12 +230,12 @@ check('the long message is clamped and marked capped by measuring the real box, 
 /* ---- collapsing a section persists, the same way it always has ---- */
 
 const bigRocksDetails = () => evalJS(`
-  [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Big rocks')?.tagName
+  [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Big rocks')?.tagName
 `)
 check('a section is a <details>, open by default', await bigRocksDetails() === 'DETAILS')
 
 await evalJS(`(() => {
-  const d = [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Big rocks');
+  const d = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Big rocks');
   d.open = false;
   d.dispatchEvent(new Event('toggle'));
 })()`)
@@ -244,7 +246,7 @@ check('shutting one writes it to the same key Overview has always used', await e
 
 await evalJS(`state.view = 'board'; renderView(); state.view = 'overview'; renderView()`)
 check('and it stays shut across a re-render', await evalJS(`(() => {
-  const d = [...document.querySelectorAll('.lists.split .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Big rocks');
+  const d = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Big rocks');
   return d.open === false;
 })()`))
 
@@ -254,7 +256,7 @@ await evalJS(`localStorage.removeItem('bench-overview-closed')`)
 /* ---- Quick wins' own sort control ---- */
 
 check('Quick wins carries its own sort toggle, not the board\'s', await evalJS(`
-  !!document.querySelector('.lists.split .tenon-column:nth-child(4) [data-quicksort]')
+  !!document.querySelector('.tenon-board .tenon-column:nth-child(4) [data-quicksort]')
 `))
 
 /* ---- the cards: Tenon's Card, with the attributes the delegated listener reads ---- */
@@ -265,10 +267,10 @@ check('Quick wins carries its own sort toggle, not the board\'s', await evalJS(`
    attribute, read by the one listener on #lists. */
 /* The file's own \`id:\` tokens are not honoured at load, so a card is found by
    its title rather than by an id the fixture wrote. */
-await evalJS(`window.__ref = t => [...document.querySelectorAll('.lists.split article.ref')]
+await evalJS(`window.__ref = t => [...document.querySelectorAll('.tenon-board article.ref')]
   .find(a => a.querySelector('.reftitle')?.textContent === t)`)
 check('a reference card is a Tenon card that keeps the ref class', await evalJS(`
-  !!document.querySelector('.lists.split article.tenon-card.ref[style*="--bc"]')
+  !!document.querySelector('.tenon-board article.tenon-card.ref[style*="--bc"]')
 `))
 check('its tick box is Tenon\'s checkbox, unticked', await evalJS(`(() => {
   const b = __ref('Ship the redesign')?.querySelector('input.tenon-card__tick');
@@ -283,10 +285,10 @@ check('where it lives is spelled out under the title', await evalJS(`
 check('This week offers Not this week', await evalJS(`
   __ref('Standup notes')?.querySelector('.tenon-card__dismiss')?.textContent
 `) === 'Not this week')
-await evalJS(`window.__quickDismiss = () => [...document.querySelectorAll('.lists.split .tenon-card__dismiss')]
+await evalJS(`window.__quickDismiss = () => [...document.querySelectorAll('.tenon-board .tenon-card__dismiss')]
   .find(b => b.textContent === 'Dismiss')`)
 check('Quick wins offers Dismiss, and says what was left out', await evalJS(`
-  !!__quickDismiss() && !!document.querySelector('.lists.split .refheld, .lists.split .refgroup')
+  !!__quickDismiss() && !!document.querySelector('.tenon-board .refheld, .tenon-board .refgroup')
 `))
 
 /* Dismissing is a preference about the list, kept in localStorage, and the
@@ -295,13 +297,13 @@ check('Quick wins offers Dismiss, and says what was left out', await evalJS(`
 await evalJS(`__quickDismiss().click()`)
 await new Promise(r => setTimeout(r, 150))
 check('Dismiss takes the card out and says how many are dismissed', await evalJS(`
-  /^1 dismissed\\./.test(document.querySelector('.lists.split .refmore')?.textContent || '') &&
-  !!document.querySelector('.lists.split [data-quickrestore]')
+  /^1 dismissed\\./.test(document.querySelector('.tenon-board .refmore')?.textContent || '') &&
+  !!document.querySelector('.tenon-board [data-quickrestore]')
 `))
-await evalJS(`document.querySelector('.lists.split [data-quickrestore]').click()`)
+await evalJS(`document.querySelector('.tenon-board [data-quickrestore]').click()`)
 await new Promise(r => setTimeout(r, 150))
 check('and Show them again puts it back', await evalJS(`
-  !document.querySelector('.lists.split [data-quickrestore]') && !!__quickDismiss()
+  !document.querySelector('.tenon-board [data-quickrestore]') && !!__quickDismiss()
 `))
 /* This tab is locked, so a tick reaches setDone() and writes nothing: the card
    stays open and unticked, which is also what a controlled box does when the
@@ -347,7 +349,7 @@ check('a sub-step card sends its line, zero included, from the tick and Not this
 
 /* ---- delegation still opens a card from a React-rendered section ---- */
 
-await evalJS(`document.querySelector('.lists.split [data-open]').click()`)
+await evalJS(`document.querySelector('.tenon-board [data-open]').click()`)
 await new Promise(r => setTimeout(r, 400))
 check('clicking a card opens it, the same #lists delegation every other view uses', await evalJS(`
   !!document.querySelector('#drawer:not(.hidden)')

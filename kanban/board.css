@@ -1030,7 +1030,7 @@
       background:color-mix(in srgb, var(--tenon-background-accent) 10%, var(--tenon-background-raised))}
   }
   @media (max-width:640px){
-    .board, .lists.split, .lists.mview, .lists.pview{
+    .board, .lists.mview, .lists.pview{
       grid-template-columns:none !important; min-width:0 !important;
       grid-auto-flow:column; grid-auto-columns:calc(100vw - 32px);
       /* main's right padding is not part of what it scrolls, so without this
@@ -1038,7 +1038,7 @@
       width:max-content; padding-inline-end:16px;
     }
     main{scroll-snap-type:x mandatory; scroll-padding-inline:16px}
-    :is(.board, .lists.split, .lists.mview, .lists.pview) > .tenon-column{scroll-snap-align:start}
+    :is(.board, .lists.mview, .lists.pview) > .tenon-column{scroll-snap-align:start}
   }
   /* One column, three views. Board, Plans and Execution all draw colHTML()
      (09-columns.js), so a column is the same object wherever it appears: one
@@ -1162,14 +1162,10 @@
   /* CSS columns rather than grid: sections are wildly different heights, and
      columns pack them without leaving the row-sized gaps a grid would. */
   .lists{columns:2; column-gap:12px; max-width:1180px}
-  /* Overview puts every section in its own column, like the board. It never
-     stacks: when the window is narrow the row scrolls sideways instead. */
-  .lists.split{
-    columns:auto; max-width:none; display:grid; align-items:start; gap:14px;
-    grid-template-columns:repeat(var(--refcols,4), minmax(380px,1fr));
-    min-width:calc(var(--refcols,4) * 394px);
-  }
-  .lists.split .tenon-column{margin:0}
+  /* Overview's row and the Reports page are Tenon BoardViews in fill layout
+     (kanban/ui/SectionsView.tsx), which sets the columns' widths, the gap, the
+     sideways scroll and the phone snap. Written reports stops at a reading width. */
+  .tenon-board--fill > #writtenCol{max-width:600px}
   /* Matrix pairs the nine cells with the dependency chain beside them. The grid
      keeps the room it needs and the chain takes a fixed reading width, rather
      than the two splitting the window evenly. */
@@ -1452,12 +1448,9 @@
   .reportsview .err{background:var(--tenon-background-error-subtle); color:var(--tenon-text-error); padding:11px 13px; border-radius:var(--tenon-radius-md); font-size: var(--tenon-typography-size-sm)}
 
   /* The two report columns had a grid of their own, `.lists.rview`, while they
-     were a tab. They are the last two columns of `.lists.split` since
-     19 Sep 2026 and their track widths moved with them, into
-     `OverviewView` (kanban/ui/SectionsView.tsx) beside the four they now sit
-     next to — the same floors, for the same reasons: the counted one needs a
-     bar and four numbers on a row without either crowding the other, the
-     written one wants a reading width and no more. */
+     were a tab. Their widths are column configs now (`tasksFinishedColumn` and
+     `writtenReportsColumn` in kanban/ui/ReportsColumns.tsx), and Written
+     reports' reading width is the `#writtenCol` rule above. */
 
   /* ---------- plans ----------
      Read left to right as the life of one task through the nightly agent:

@@ -34,7 +34,8 @@
  * `Markdown` draws them (InlineMd.tsx), since 26 Sep 2026.
  */
 import type { ReactNode } from 'react'
-import { Alert, Column, Spinner } from '@tiagopedras/tenon'
+import { Alert, Spinner } from '@tiagopedras/tenon'
+import type { BoardColumnConfig } from '@tiagopedras/tenon'
 import { InlineMd } from './InlineMd'
 import {
   CompletedByCategory, RecentAccomplishments, WeeklyTrend,
@@ -121,47 +122,50 @@ function WrittenRow(props: { report: WrittenReport; onOpen: () => void }) {
    `kanban/js/09-columns.js` already cancels the fold for any button, select,
    input, label or link inside a column's own head, which is the same guard
    Quick wins' sort toggle has always relied on. */
-export function TasksFinishedColumn(props: ReportsColumnsProps) {
+/* Both are column configs for the Overview row's BoardView (SectionsView.tsx),
+   which draws the head, the fold and the body, rather than components of their own. */
+export function tasksFinishedColumn(props: ReportsColumnsProps): BoardColumnConfig {
   const { windows, window: current, onWindow, range, completed, recent, trend } = props
-  return (
-    <Column
-      titleAs="h3"
-      title="Tasks finished"
-      className="reportsview prose"
-      collapsible
-      collapseKey="ov:Tasks finished"
-      open={props.finishedOpen}
+  return {
+      key: 'finished',
+      label: 'Tasks finished',
+      className: 'reportsview prose',
+      collapsible: true,
+      collapseKey: 'ov:Tasks finished',
+      open: props.finishedOpen,
+      /* Two reference columns wide, exactly: two floors and the board's gap
+         between them, so it lines up with the pair beside it. It grows twice
+         as fast too. */
+      grow: 2,
+      minWidth: 'calc(var(--tenon-board-column-min) * 2 + var(--tenon-dimension-200))',
       /* The head says how many, the same as every column on this row that
          holds a countable thing — the three reports below it break that one
          number down by bucket, by task and by week, and none of them is the
          column's own figure. */
-      count={completed.total}
+      count: completed.total,
       /* One line saying what is in the column, like the four reference
          sections' hints. It replaced two paragraphs of the same grey type at
          the top of the body — what counts as finished, and how much of the
          window the archive covers — which said more about the data than the
          column needed to say before showing it. */
-      desc="Everything ticked off inside the window, by bucket, by task and by week."
-      filters={
+      description: 'Everything ticked off inside the window, by bucket, by task and by week.',
+      filters: (
         <span className="repwindow">
           <WindowPicker windows={windows} current={current} onPick={onWindow} />
           <span className="repdates" id="repDates">{range}</span>
         </span>
-      }
-      children={
-        <>
-          <div id="countedOut">
-            <CompletedByCategory {...completed} />
-            <RecentAccomplishments {...recent} />
-            <WeeklyTrend {...trend} />
-          </div>
-        </>
-      }
-    />
-  )
+      ),
+      body: (
+        <div id="countedOut">
+          <CompletedByCategory {...completed} />
+          <RecentAccomplishments {...recent} />
+          <WeeklyTrend {...trend} />
+        </div>
+      ),
+  }
 }
 
-export function WrittenReportsColumn(props: ReportsColumnsProps) {
+export function writtenReportsColumn(props: ReportsColumnsProps): BoardColumnConfig {
   const { written, writtenError, onOpen } = props
 
   let body: ReactNode
@@ -188,24 +192,22 @@ export function WrittenReportsColumn(props: ReportsColumnsProps) {
     ))
   }
 
-  return (
-    <Column
-      id="writtenCol"
-      titleAs="h3"
-      title="Written reports"
-      className="reportsview written prose"
-      collapsible
-      collapseKey="ov:Written reports"
-      open={props.writtenOpen}
-      // An empty count rather than a 0 that would be wrong for a second.
-      count={written === null ? '' : written.length}
-      desc={
-        <>
-          What moved and what it means, rather than what was ticked. Ask Claude for one and it
-          lands in the <code>data/reports/</code> folder.
-        </>
-      }
-      children={<div id="writtenOut">{body}</div>}
-    />
-  )
+  return {
+    key: 'written',
+    id: 'writtenCol',
+    label: 'Written reports',
+    className: 'reportsview written prose',
+    collapsible: true,
+    collapseKey: 'ov:Written reports',
+    open: props.writtenOpen,
+    // An empty count rather than a 0 that would be wrong for a second.
+    count: written === null ? '' : written.length,
+    description: (
+      <>
+        What moved and what it means, rather than what was ticked. Ask Claude for one and it
+        lands in the <code>data/reports/</code> folder.
+      </>
+    ),
+    body: <div id="writtenOut">{body}</div>,
+  }
 }
