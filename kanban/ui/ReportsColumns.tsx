@@ -5,9 +5,8 @@
  * in SectionsView.tsx), at twice a reference column's width, and Written
  * reports is the Reports tab on its own (`ReportsView`).
  *
- * Both are collapsible here, which they were not as a tab — every column on
- * Overview is, for the same reason: columns of prose open at once are a lot of
- * scrolling.
+ * Neither folds. They did from the tab's end until 29 Nov 2026, along with
+ * every other column on Overview, and the fold memory went with it.
  *
  * Both heads are the column head every other column on the row carries, using
  * the same slots for the same things. The count is how many tasks the window
@@ -72,10 +71,6 @@ export interface ReportsColumnsProps {
   written: WrittenReport[] | null
   writtenError?: { kind: 'stale-helper' | 'unreadable'; detail?: string } | null
   onOpen: (r: WrittenReport) => void
-  /** Whether each column is folded, the same per-column memory Overview's own
-   *  five keep under `bench-overview-closed`. */
-  finishedOpen?: boolean
-  writtenOpen?: boolean
 }
 
 /* A row of buttons rather than a dropdown: this governs every report in the
@@ -130,9 +125,7 @@ export function tasksFinishedColumn(props: ReportsColumnsProps): BoardColumnConf
       key: 'finished',
       label: 'Tasks finished',
       className: 'reportsview prose',
-      collapsible: true,
-      collapseKey: 'ov:Tasks finished',
-      open: props.finishedOpen,
+      collapsible: false,
       /* Two reference columns wide, exactly: two floors and the board's gap
          between them, so it lines up with the pair beside it. It grows twice
          as fast too. */
@@ -149,18 +142,18 @@ export function tasksFinishedColumn(props: ReportsColumnsProps): BoardColumnConf
          window the archive covers — which said more about the data than the
          column needed to say before showing it. */
       description: 'Everything ticked off inside the window, by bucket, by task and by week.',
-      filters: (
-        <span className="repwindow">
+      body: (
+        <>
+        <div className="repwindow">
           <WindowPicker windows={windows} current={current} onPick={onWindow} />
           <span className="repdates" id="repDates">{range}</span>
-        </span>
-      ),
-      body: (
+        </div>
         <div id="countedOut">
           <CompletedByCategory {...completed} />
           <RecentAccomplishments {...recent} />
           <WeeklyTrend {...trend} />
         </div>
+        </>
       ),
   }
 }
@@ -197,9 +190,7 @@ export function writtenReportsColumn(props: ReportsColumnsProps): BoardColumnCon
     id: 'writtenCol',
     label: 'Written reports',
     className: 'reportsview written prose',
-    collapsible: true,
-    collapseKey: 'ov:Written reports',
-    open: props.writtenOpen,
+    collapsible: false,
     // An empty count rather than a 0 that would be wrong for a second.
     count: written === null ? '' : written.length,
     description: (

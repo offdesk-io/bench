@@ -168,9 +168,12 @@ check('Quick wins counts the message task and the small one', await countOf('Qui
 
 /* ---- Tasks finished, the lead column of the row ---- */
 
-check('Tasks finished carries the window picker in its head', await evalJS(`(() => {
+check('Tasks finished carries the window picker first in its body', await evalJS(`(() => {
   const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
-  return !!c?.querySelector('summary #reportWindow');
+  const body = c?.querySelector('.tenon-column__body');
+  return !!body && body.querySelector('#reportWindow') !== null && !c.querySelector('summary #reportWindow') &&
+    body.querySelector('#reportWindow').closest('.repwindow') === body.querySelector('.repwindow') &&
+    body.querySelector('.repwindow').compareDocumentPosition(body.querySelector('#countedOut')) & Node.DOCUMENT_POSITION_FOLLOWING;
 })()`))
 /* The report columns carry `.reportsview`, which styles the folds inside the
    Completed report — and those rules caught the column's own head the moment
@@ -179,13 +182,13 @@ check('Tasks finished carries the window picker in its head', await evalJS(`(() 
    so the head is the same object as any other column's. */
 check('and its head is drawn exactly like a reference column\'s', await evalJS(`(() => {
   const at = t => [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === t);
-  const shape = el => { const s = el.querySelector('summary'), cs = getComputedStyle(s);
+  const shape = el => { const s = el.querySelector('.tenon-column__head'), cs = getComputedStyle(s);
     return [cs.fontSize, cs.padding, getComputedStyle(s, '::before').content,
             s.querySelectorAll('.tenon-column__chevron').length].join('/') };
   return shape(at('Tasks finished')) === shape(at('Big rocks')) ? 'same' : shape(at('Tasks finished')) + ' vs ' + shape(at('Big rocks'));
 })()`) === 'same', await evalJS(`(() => {
   const at = t => [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === t);
-  const s = at('Tasks finished').querySelector('summary'), cs = getComputedStyle(s);
+  const s = at('Tasks finished').querySelector('.tenon-column__head'), cs = getComputedStyle(s);
   return cs.fontSize + '/' + getComputedStyle(s, '::before').content;
 })()`))
 
@@ -212,9 +215,9 @@ check('the Reports page draws Written reports alone, with no Tasks finished', aw
 check('and no charts panel: no window picker, no completed-by-bucket report', await evalJS(`
   !document.querySelector('#lists #reportWindow') 
 `))
-check('Written reports folds on the same key the other six use', await evalJS(`(() => {
+check('Written reports has no fold control', await evalJS(`(() => {
   const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Written reports');
-  return c?.tagName === 'DETAILS' && c.dataset.columnCollapse === 'ov:Written reports';
+  return !!c && c.tagName !== 'DETAILS' && !c.querySelector('.tenon-column__chevron');
 })()`))
 
 await evalJS(`state.view = 'overview'; renderView()`)
@@ -227,31 +230,12 @@ check('the long message is clamped and marked capped by measuring the real box, 
   return msg.classList.contains('capped') && msg.scrollHeight > msg.clientHeight;
 })()`))
 
-/* ---- collapsing a section persists, the same way it always has ---- */
+/* ---- no column on Overview folds ---- */
 
-const bigRocksDetails = () => evalJS(`
-  [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Big rocks')?.tagName
-`)
-check('a section is a <details>, open by default', await bigRocksDetails() === 'DETAILS')
-
-await evalJS(`(() => {
-  const d = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Big rocks');
-  d.open = false;
-  d.dispatchEvent(new Event('toggle'));
-})()`)
-await new Promise(r => setTimeout(r, 150))
-check('shutting one writes it to the same key Overview has always used', await evalJS(`
-  JSON.parse(localStorage.getItem('bench-overview-closed') || '{}')['ov:Big rocks'] === true
+check('no Overview column is a <details> or carries a chevron', await evalJS(`
+  [...document.querySelectorAll('.tenon-board .tenon-column')].length >= 4 &&
+  [...document.querySelectorAll('.tenon-board .tenon-column')].every(c => c.tagName !== 'DETAILS' && !c.querySelector('.tenon-column__chevron'))
 `))
-
-await evalJS(`state.view = 'board'; renderView(); state.view = 'overview'; renderView()`)
-check('and it stays shut across a re-render', await evalJS(`(() => {
-  const d = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Big rocks');
-  return d.open === false;
-})()`))
-
-// Cleaned up so this suite leaves no mark on a machine it runs on twice.
-await evalJS(`localStorage.removeItem('bench-overview-closed')`)
 
 /* ---- Quick wins' own sort control ---- */
 

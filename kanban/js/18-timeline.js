@@ -690,10 +690,8 @@ function tlResizePointerDown(e, scroll){
    The five titles and hints that used to be built here — 'Big rocks', 'High
    impact, L effort...' and the rest — are hardcoded in SectionsView.tsx now,
    since none of the eight across all three views ever varies. What still
-   comes from here is only what does: the count, the body, whether an
-   Overview section is open (overviewOpen(), unchanged — the toggle listener
-   in 19-drawer.js that persists it reads data-column-collapse off the rendered
-   <details> either way, string-built or React). */
+   comes from here is only what does: the count and the body.
+   Overview's columns do not fold (since 29 Nov 2026), so nothing remembers it. */
 let sectionsRoot = null;
 function sectionsMountPoint(){
   const lists = $('#lists');
@@ -727,9 +725,9 @@ function renderSections(viewId){
   if (viewId === 'overview') {
     // One section per column, left to right, the same way the board reads.
     BoardUI.mountFlushed(host, BoardUI.OverviewView({
-      bigRocks: Object.assign(bigRocksSection(items), { open: overviewOpen('ov:Big rocks') }),
-      thisWeek: Object.assign(weekSection(items), { open: overviewOpen('ov:This week') }),
-      quickWins: Object.assign(quickSection(items), { open: overviewOpen('ov:Quick wins') }),
+      bigRocks: bigRocksSection(items),
+      thisWeek: weekSection(items),
+      quickWins: quickSection(items),
       // Tasks finished, built in 12-reports.js (see reportsColumnProps there).
       reports: reportsColumnProps(),
     }));

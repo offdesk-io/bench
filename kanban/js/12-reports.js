@@ -634,8 +634,6 @@ function reportsColumnProps(){
     written: writtenState.list,
     writtenError: writtenState.error,
     onOpen: r => openReportModal(r),
-    finishedOpen: overviewOpen('ov:Tasks finished'),
-    writtenOpen: overviewOpen('ov:Written reports'),
   };
 }
 

@@ -1227,11 +1227,12 @@
      .row, .name and .tag already mean something else on a task card. A report
      is a picture of the file at one moment, so nothing in here is clickable
      except the task titles, which open the drawer like anywhere else. */
-  /* In the column header's Filters slot since 12 Sep 2026, since it governs
-     every report in reportDefs() rather than the one built today — the same
-     slot Plans' dropdown and Matrix's checkbox sit in. No margin: the head
-     spaces its own row. */
+  /* The first thing in the Tasks finished body since 29 Nov 2026 (it sat in
+     the head's Filters slot from 12 Sep and wrapped over two rows beside the
+     title). It governs every report in reportDefs() rather than the one built
+     today. */
   .repwindow{
+    margin-bottom:14px;
     display:flex; align-items:center; flex-wrap:wrap; gap:7px; font-size: var(--tenon-typography-size-sm);
     color:var(--tenon-text-subtle); text-transform:none; letter-spacing:0; font-weight:500;
   }

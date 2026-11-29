@@ -2317,23 +2317,6 @@ function setSectionCollapsed(key, collapsed){
   if (collapsed) all[key] = true; else if (DEFAULT_CLOSED[key]) all[key] = false; else delete all[key];
   try { localStorage.setItem(SECTION_KEY, JSON.stringify(all)); } catch (e) {}
 }
-/* Overview's own sections — Big rocks, This week, Quick wins — and the two
-   Reports columns (`ov:` keys too) default open: an overview is meant to be skimmed in one
-   glance, not clicked open section by section. Remembers which ones the owner has
-   shut, per section, the same way the drawer's are. A separate key from the
-   drawer's, so a section name the two happen to share cannot cross-wire
-   their two different defaults. */
-const OVSECTION_KEY = 'bench-overview-closed';
-function overviewOpen(key){
-  try { return !((JSON.parse(localStorage.getItem(OVSECTION_KEY) || '{}') || {})[key]); }
-  catch (e) { return true; }
-}
-function setOverviewOpen(key, open){
-  let all;
-  try { all = JSON.parse(localStorage.getItem(OVSECTION_KEY) || '{}') || {}; } catch (e) { all = {}; }
-  if (!open) all[key] = true; else delete all[key];
-  try { localStorage.setItem(OVSECTION_KEY, JSON.stringify(all)); } catch (e) {}
-}
 /* A suggestion the owner does not want dismissed without touching the task itself —
    the whole point is that nothing about the task changes, so nothing here
    writes to todo.md. Keyed on the task id plus the sub-step's own line, since
@@ -2357,12 +2340,6 @@ function setQuickDismissed(set){
 document.addEventListener('toggle', e => {
   const ds = e.target.dataset || {};
   if (ds.collapse) setSectionCollapsed(ds.collapse, !e.target.open);
-  // Overview's columns are drawn by Tenon's Column like every
-  // other column rather than by a `.listcard` of their own — so the attribute
-  // is the component's (data-column-collapse) while the keys are still
-  // Overview's `ov:` ones, and a section the owner shut before the change stays shut
-  // after it.
-  else if (ds.columnCollapse) setOverviewOpen(ds.columnCollapse, e.target.open);
   else if (ds.tlcollapse) setSectionCollapsed(ds.tlcollapse, !e.target.open);
 }, true);
 

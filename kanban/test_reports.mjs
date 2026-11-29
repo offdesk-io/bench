@@ -176,18 +176,16 @@ check('the counted head says how many the window holds', await evalJS(`(() => {
 
 const countedCol = `[...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished')`
 
-check('the window picker is in the counted column’s head, not its body', await evalJS(`
-  !!${countedCol}.querySelector('.tenon-column__head #reportWindow') &&
-  !${countedCol}.querySelector('.tenon-column__body #reportWindow')
+check('the window picker is the first thing in the counted column’s body, not its head', await evalJS(`
+  !${countedCol}.querySelector('.tenon-column__head #reportWindow') &&
+  ${countedCol}.querySelector('.tenon-column__body').firstElementChild?.querySelector('#reportWindow') !== null
 `))
 
-/* Every column on Overview folds, these two included — and a <summary> folds
-   on any click inside it that nothing cancels, which is what the delegated
-   guard in 09-columns.js is for. */
-check('picking a window does not fold the column it is in', await evalJS(`(() => {
+/* No column on Overview folds any more, so the picker lives in the body. */
+check('picking a window leaves the column in place', await evalJS(`(() => {
   const col = ${countedCol};
   document.querySelector('#reportWindow button[data-window="15"]').click();
-  return col.open === true;
+  return !!col && col.tagName !== 'DETAILS';
 })()`))
 await new Promise(r => setTimeout(r, 400))
 await evalJS(`document.querySelector('#reportWindow button[data-window="30"]').click()`)

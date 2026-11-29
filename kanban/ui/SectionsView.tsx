@@ -84,9 +84,9 @@ function ListNote() {
 /* ---- Overview ---- */
 
 export interface OverviewViewProps {
-  bigRocks: SectionBody & { open: boolean }
-  thisWeek: SectionBody & { open: boolean }
-  quickWins: SectionBody & { open: boolean }
+  bigRocks: SectionBody
+  thisWeek: SectionBody
+  quickWins: SectionBody
   /** The counted Tasks finished column, leading the row. null before a document
    *  is loaded: there is nothing to count yet. */
   reports: ReportsColumnsProps | null
@@ -104,7 +104,7 @@ const noMove = () => false
 /* A reference section as a column of the row: the same title and hint every
    one has always had, and the body, count, sort and open state the section
    builder returned. */
-function refColumn(key: string, label: string, description: ReactNode, body: SectionBody & { open: boolean }): BoardColumnConfig {
+function refColumn(key: string, label: string, description: ReactNode, body: SectionBody): BoardColumnConfig {
   return {
     key,
     label,
@@ -113,9 +113,7 @@ function refColumn(key: string, label: string, description: ReactNode, body: Sec
     sort: body.sort ?? (body.sortHTML ? <span dangerouslySetInnerHTML={{ __html: body.sortHTML }} /> : null),
     filters: body.filters ?? (body.filtersHTML ? <span dangerouslySetInnerHTML={{ __html: body.filtersHTML }} /> : null),
     className: 'refcol prose',
-    collapsible: true,
-    collapseKey: 'ov:' + label,
-    open: body.open,
+    collapsible: false,
     body: body.body ?? <span dangerouslySetInnerHTML={{ __html: body.bodyHTML ?? '' }} />,
   }
 }
