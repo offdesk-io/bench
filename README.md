@@ -30,6 +30,8 @@ The same file can name a memory folder, `memory_root`, for when the facts about 
 
 The same file can name Binder, `binder_url`, the web address of the leads and clients manager on this install (`https://binder.example.com`). Unset, which is the default, the board has no Binder: a task's lead is not shown, the drawer has no Lead field and the PA does not set a lead. Set, the lead chip, the Lead field and the PA's lead use that address, with any trailing slash taken off. The server reads it on each page load, so a change needs only a reload of the board. It is set by hand for now, as `"binder_url": "https://binder.example.com"` in `data/settings.json`; the Settings screen does not offer it yet.
 
+The same file can name the Offdesk core this install belongs to, `core_url` (`https://os.example.com`). Set, each `[ref:: <module>:<kind>/<id>]` on a card is a chip that opens the record through the core, `<core_url>/api/refs/open?ref=<ref>`, which knows which module owns it. Unset, the chip is plain text. It is set by hand like `binder_url`.
+
 Each list can also name its own projects folder, under `projects_roots`, a map from list name to folder, for keeping that list's project folders outside Bench. For a list in it, a task's `data/projects/<name>` note is looked for in that folder first and at `data/<list>/projects/<name>/` after, the board starts new projects there, and the board's chats may write there. The Projects view of a list shows its own folder and its `data/` one, never another list's, which is why two lists cannot name the same folder. A list with none keeps `data/<list>/projects/`, and with the key unset nothing changes. It is under Settings, for the list that is open.
 
 Three sibling folders are optional. Each is looked up as `../PACKAGES/<name>` next to this repo, and without it the board still starts:
@@ -53,7 +55,7 @@ scripts/deploy-server.sh main                                     # dry run
 scripts/deploy-server.sh main --packages agents-engine=main --apply
 ```
 
-Without `--apply` it only reads: it prints each repo's current commit on the server and the commit the ref points to on GitHub. With `--apply` it records the current commits, fetches, checks out the refs, runs `npm ci` (which installs exactly `package-lock.json` and rewrites nothing) and `npm run build` for the board's front end, restarts `bench.service` and waits up to 20 seconds for the board to answer on `127.0.0.1:8765` (200, or 302 and 401 once sign-in is on, since an unsigned request gets 401). If it does not, the recorded commits go back and the service restarts again. A ref is a branch, tag or commit, and a short commit id only resolves once fetched. Refs may only use letters, digits and `. _ / -`, and the script refuses anything else before it connects. Afterwards each checkout on the server sits on a detached HEAD at the commit the script prints, not on a branch, which is expected. It stops if a checkout on the server has uncommitted changes to tracked files. `DEPLOY_HOST` changes the server.
+Without `--apply` it only reads: it prints each repo's current commit on the server and the commit the ref points to on GitHub. With `--apply` it records the current commits, fetches, checks out the refs, runs `npm ci` (which installs exactly `package-lock.json` and rewrites nothing) and `npm run build` for the board's front end (given `BENCH_BASE` from `/etc/bench/core.env`, read as text and never sourced, so nothing else in that file reaches the build; a base that is not one lower-case path segment stops the deploy before anything changes; `BENCH_ENV_FILE` names another file), restarts `bench.service` and waits up to 20 seconds for the board to answer on `127.0.0.1:8765` (200, or 302 and 401 once sign-in is on, since an unsigned request gets 401). If it does not, the recorded commits go back and the service restarts again. A ref is a branch, tag or commit, and a short commit id only resolves once fetched. Refs may only use letters, digits and `. _ / -`, and the script refuses anything else before it connects. Afterwards each checkout on the server sits on a detached HEAD at the commit the script prints, not on a branch, which is expected. It stops if a checkout on the server has uncommitted changes to tracked files. `DEPLOY_HOST` changes the server.
 
 ## What it is for
 
@@ -247,6 +249,81 @@ Signed in, only what the page loads is served from outside `/data/`: `kanban/ind
 `kanban/board.css`, `kanban/js/`, `kanban/dist/`, the example list, `core/todo.js` and
 `core/avatar.js`. Folders are never listed, and the routes answer with names rather than
 paths on the server.
+
+#### Under a path of a bigger site
+
+On os.offdesk.io Bench is served under `/bench`, inside the Offdesk shell at
+`/apps/bench`, behind the same sign-in as the rest of the site. nginx answers
+`/bench/...`, removes the prefix and hands the rest to Bench, so every route keeps
+its own path. `BENCH_BASE=/bench` in the server's environment tells Bench where it
+is, and it puts the base back on what it hands the browser: every absolute address
+in the page (but the sign-in's own `/auth/logout`), the root's redirect to the page,
+and `window.BENCH_BASE` in `/owner.js`. The board puts it in front of every request
+it makes, every link it draws to the server and every address it hands the chat
+window or the Agents view, through `benchUrl()` (`kanban/js/01-markdown-model.js`).
+`getJSON()` and `sendJSON()` call it themselves, so a path given to them is the
+server's own; anything else that asks the server for something calls it, and a
+path the server names in a listing (a report's or a backup's `url`) becomes an
+address with it where the board receives it. Links to a task stay fragments
+(`#!board=<name>!task=<key>`) on the page under the base.
+
+Unset, Bench is at the root as it always was, and the page is served as the file
+on disk. A value that is not one lower-case path segment (`/bench`, not `bench`,
+`/bench/` or `/a/b`) stops the server at start-up. On the server it goes in
+`/etc/bench/core.env`, the file the `core.conf` drop-in already loads (see The
+Offdesk core's tools), and the deploy reads the same line for the build (see
+Deploying to the agency server). `kanban/test_base_path.py` and
+`kanban/test_base_path.mjs` check both halves, the second through a small proxy
+that strips the prefix the way nginx does.
+
+### The Offdesk core's tools
+
+The Offdesk core's PA and agents read the boards and ask for changes through
+`mcp/` (`bench_mcp`, its own Python 3.10+ package, `mcp/HOWTO.md` for the model):
+`bench.boards`, `bench.tasks` (a column, a bucket, or what is due by a date),
+`bench.task`, `bench.add` and `bench.tick`. It calls this server on loopback, on
+the routes under `/offdesk/` (`kanban/server_core.py`), with the core's signed
+token as `Authorization: Bearer`. Only those routes read the token, with Bench's
+own check (`core/core_token.py`, the same rule and test vectors as Binder's and the
+core's), and they read nothing else: the sign-in headers never stand in for it,
+and everywhere else the header is ignored. Tokens are accepted only while
+`BENCH_CORE_TOKEN_KEY` (64 hex, the same as the core's `CORE_TOKEN_KEY`) is set;
+a value that is not a key stops the server at start-up.
+
+A token names a person (the PA, one of their routines or their own agent, all
+acting as them) or an agent of the team (`agent:<name>`). A person sees the
+boards their `access.json` lets them see, through the teams the token names: the
+core adds them, from the sign-in, only to the tokens of a person's own PA turn on
+the web (`agent` `pa`), and Bench reads them only then. A routine or a person's own
+agent carries none, so it sees only boards naming the person in `owner` or
+`people`. The teams someone last signed in to Bench with never count for a token.
+An agent of the team sees only boards whose
+`access.json` lists it under `agents`, set with
+`scripts/set-board-access.py <board> --agent <name>` and kept when the owner
+changes the sharing. On the Mac too, a token sees only what `access.json` allows.
+
+Nothing but the board writes `todo.md`, so a write is a request the board applies
+when it next loads. `bench.add` goes into `data/<board>/add-queue.json`
+(`core/add_queue.py`, drained by `drainAddQueue()`), into To do or Backlog only,
+with the new task's id minted up front so it is added once. `bench.tick` goes into
+`tick-queue.json` with `as` naming whoever it acts for, and is accepted, and then
+applied, only for a sub-task whose `[to::]` is exactly that person's email (or
+`agent:<name>`), or for one with no `[to::]` (the owner's own) when the board's
+owner asks through the PA, never a routine or an agent (`"owner": true` on the
+entry). Both are checked before they are queued, and the activity log
+records who asked: the person, `agent:<name>`, or `<email> via routine:<id>`.
+
+```
+python3.12 -m venv mcp/.venv && mcp/.venv/bin/pip install -e 'mcp[dev]'
+(cd mcp && .venv/bin/pytest -q)        # starts kanban/server.py over a throwaway data root
+```
+
+On the server, the core installs `mcp/` into its own environment (the core's
+`setup-server.sh`). The key goes in `/etc/bench/core.env` as
+`BENCH_CORE_TOKEN_KEY=<hex>`, loaded by a drop-in,
+`/etc/systemd/system/bench.service.d/core.conf` with `[Service]` and
+`EnvironmentFile=/etc/bench/core.env`, then `systemctl daemon-reload` and a restart
+of `bench.service`.
 
 ## The board
 
@@ -1223,6 +1300,24 @@ before today.
 14 days, so restarting the server repeats nothing. A banner that fails to post is
 retried every ten minutes and only its first failure is written to the log.
 
+**Snooze.** With `alerter` installed (download the signed release from github.com/vjeantet/alerter/releases and copy the `alerter` binary into `/opt/homebrew/bin`, since Homebrew can't build it on macOS 26) every
+banner comes up as an alert with Snooze 1h, Tomorrow and Dismiss, and stays on
+screen until one is pressed. Tomorrow is 09:00 on the list's next working day,
+by its own holiday calendar, so a Friday's comes back on Monday. A snoozed due banner gets an
+entry of its own under `snoozed` in the same `notify-state.json` and goes out
+again at that time, unless the item is done by then or another banner for it
+goes out in the same minute, which is what happens when Tomorrow lands on the
+09:00 overdue banner. A snoozed agent's line goes back on its queue with a
+`not_before` time, and both drainers leave it there until then. `alerter` does
+not return until the alert is answered, so the tick starts it and moves on, and
+a thread waits for the answer without holding the queue's lock. A snooze
+answered after the server has stopped is lost. An `alerter` that exits with an
+error before anyone answers has its banner posted once through
+`terminal-notifier` instead. Without `alerter` the banners go through
+`terminal-notifier` as before, with no snooze. The notifier's own poster
+cannot read a list's calendar, so a line it snoozes for Tomorrow comes back
+the plain next day, weekends included.
+
 **Agents' messages.** The queue an agent asks for a banner on belongs to the
 notifier, a folder of its own in PACKAGES (`~/Code/PACKAGES/notify` on the
 owner's Mac, `$NOTIFY_HOME` elsewhere), because agents outside Bench need it as
@@ -1256,9 +1351,9 @@ same reason as every other link into the board: a link differing only after the
 second tab on one list, and two tabs autosaving one `todo.md` is the failure the
 board is written to avoid.
 
-**Where it runs.** On a Mac, with `terminal-notifier` found in `PATH`,
-`/opt/homebrew/bin`, `/usr/local/bin` or the rvm gems folder (the server can
-start without the user's `PATH`). The Linux server never starts it, a throwaway
+**Where it runs.** On a Mac, with `alerter` found in `PATH`, `/opt/homebrew/bin`
+or `/usr/local/bin`, or `terminal-notifier` found there or in the rvm gems
+folder (the server can start without the user's `PATH`). The Linux server never starts it, a throwaway
 data root such as the test runner's never starts it, and `BENCH_NOTIFY=0`
 switches it off anywhere. The schedule page lists it as Desktop banners and says
 why when it is off. Due banners go out only while the board is running; the
@@ -1349,6 +1444,14 @@ Binder: with `binder_url` set in `data/settings.json` (below), the card shows it
 chip that opens `<binder_url>/o/<slug>`, the drawer has a Lead field, and the PA may
 set it. With `binder_url` unset, no lead is shown anywhere and the PA does not set
 one, but the tag stays in the file, round-trips and merges as any other tag does.
+
+`[ref:: <module>:<kind>/<id>]` links a task to a record in another module of the
+Offdesk core, `[ref:: binder:org/acme-ltd]`; a task or sub-step may carry any
+number, written after the lead. Everything that reads references (`refsOf()` in
+`core/todo.js`, `refs_of()` in `core/todo.py`) reads a lead as `binder:org/<slug>`
+first, while the line keeps the lead as it was written, so no file is rewritten.
+The card shows each ref as a chip, the module's name and the id, opening the record
+through the core when `core_url` is set and plain text otherwise.
 
 On a shared board, Delegate to also offers the board's own people: its owner,
 the people it is shared with, and everyone who has signed in as a member of a

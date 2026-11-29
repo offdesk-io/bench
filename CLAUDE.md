@@ -15,6 +15,16 @@ something another session could depend on, and when you finish. Append only.
 with the board and what should be built next. Read it before diagnosing anything
 here, and update it when something lands or something new turns up.
 
+## The Offdesk core
+
+Bench is a module of the Offdesk core. `mcp/` (`bench_mcp`) is the core's tools for it, calling the routes under
+`/offdesk/` in `kanban/server_core.py` with the core's token (`core/core_token.py`, `BENCH_CORE_TOKEN_KEY`).
+They read through `core/todo.py` and never write `todo.md`: adds go into `add-queue.json` (`core/add_queue.py`)
+and ticks into `tick-queue.json`, which the board drains. Keep it that way. `[ref:: <module>:<kind>/<id>]` is
+the generic link to another module's record; a lead is read as `binder:org/<slug>` and never rewritten. README,
+"The Offdesk core's tools", has the rules. Run `(cd mcp && .venv/bin/pytest -q)` after touching any of it, and
+`python3 kanban/test_core_routes.py`.
+
 ## The skills
 
 The `pa-*` skills live in `agents/pa_agent/skills/`. See
@@ -36,6 +46,8 @@ The board server puts up the banners, through `terminal-notifier`, from a thread
 Agents ask for a banner with `companion/notify.py`, which appends to `data/<board>/notify-queue.json` under a lock the server's drain shares; the server posts the lines between 08:30 and 20:00, three a tick (the `content` board has no window). Every link names its board, `#!board=<name>!task=<key>`, and the board switches to it, so keep it a fragment: a second tab on one list is two autosaves on one file.
 
 Mac only, and only with `terminal-notifier` installed. `BENCH_NOTIFY=0` switches it off, and a throwaway data root (`TODOS_DATA_ROOT`, the test runner's) never starts it. Every banner plays macOS's default sound; `BENCH_NOTIFY_SOUND` names another (e.g. `Glass`) or `0` mutes it. Banners go out only while the board is running. `companion/` (the Electron tray app) is retired and stays on disk for `notify.py` and `digest.py`; do not launch it. Format knowledge and the working calendar live in `core/todo.py` (UK and Portuguese public holidays by default). Run `python3 core/test_todo.py --online` after touching calendar rules, and `python3 core/test_notify_due.py` after touching the banners.
+
+Snooze 1h, Tomorrow and Dismiss buttons need `alerter` (installed at `/opt/homebrew/bin/alerter`, from its signed GitHub release, since Homebrew can't build it on macOS 26), and show only when Terminal's notifications use the Alerts style in System Settings. Without it the banners go through `terminal-notifier` with no buttons. A snooze waits in the queue with a `not_before` time, and a snooze answered after the server has stopped is lost. README.md, Snooze, has the detail.
 
 ## Where the format lives
 

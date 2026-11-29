@@ -146,7 +146,11 @@ const state = {
      drawer's own width is — a drag the owner does once should not repeat itself. */
   tlLabelWidth: (+localStorage.getItem('bench-tl-label')) || 200,
   sort: {},           /* column name -> 'priority'; absent means the owner's own order */
-  view: 'overview',   /* the view the file opens on */
+  view: 'overview',   /* the view the file opens on; load() picks it when the URL names none, see openingView() */
+  viewFromHash: false, /* the URL named a view, which beats the remembered one */
+  /* The task a drawer was opened on straight from + Add task. Its Bucket, Due
+     and Delegate to sit under the title until another card opens. */
+  newTaskId: null,
   openTask: null,
   /* Set while the drawer shows a sub-task: the task it belongs to, which is where
      the Back button goes. openTask holds the sub-task's own id then, the six
@@ -355,7 +359,8 @@ function openChatByKey(id){
 function initViewFromHash(){
   const h = parseHash();
   const onSettings = adoptSettingsRoute(h);
-  if (!onSettings && isKnownView(h.view)) state.view = h.view;
+  if (onSettings) state.viewFromHash = true;
+  else if (isKnownView(h.view)) { state.view = h.view; state.viewFromHash = true; }
   /* A link naming another board holds its card back until /datasets.json has
      said whether that board is there: opening it on this list first would find
      the wrong card or none. See resolvePendingBoard() in 21-datasets.js. */
@@ -433,6 +438,19 @@ const ALL_BUCKETS = '__all__';
    nowhere, the drawer has no Lead field and the PA may not set a lead. The tag
    itself is kept either way. */
 const BINDER_URL = (typeof window.BENCH_BINDER_URL === 'string' ? window.BENCH_BINDER_URL : '').replace(/\/+$/, '');
+/* The Offdesk core this install belongs to, the `core_url` setting, handed to
+   the page by /owner.js like Binder's. A task's `[ref:: <module>:<kind>/<id>]`
+   is a chip on its card that opens the record through the core
+   (<core_url>/api/refs/open?ref=…), which knows which module owns it. Empty:
+   the chip is plain text. */
+const CORE_URL = (typeof window.BENCH_CORE_URL === 'string' ? window.BENCH_CORE_URL : '').replace(/\/+$/, '');
+function refHref(ref){ return CORE_URL ? CORE_URL + '/api/refs/open?ref=' + encodeURIComponent(ref) : ''; }
+/* A reference as its chip reads: the module's name and the record's id. */
+function refLabel(ref){
+  const r = readRef(ref);
+  if (!r) return String(ref);
+  return r.module.charAt(0).toUpperCase() + r.module.slice(1) + ' ' + r.id;
+}
 /* The slug a typed lead becomes, as Binder names its organisations: lowercase,
    each run of anything but a-z and 0-9 is one hyphen, and hyphens come off the
    ends. So a lead can never carry a `]`, a backtick, `::` or a space onto a
@@ -448,7 +466,7 @@ function leadSlug(v){
    when either changes. The PA first, since it is the one every list has. */
 const AGENT_CARDS = [
   { name: 'PA',
-    does: 'Keeps your list. Tell it in the chat what moved and it adds, moves, dates and ticks off tasks, and writes the message or agenda that goes with one.',
+    does: 'Keeps your list. Tell it what moved in Ask the PA, at the bottom of the screen, and it adds, moves, dates and ticks off tasks, and writes the message or agenda that goes with one. Hold a card first to ask about that card.',
     cannot: 'Do the work on a task, or change one you did not mention.',
     needs: 'You to say what changed, in your own words.' },
   { name: 'Bucket agents',
@@ -524,7 +542,7 @@ function boardColumns(){
    /streams.json and a board with no helper behind it is a normal state. */
 async function checkStreamManifest(){
   try {
-    const res = await fetch('/streams.json');
+    const res = await fetch(benchUrl('/streams.json'));
     if (!res.ok) return;
     const found = (await res.json()).streams || [];
     const mine = found.find(s => s.id === 'tasks');

@@ -777,13 +777,19 @@ function reapChatWins(){
    Every chat that replies plays a short sound when the reply is over: a soft
    two-note rise for done, one low note for an error or a stop. Drawn with Web
    Audio, so no file ships. Settings > Chime switches it off (`chime` in
-   data/settings.json). The setting is read once; saving Settings reloads the page. */
+   data/settings.json). The setting is read once; saving Settings reloads the page.
+
+   Each chime is paired with a browser notification (notifyChime), so a reply
+   that finishes while the tab is behind another window can still be seen. It
+   asks for permission once, on a send (a user gesture), and does nothing when
+   that is refused or the browser has no Notification. Clicking it brings the
+   tab and then the chat or card the reply belongs to to the front. */
 let chimeCtx = null, chimeAllowed = null;
 
 function chimeOn(){
   if (chimeAllowed === null) {
     chimeAllowed = true;
-    fetch('/settings.json').then(r => r.json()).then(s => { chimeAllowed = !s || s.chime !== false; }).catch(() => {});
+    fetch(benchUrl('/settings.json')).then(r => r.json()).then(s => { chimeAllowed = !s || s.chime !== false; }).catch(() => {});
   }
   return chimeAllowed;
 }
@@ -810,6 +816,22 @@ function playChime(kind){
       osc.stop(t0 + at + 0.55);
     }
   } catch (e) { /* no sound is not worth a broken reply */ }
+}
+
+function askNotifyPermission(){
+  if (!chimeOn() || typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+  try { Notification.requestPermission(); } catch (e) { /* refused or unsupported: the chime still plays */ }
+}
+
+function notifyChime(kind, body, onClick){
+  if (!chimeOn() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    const n = new Notification(kind === 'done' ? 'Bench: reply finished' : 'Bench: reply failed', { body: body || '' });
+    n.onclick = () => {
+      try { window.focus(); if (onClick) onClick(); } catch (e) { /* nothing to bring forward */ }
+      n.close();
+    };
+  } catch (e) { /* a notification is not worth a broken reply */ }
 }
 
 /* Wraps a window's run so the chime knows how it ended: an error line, a
@@ -868,11 +890,19 @@ function taskMentions(query){
   return hits.slice(0, MENTION_CAP).map(h => taskMention(h.t, h.bucket, h.st));
 }
 
+/* The chat engine's own requests (status, sessions, forget), under the board's
+   base like everything else the board asks for. Its default paths are
+   ai_chat_engine's, the routes server.py answers. */
+const CHAT_ENDPOINTS = {
+  status: benchUrl('/claude.json'), sessions: benchUrl('/claude/sessions.json'),
+  transcript: benchUrl('/claude/transcript.json'), forget: benchUrl('/claude/forget'), run: benchUrl('/claude'),
+};
+
 function makeChatWin(newFor){
   let inst;
   // How the last run ended, and whether the window was running at its last
   // change: a change from running to not is the reply finishing.
-  let lastEnd = 'done', wasRunning = false;
+  let lastEnd = 'done', wasRunning = false, lastTitle = '';
   // Set when a message goes out on the PA's key and cleared once the run it
   // started has ended — see "The PA panel" below. A PA conversation the focus
   // prompt started can be opened again as a window, through a `#!chat=` link,
@@ -881,6 +911,7 @@ function makeChatWin(newFor){
   // this send rather than to an earlier turn — see paReadReply().
   let paWaiting = null;
   inst = AIChat.create({
+    endpoints: CHAT_ENDPOINTS,
     windowed: true,
     thinkingOrbs: true,
     ownerLabel: chatOwnerLabel,
@@ -901,12 +932,25 @@ function makeChatWin(newFor){
     onSessionsChanged,
     mentions: taskMentions,
     onSend: p => {
+      lastTitle = chatOwnerLabel(p.key) || String(p.ask || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      askNotifyPermission();
       if (p.key === PA_KEY) { paWaiting = { ask: p.ask || '' }; paBeforeSend(); }
       onPromptRunSend(p);
+      // Last, so a throw above cannot leave it set with no run behind it. The
+      // run starts straight after this. The engine tells the host about a
+      // change only when a session list loads, which a resumed session never
+      // triggers mid-run, so the start is noted here.
+      wasRunning = true;
     },
     onChange: () => {
       const running = inst.running();
-      if (wasRunning && !running) playChime(lastEnd);
+      if (wasRunning && !running) {
+        playChime(lastEnd);
+        notifyChime(lastEnd, lastTitle, () => {
+          if (inst.dockState() === 'minimised') inst.expand();
+          if (inst.isOpen()) focusChatWin(inst);
+        });
+      }
       wasRunning = running;
       if (paWaiting && !inst.running()) { const sent = paWaiting; paWaiting = null; paAfterReply(inst, sent); }
       reapChatWins(); onChatChange();
@@ -950,6 +994,7 @@ function chatOwnerLabel(taskId){
 }
 
 const hub = (typeof AIChat !== 'undefined') ? AIChat.create({
+  endpoints: CHAT_ENDPOINTS,
   windowed: true,
   thinkingOrbs: true,
   ownerLabel: chatOwnerLabel,
@@ -1036,8 +1081,8 @@ let paSaving = Promise.resolve();
 function paPreface(ask){
   const ds = state.dataset || '';
   return '/pa ' + ask + '\n\n' +
-    '(Sent from the to-do board\'s PA prompt, a conversation about the list that starts from one element the owner is holding on the board: ' +
-    'the "Focused element" line names it, and the owner\'s words follow it. ' +
+    '(Sent from the to-do board\'s PA prompt, a conversation about the list that starts either from one element the owner is holding on the board, ' +
+    'which the "Focused element" line names, or from the whole list, which the "No focused element" line says. The owner\'s words follow that line. ' +
     'The list on screen is ' + (ds ? 'data/' + ds + '/todo.md, the dataset data/.current names' : 'the one data/.current names') +
     '. The board saved its unsaved changes before this message. This chat cannot write todo.md: for any change to the list, ' +
     'end your reply with a fenced pa-changes block, as the pa skill\'s "From a board chat" section describes, and the board applies it. ' +
@@ -1088,7 +1133,7 @@ function paStripStatus(text){
 async function* claudeRunLines(payload, signal){
   let res;
   try {
-    res = await fetch('/claude', {
+    res = await fetch(benchUrl('/claude'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Board': '1' },
       body: JSON.stringify(payload),
@@ -1794,6 +1839,70 @@ function drainMove(it){
   return linked ? 'linked' : 'cleared';
 }
 
+/* New tasks the Offdesk core asked for (the PA or one of its agents, through
+   bench_mcp), left in data/<dataset>/add-queue.json by core/add_queue.py and
+   applied here through the board's own edit path, since nothing else writes
+   todo.md. Each entry's id is the new task's `id:`, so it is added once: a
+   task already carrying that id means it was added before and only the entry
+   is cleared. One the board cannot add (its bucket has gone, a column only the
+   owner fills) is sent back as refused with why, and stays in the file
+   unapplied. Who asked goes in the log through the server (credit_core()). */
+let addDraining = false;
+async function drainAddQueue(){
+  if (addDraining) return;
+  addDraining = true;
+  try { await drainAddQueueOnce(); } finally { addDraining = false; }
+}
+function addFromQueue(it, taken){
+  const id = String(it.id || '').trim().toLowerCase();
+  if (!/^[a-z0-9]{6}$/.test(id)) return 'not an id the board can write';
+  if (taken.has(id)) return 'added';
+  const title = String(it.title || '').replace(/\s+/g, ' ').trim();
+  if (!title || /`|::/.test(title)) return 'not a title the board can write';
+  const want = String(it.bucket || '').trim().toLowerCase();
+  const bucket = state.doc.buckets.find(b => b.name.toLowerCase() === want);
+  if (!bucket) return 'no bucket called ' + String(it.bucket || '').slice(0, 60);
+  const col = String(it.column || TODO_TIER).trim();
+  const tier = bucket.tiers.find(x => x.name.toLowerCase() === col.toLowerCase());
+  const name = tier ? tier.name : [TODO_TIER, BACKLOG_TIER].find(x => x.toLowerCase() === col.toLowerCase());
+  if (!name) return 'no column called ' + col.slice(0, 60) + ' in ' + bucket.name;
+  if (name === DOING_TIER || name === WAIT_COL || name === DONE_COL) return 'only the owner puts a task in ' + name;
+  const t = parseTask(['- [ ] **' + title + '**']);
+  t.due = /^\d{4}-\d{2}-\d{2}$/.test(String(it.due || '')) ? String(it.due) : '';
+  t.refs = (Array.isArray(it.refs) ? it.refs : []).map(r => String(r).trim()).filter(r => readRef(r));
+  t.stableId = id;
+  t.dirty = true;
+  ensureTier(bucket, name).tasks.push(t);
+  taken.add(id);
+  return 'new';
+}
+async function drainAddQueueOnce(){
+  if (state.locked || !state.doc) return;
+  let items;
+  try {
+    items = await getJSON('/add-queue.json');
+  } catch (err) { return; }
+  if (!Array.isArray(items) || !items.length) return;
+  const taken = idsInDoc(state.doc);
+  const done = [], refused = {};
+  let added = 0;
+  for (const it of items) {
+    if (!it || !it.id) continue;
+    const r = addFromQueue(it, taken);
+    if (r === 'new') { added++; done.push(it.id); }
+    else if (r === 'added') done.push(it.id);
+    else refused[it.id] = r;
+  }
+  if (!done.length && !Object.keys(refused).length) return;
+  if (added) { markDirty(); refreshView(); }
+  await postJSON('/add-queue.json', { done, refused }).catch(() => {});
+  if (added) {
+    const was = /save to apply|refused/.test($('#status').textContent) ? $('#status').textContent + '; ' : '';
+    $('#status').textContent = was + added + ' task' + (added === 1 ? '' : 's') +
+      ' added through Offdesk — save to apply';
+  }
+}
+
 /* Drained on load, when the tab comes back into focus, and once when a run this
    tab started finishes (20-loading-saving.js), so a plan written by a run the
    board did not start still gets its `Plan:` line without a reload. One drain at
@@ -1804,6 +1913,7 @@ async function drainTickQueue(){
   if (tickDraining) return;
   tickDraining = true;
   try { await drainTickQueueOnce(); } finally { tickDraining = false; }
+  drainAddQueue();
 }
 
 async function drainTickQueueOnce(){
@@ -1842,7 +1952,15 @@ async function drainTickQueueOnce(){
     const f = readSub(t, step.line);
     const who = agentOf(it.by);
     if (!f || f.done) { dealt.push(it.id); continue; }
-    if (!who || agentOf(f.to) !== who ||
+    /* A tick through the Offdesk core says whose it is in `as`: the person by
+       email, or `agent:<name>`, and only the sub-task assigned to exactly that
+       is ticked (core/tick_queue.py). One with no `[to::]` is the owner's own,
+       ticked only when the server marked the request as the owner's through
+       the PA (`owner`). Otherwise the agent rule below. */
+    const to = String(f.to || '').trim().toLowerCase();
+    const mine = it.as ? (to ? to === String(it.as).trim().toLowerCase() : it.owner === true)
+      : !!who && agentOf(f.to) === who;
+    if (!mine ||
         blockedMessage(allItems(), (f.blockedBy || []).concat(t.blockedBy || []))) {
       dealt.push(it.id); refused++; continue;
     }

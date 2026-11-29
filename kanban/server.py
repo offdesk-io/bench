@@ -68,6 +68,7 @@ import bucket_agents
 import bucket_wake
 import iso_countries
 import board_access
+import server_core  # noqa: E402  (kanban/, beside this file)
 # The list and everything derived from it live in one folder, and that folder is
 # the only thing git ignores. Before this, the private half of the repo was four
 # separate ignore rules — todo.md, backups/, todo-backup-*.md, views.md — and
@@ -99,6 +100,37 @@ try:
     AUTH_ERROR = None
 except ValueError as err:
     AUTH, AUTH_ERROR = "header", str(err)
+# The Offdesk core's key, for the token its tools send to the routes under
+# /offdesk/ (kanban/server_core.py, core/core_token.py). Unset, those routes refuse
+# every token; a value that is not a key refuses to start, in main().
+import core_token  # noqa: E402
+try:
+    CORE_KEY = core_token.key_from(os.environ)
+    CORE_KEY_ERROR = None
+except ValueError as err:
+    CORE_KEY, CORE_KEY_ERROR = b"", str(err)
+CORE_PREFIX = "/offdesk/"
+# Where the browser reaches this server when it is not the root of its own
+# site: os.offdesk.io serves Bench under /bench, and nginx removes the prefix
+# before the request gets here, so every route keeps its own path. Only what
+# is handed to the browser carries it: the page's absolute addresses, the
+# root's redirect, and window.BENCH_BASE in /owner.js, which the board puts in
+# front of everything it asks for (benchUrl() in kanban/js/01-markdown-model.js).
+# Unset is the board at the root, as it always was; a value that is not one
+# lower-case path segment refuses to start, in main().
+BASE_ERROR = None
+BASE = os.environ.get("BENCH_BASE", "")
+if BASE and not re.fullmatch(r"/[a-z0-9-]+", BASE):
+    BASE_ERROR = "BENCH_BASE must look like /bench (one path segment, lower case), not %r." % BASE
+    BASE = ""
+# An absolute address in the page, other than the sign-in's own /auth/.
+PAGE_ADDRESS = re.compile(r'(\s(?:href|src|action)=")/(?!auth/)')
+
+
+def page_under_base(html):
+    """kanban/index.html with its absolute addresses under BASE."""
+    return PAGE_ADDRESS.sub(lambda m: m.group(1) + BASE + "/", html)
+
 # The person behind the request this thread is answering, set by
 # Handler.parse_request before any route runs. ThreadingHTTPServer answers
 # each connection on its own thread, so a thread-local is per request.
@@ -600,12 +632,33 @@ def credit_agents(ds, entries, text):
             if (ds != MOVE_DATASET or by != MOVE_AGENT or str(e.get("column") or "").strip() != "Reviewing"
                     or not card or card.done):
                 tid = ""
+        elif e.get("as"):
+            # A tick through the Offdesk core: applied when the sub-task is
+            # assigned to whoever it acts for, and recorded under who asked.
+            tid, to = parent.get(str(e.get("sub") or "").strip().lower(), ("", ""))
+            want = (to or "").strip().lower()
+            if tid and (want == str(e["as"]).strip().lower() or (not want and e.get("owner") is True)):
+                got[tid] = {"who": str(e["as"]).strip().lower(), "name": by, "at": now}
+            continue
         else:
             tid, to = parent.get(str(e.get("sub") or "").strip().lower(), ("", ""))
             if tid and todo.agent_of(to).lower() != by.lower():
                 tid = ""
         if tid:
             got[tid] = {"who": agent_slug(by), "name": by, "at": now}
+
+
+def credit_core(ds, entries):
+    """Notes the cards the Offdesk core's requests change: the task an add
+    made, by its new id, written as created by whoever the request acted for
+    and logged under who asked (`ana@example.com via routine:r1`)."""
+    now = time.time()
+    got = _agent_credits.setdefault(ds, {})
+    for e in entries:
+        by = str(e.get("by") or "").strip()
+        tid = str(e.get("id") or "").strip().lower()
+        if by and tid:
+            got[tid] = {"who": str(e.get("as") or by).strip().lower(), "name": by, "at": now}
 
 
 def take_credits(ds):
@@ -907,6 +960,11 @@ def tick_queue_path(name=None):
     a replacement.
     """
     return os.path.join(dataset_dir(name or current_dataset()), "tick-queue.json")
+
+
+def add_queue_path(name=None):
+    """Where the Offdesk core's tools ask for a new task. See core/add_queue.py."""
+    return os.path.join(dataset_dir(name or current_dataset()), "add-queue.json")
 
 
 def pa_working_path(name=None):
@@ -1581,8 +1639,8 @@ NOTIFIER = {"thread": None}
 
 def _banners_job():
     """Desktop banners for due tasks: a thread inside this server (core/
-    notify_due.py), so armed means the server is up on a Mac with
-    terminal-notifier. The Electron companion that did this is retired."""
+    notify_due.py), so armed means the server is up on a Mac with alerter
+    or terminal-notifier. The Electron companion that did this is retired."""
     import notify_due
     on = NOTIFIER["thread"] is not None and NOTIFIER["thread"].is_alive()
     if on:
@@ -1591,8 +1649,9 @@ def _banners_job():
         hint = "switched off by BENCH_NOTIFY=0"
     elif sys.platform != "darwin":
         hint = "banners are Mac only"
-    elif not notify_due.find_notifier():
-        hint = "install terminal-notifier (brew install terminal-notifier)"
+    elif not (notify_due.find_alerter() or notify_due.find_notifier()):
+        hint = ("install alerter for banners that can be snoozed (download the signed release from github.com/vjeantet/alerter/releases and copy it to /opt/homebrew/bin), "
+                "or terminal-notifier (brew install terminal-notifier)")
     else:
         hint = "not started on this server"
     last = notify_due.STATUS["last_tick"]
@@ -2769,13 +2828,25 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         send. A request held to one board by X-Offdesk-Board (pinned_board())
         may only read and write that board's list, signed in or not.
         """
+        self._ctype = None
+        self._listing = False
         if not super().parse_request():
             return False
         _request.who = None
+        _request.core = None
         _request.board = (self.headers.get("X-Offdesk-Board") or "").strip() or None
         route = self.path.split("?")[0]
         refusal = None
-        if not AUTH:
+        if route.startswith(CORE_PREFIX):
+            # The Offdesk core's tools, with its token and nothing else: the
+            # sign-in headers are not read here, and the token is read nowhere
+            # but here. See kanban/server_core.py.
+            _request.board = None
+            who, refusal = server_core.identify(self.headers, CORE_KEY)
+            if not refusal and self.command == "POST" and self.headers.get("X-Board") != "1":
+                refusal = (403, {"error": "not from the board"})
+            _request.core = who
+        elif not AUTH:
             if _request.board:
                 refusal = pinned_refusal(self.command, route)
                 if not refusal and current_dataset() is None:
@@ -2872,8 +2943,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_header(self, keyword, value):
+        # What the answer is, for end_headers() below to decide whether a file
+        # under /data/ may open in the tab.
+        if keyword.lower() == "content-type":
+            self._ctype = str(value)
+        # Every redirect this server sends names one of its own paths, the
+        # base library's folder redirect (a folder asked for without its slash)
+        # included, so under a base the base goes in front of it here.
+        elif keyword.lower() == "location" and BASE and str(value).startswith("/") and not str(value).startswith("//"):
+            value = BASE + value
+        super().send_header(keyword, value)
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
+        # Anything under /data/ is a file someone wrote or uploaded (a project's
+        # files above all), never part of the page. On os.offdesk.io Bench shares
+        # the core's origin, so a page or SVG served from here could script the
+        # core. It is sandboxed and never sniffed, and anything but plain text,
+        # Markdown or an image other than SVG is a download. A folder's own
+        # listing (the Mac only; signed in there is none) still opens.
+        route = self.path.split("?")[0]
+        if route == "/" + DATA or route.startswith("/" + DATA + "/"):
+            self.send_header("Content-Security-Policy", "sandbox")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            ctype = (getattr(self, "_ctype", None) or "").split(";")[0].strip().lower()
+            inline = (ctype in ("text/plain", "text/markdown")
+                      or (ctype.startswith("image/") and ctype != "image/svg+xml"))
+            if not inline and not getattr(self, "_listing", False):
+                self.send_header("Content-Disposition", "attachment")
         # Every read of todo.md carries the hash of what was read, so the tab
         # can hand it back on the next save and do_PUT can check content rather
         # than a second-precision timestamp. GET and HEAD both — the watcher
@@ -2947,15 +3045,39 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if AUTH:
             self.send_error(404, "File not found")
             return None
+        self._listing = True
         return super().list_directory(path)
 
     def do_HEAD(self):
+        if self.path.split("?")[0].startswith(CORE_PREFIX):
+            # The core's tools read with GET and write with POST; HEAD is none of their routes.
+            self.send_response(405)
+            self.send_header("Allow", "GET, POST")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.path.split("?")[0].lstrip("/") == TARGET:
             notice_outside_edit(current_dataset())
         return super().do_HEAD()
 
+    def _core(self, method):
+        """A /offdesk/ request, its identity already checked by parse_request()."""
+        from urllib.parse import parse_qs, urlsplit
+        query = {k: v[-1] for k, v in parse_qs(urlsplit(self.path).query).items()}
+        body = None
+        if method == "POST":
+            try:
+                body = json.loads((self._body() or b"{}").decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                return self._json(400, {"error": "body was not valid JSON"})
+        route = self.path.split("?")[0]
+        return self._json(*server_core.handle(method, route, query, body, _request.core, DATA_ROOT,
+                                              list_datasets(everyone=True)))
+
     def do_GET(self):
         path = self.path.split("?")[0]
+        if path.startswith(CORE_PREFIX):
+            return self._core("GET")
         # Before the list is read, an edit made to it outside the server is
         # logged and, signed in, stamped. See notice_outside_edit().
         if path.lstrip("/") == TARGET:
@@ -2965,11 +3087,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # Who is signed in. The Mac board has nobody, and answers the way a
         # server from before sign-in would, so the board shows no name.
         # Signed in, the root is the board rather than a listing of the repo.
-        if AUTH and path == "/":
+        # Under a base, it is the board too: the shell's frame opens the base itself.
+        if (AUTH or BASE) and path == "/":
             self.send_response(302)
-            self.send_header("Location", "/kanban/index.html")
+            self.send_header("Location", "/" + PAGE)
             self.send_header("Content-Length", "0")
             self.end_headers()
+            return
+        if BASE and (path == "/" + PAGE or (not AUTH and path == "/kanban/")):
+            with open(os.path.join(ROOT, PAGE), encoding="utf-8") as fh:
+                body = page_under_base(fh.read()).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
         if path == "/whoami":
             if not AUTH:
@@ -3034,15 +3166,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 # save fixes it.
                 return self._json(200, {"version": 1, "viewed": {}})
         if path == "/owner.js":
-            # The owner's first name and this install's Binder address, ahead of
+            # The owner's first name and this install's Binder and core addresses, ahead of
             # the board's scripts so the consts in 02-state.js can read them. A
             # page with no server falls back to "Me" and no Binder.
             import owner_profile
             # Signed in, "me" is whoever is signed in, by first name.
             owner = ((requester()["name"].split() or [""])[0] if AUTH
                      else owner_profile.owner_name(DATA_ROOT, board=current_dataset()))
-            body = ("window.OWNER_NAME = %s;\nwindow.BENCH_BINDER_URL = %s;\n"
-                    % (json.dumps(owner), json.dumps(settings.binder_url(DATA_ROOT)))).encode("utf-8")
+            body = ("window.OWNER_NAME = %s;\nwindow.BENCH_BINDER_URL = %s;\nwindow.BENCH_CORE_URL = %s;\n"
+                    "window.BENCH_BASE = %s;\n"
+                    % (json.dumps(owner), json.dumps(settings.binder_url(DATA_ROOT)),
+                       json.dumps(settings.core_url(DATA_ROOT)), json.dumps(BASE))).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/javascript; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -3121,6 +3255,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/tick-queue.json":
             import tick_queue
             return self._json(200, tick_queue.read(tick_queue_path()))
+        if path == "/add-queue.json":
+            # New tasks the Offdesk core asked for, for the board's drain
+            # (drainAddQueue()). Refused ones stay in the file and are not offered.
+            import add_queue
+            return self._json(200, add_queue.waiting(add_queue_path()))
         if path == "/pa-working.json":
             # Absent is the ordinary case: pa is not editing. The age is the
             # file's, so the board can ignore one a crashed session left behind.
@@ -3460,6 +3599,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?")[0]
+        if path.startswith(CORE_PREFIX):
+            return self._core("POST")
         if path.startswith(AGENTS_PREFIX + "/"):
             return self._agents_post(path[len(AGENTS_PREFIX):])
         if path == "/datasets":
@@ -3526,8 +3667,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             who = requester()
             if not was or was["owner"] != who["email"]:
                 return self._json(403, {"error": "only the list’s owner can change who sees it"})
+            # The core's agents are set on the server (scripts/set-board-access.py),
+            # never from the board, so a change of sharing keeps them.
             access, err = board_access.clean(who["email"], payload.get("people") or [],
-                                             payload.get("teams") or [])
+                                             payload.get("teams") or [], was.get("agents") or [])
             if not err:
                 # A team kept from before may stay even if its owner has since
                 # left it; a new one has to be theirs.
@@ -3831,6 +3974,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 except OSError:
                     pass
                 return self._json(200, {"removed": tick_queue.remove(sorted(wanted), tick_queue_path())})
+        if path == "/add-queue.json":
+            # The board says which new tasks it added and which it could not,
+            # with why. Added ones come out; refused ones stay, marked.
+            if self.headers.get("X-Board") != "1":
+                return self._json(403, {"error": "not from the board"})
+            try:
+                payload = json.loads((self._body() or b"{}").decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                return self._json(400, {"error": "body was not valid JSON"})
+            ids = payload.get("done") if isinstance(payload, dict) else None
+            why = payload.get("refused", {}) if isinstance(payload, dict) else None
+            if not isinstance(ids, list) or not isinstance(why, dict):
+                return self._json(400, {"error": "expected {\"done\": [ids], \"refused\": {id: why}}"})
+            import add_queue
+            with _save_lock:
+                ds = current_dataset()
+                wanted = set(str(i) for i in ids)
+                dealt = [e for e in add_queue.read(add_queue_path()) if str(e.get("id")) in wanted]
+                credit_core(ds, dealt)
+                refused = add_queue.refuse(why, add_queue_path())
+                return self._json(200, {"removed": add_queue.remove(sorted(wanted), add_queue_path()),
+                                        "refused": refused})
         if ai_chat and path == "/claude/assign":
             if not ai_chat.guard_ok(self):
                 return self._json(403, {"error": "not from the board"})
@@ -4361,6 +4526,12 @@ def main():
     if AUTH_ERROR:
         print(AUTH_ERROR)
         return 2
+    if CORE_KEY_ERROR:
+        print(CORE_KEY_ERROR)
+        return 2
+    if BASE_ERROR:
+        print(BASE_ERROR)
+        return 2
     if AUTH and HOST not in ("127.0.0.1", "::1"):
         # The sign-in headers are only true when nginx is the only thing that
         # can reach this port.
@@ -4415,8 +4586,9 @@ def main():
         print("weekly backup: %s/%s/backups/%s" % (DATA, ds, first_weekly))
     threading.Thread(target=weekly_backup_watcher, daemon=True).start()
     # Desktop banners for due tasks and the agents' queue. Mac only, and only
-    # with terminal-notifier; the Linux server never starts it, and nor does a
-    # throwaway copy under TODOS_DATA_ROOT (the test runner), which holds demo data.
+    # with alerter or terminal-notifier; the Linux server never starts it, and nor
+    # does a throwaway copy under TODOS_DATA_ROOT (the test runner), which holds
+    # demo data.
     import notify_due
     import owner_profile
     if todo is not None and not SCRATCH:

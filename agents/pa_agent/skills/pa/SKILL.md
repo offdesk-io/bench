@@ -162,7 +162,7 @@ python3 "$S"/pa_save.py push <dataset>
 - **Exit 0 is saved.** "merged" means somebody saved while you worked and both changes are in.
 - **Exit 1 is a conflict:** somebody changed the same thing. The task and field are printed, nothing was written, and their version sits beside the copy as `theirs.md`. Tell the owner which, then `pull --discard` and redo the change on what is there now.
 - **Exit 2 is a refusal**, printed as the server worded it: the board is not running, the board does not exist, or a save the server would not take. Say what it said and stop. Never fall back to editing the file.
-- **The shared board** at `bench.offdesk.io` holds two boards, `work` (the OFFDESK team's tasks) and `content` (OFFDESK posts). The same script with `--url https://bench.offdesk.io --keychain-service bench-pa --keychain-account offdesk`, or the `PA_SAVE_URL`, `PA_SAVE_KEYCHAIN_SERVICE` and `PA_SAVE_KEYCHAIN_ACCOUNT` variables, reaches both, naming the board as usual. The token is read from the macOS Keychain on each run and one token covers both boards, so naming any other board gets a refusal (a 403). Never ask the owner for the token, print it, or write it anywhere.
+- **The shared board** at `os.offdesk.io/bench` (in the Offdesk shell at `/apps/bench`) holds two boards, `work` (the OFFDESK team's tasks) and `content` (OFFDESK posts). The same script with `--url https://os.offdesk.io/bench --keychain-service bench-pa --keychain-account offdesk`, or the `PA_SAVE_URL`, `PA_SAVE_KEYCHAIN_SERVICE` and `PA_SAVE_KEYCHAIN_ACCOUNT` variables, reaches both, naming the board as usual. The token is read from the macOS Keychain on each run and one token covers both boards, so naming any other board gets a refusal (a 403). Never ask the owner for the token, print it, or write it anywhere.
 
 Use `Edit` on the specific lines of the copy. Rewriting the whole copy for a two-line change risks losing notes and burns tokens for no gain. Reserve a full rewrite for a genuine restructure, like adding a bucket or moving most of a section between states.
 
@@ -173,6 +173,8 @@ python3 "${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/pa/scripts/pa_w
 ```
 
 After the push, run the same script with `done` and the same path. Run `done` even when the edit failed or you stopped to ask, since the board holds its reload until the file goes or is ten minutes old. If you stop to ask mid-batch, run `done` first and `start` again when you resume. `pa-working.json` is a file on the Mac, so on the shared board there is nothing to tell and you skip both.
+
+**People and their language.** Each live board has a `people.md` (through `memory_file()`: the memory folder first, `data/<dataset>/` after), and every person in it carries a `Language:` line, as `## Name` then `- Language: Portuguese`. Adding a person, a name in `[to::]` or one met in a message, means asking the owner which language they read before the person goes in. Every `Suggested message:` is written in the addressee's language. With no language on file the draft is in English and its first line says the language is unconfirmed, then you ask. `check_todo.py` flags a message to anyone with no language on file.
 
 **There are no sections to rebuild.** The file is four buckets and nothing else. This week, Quick wins, Big rocks and Dependency chain are worked out by the board every time it renders. Never add them back as text: a section in the file is a copy, and a copy has to be maintained by hand every session or it starts describing a file that has moved on.
 
@@ -192,7 +194,7 @@ So the whole update is the tag:
 | The one thing for now | `headline:YYYY-MM-DD`, the date it was set |
 | What is in this week | `week` |
 | What blocks what | `blocked-by:slug`, and `#slug` on the blocker |
-| The message the owner sends | a `Suggested message:` note on the step |
+| The message the owner sends | a `Suggested message:` note on the step, written in the language the addressee reads (see below) |
 | The prompt the owner pastes | a `Prompt:` note on the step |
 | The ticket the owner raises | a `Jira (PLAT\|GROW):` note on the task or step |
 | Where its context lives | a `Project:` note on the task, naming a folder in the list's projects folder when set, otherwise under `data/projects/` |

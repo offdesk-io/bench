@@ -9,7 +9,7 @@
    for once per page load. Empty until it lands, or for good where there is no
    server (the demo build), and then the dropdown offers the agents alone. */
 let peopleNames = [];
-fetch('/people.json', { cache: 'no-store' })
+fetch(benchUrl('/people.json'), { cache: 'no-store' })
   .then(r => r.ok ? r.json() : { people: [] })
   .then(d => { peopleNames = (d && d.people || []).map(p => p.name).filter(Boolean); })
   .catch(() => {});
@@ -805,7 +805,7 @@ function bindFileAdd(t, ro){
     } catch (e) { say('Could not start the project: ' + (e.message || e)); return; }
     const failed = [];
     const send = async f => {
-      const res = await fetch('/project/upload?name=' + encodeURIComponent(proj) +
+      const res = await fetch(benchUrl('/project/upload') + '?name=' + encodeURIComponent(proj) +
                               '&file=' + encodeURIComponent(f.name),
                               { method: 'POST', headers: { 'X-Board': '1' }, body: f });
       const info = await res.json().catch(() => ({}));
@@ -889,7 +889,7 @@ async function loadTaskHistory(t){
   const taskId = t.id;
   let got;
   try {
-    const res = await fetch('/history.json?task=' + encodeURIComponent(t.stableId) + '&t=' + Date.now(),
+    const res = await fetch(benchUrl('/history.json') + '?task=' + encodeURIComponent(t.stableId) + '&t=' + Date.now(),
                             { cache:'no-store' });
     if (!res.ok) return;
     got = await res.json();
@@ -907,7 +907,7 @@ async function loadTaskHistory(t){
 async function loadTaskProject(name, taskId){
   let meta;
   try {
-    const res = await fetch('/project.json?name=' + encodeURIComponent(name) + '&t=' + Date.now(),
+    const res = await fetch(benchUrl('/project.json') + '?name=' + encodeURIComponent(name) + '&t=' + Date.now(),
                             { cache:'no-store' });
     if (!res.ok) return;
     meta = await res.json();
@@ -959,7 +959,7 @@ const KNOWN_TAG_FIELDS = [
    is refused on one of these, since writing it into t.extra anyway would put
    a second, unread copy beside the field the board actually uses. */
 const RESERVED_TAG_KEYS = [
-  'impact', 'effort', 'due', 'time', 'start', 'done', 'to', 'theme', 'lead', 'blocked-by', 'rank',
+  'impact', 'effort', 'due', 'time', 'start', 'done', 'to', 'theme', 'lead', 'ref', 'blocked-by', 'rank',
   'tlrank', 'headline', 'chat', 'repeat', 'id', 'cancelled', 'archived',
   'urgent', 'week', 'doing'
 ];
@@ -1245,6 +1245,7 @@ function openDrawer(id, focusTitle){
     return;
   }
   state.openTask = id;
+  if (state.newTaskId !== id) state.newTaskId = null;
   state.openSubParent = null;
   /* Drawn under an open sub-task (see openSubtaskDrawer), the task's own panel
      is only being brought up to date behind it, so the second panel stays. */
@@ -1253,6 +1254,7 @@ function openDrawer(id, focusTitle){
   // A backup preview opens the same panel to look at a task, but nothing in it
   // may change — every field below is disabled and nothing is wired to it.
   const ro = state.locked;
+  const fresh = state.newTaskId === id && !ro;
   // Same list as the board, Done included: a ticked-off task is in the Done
   // column there, so the panel says the same thing rather than hiding it in a
   // tick box that has nothing to do with the other columns.
@@ -1292,7 +1294,7 @@ function openDrawer(id, focusTitle){
      The help line truncates rather than wrapping when the drawer is narrow, and
      the read-only one is the sentence worth reading. */
   mountDrawerHead({
-    title: ro ? 'View task (read-only)' : 'Edit task',
+    title: ro ? 'View task (read-only)' : fresh && t.title === 'New task' ? 'New task' : 'Edit task',
     help: (ro ? 'Read-only — from a backup, nothing here can be changed.' : 'Changes save automatically') +
           (authorLong(t) ? ' · ' + authorLong(t) : ''),
     headline: {
@@ -1360,6 +1362,12 @@ function openDrawer(id, focusTitle){
     key: drawerSeq,
     ro,
     title: t.title,
+    fresh,
+    /* Under the All tab nothing says which bucket a new task belongs in, so the
+       buckets are laid out as chips with the one it was filed in picked. The
+       format has no task without a bucket, which is why one is picked at once. */
+    bucketChips: fresh && allMode() ? state.doc.buckets.map(b => ({ name: b.name, picked: b === loc.bucket })) : null,
+    onBucketChip: name => PICK_SPECS['f-bucket'].onPick(name),
     /* Only when the bucket has declared themes, or the task already carries
        one the bucket no longer does (see themeSelectHTML above) — most
        buckets have none, and a field offering an empty dropdown on every
@@ -1438,7 +1446,10 @@ function openDrawer(id, focusTitle){
   if (!ro) {
   const touch = () => { t.dirty = true; markDirty(); refreshView(); };
 
-  $('#f-title').oninput  = e => { t.title = e.target.value; touch(); };
+  $('#f-title').oninput  = e => {
+    t.title = e.target.value; touch();
+    if (fresh) $('#drawerTitle').textContent = t.title && t.title !== 'New task' ? 'Edit task' : 'New task';
+  };
   $('#f-to').onchange = e => {
     const was = agentOf(t.to);
     if (e.target.value === NOT_SET_UP) {
@@ -1703,7 +1714,7 @@ async function openPlanReader(rel, title){
   showModal(title || 'The plan', '', '<p class="empty">Loading…</p>', [{ label: 'Close' }], { wide: true, cls: 'planmodal' });
   let html;
   try {
-    const res = await fetch('/data/plans/' + rel + '?t=' + Date.now(), { cache: 'no-store' });
+    const res = await fetch(benchUrl('/data/plans/' + rel) + '?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
     const text = (await res.text()).replace(/^---[\s\S]*?\n---\s*\n/, '');
     html = mdBlocks(text);
@@ -1719,7 +1730,7 @@ async function openPlanReader(rel, title){
    the one to read. Empty when there is none or the server cannot say. */
 async function planForTask(stableId){
   try {
-    const res = await fetch('/plans.json?t=' + Date.now(), { cache: 'no-store' });
+    const res = await fetch(benchUrl('/plans.json') + '?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) return '';
     const hit = ((await res.json()).plans || []).find(p => p.about === 'task:' + stableId);
     return hit && /^[\w.-]+\.md$/.test(hit.name || '') ? hit.name : '';
@@ -2072,7 +2083,7 @@ function openProjectDrawer(name){
    whichever list is open, and the browser's own directory listing is what
    answers for a folder. */
 function projectUrl(name){
-  return '/data/projects/' + encodeURIComponent(name) + '/';
+  return benchUrl('/data/projects/' + encodeURIComponent(name) + '/');
 }
 
 function fileSize(n){
@@ -2175,7 +2186,7 @@ function bindProjectFiles(box, name){
     kids.dataset.loaded = '1';
     kids.innerHTML = '<span class="help">Reading the folder…</span>';
     try {
-      const res = await fetch('/project.json?name=' + encodeURIComponent(name) +
+      const res = await fetch(benchUrl('/project.json') + '?name=' + encodeURIComponent(name) +
                               '&sub=' + encodeURIComponent(sub) + '&t=' + Date.now(), { cache:'no-store' });
       if (!res.ok) throw new Error(res.status === 404 ? 'That folder is not on disk.' : 'Could not read that folder.');
       const got = await res.json();
@@ -2240,7 +2251,7 @@ async function loadProjectFiles(name){
   };
   let meta;
   try {
-    const res = await fetch('/project.json?name=' + encodeURIComponent(name) + '&t=' + Date.now(),
+    const res = await fetch(benchUrl('/project.json') + '?name=' + encodeURIComponent(name) + '&t=' + Date.now(),
                             { cache:'no-store' });
     if (res.status === 404) return paint('<span class="help">That folder is not on disk.</span>');
     if (!res.ok) {
