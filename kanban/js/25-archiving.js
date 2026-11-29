@@ -192,6 +192,63 @@ $('#archiveBtn').onclick = archiveOldDone;
 $('#retry').onclick = loadFile;
 $('#q').oninput = e => { state.query = e.target.value; renderBoard(); };
 
+/* What a reference card's controls do, as the functions RefCard's props call
+   (kanban/ui/OverviewBodies.tsx). Tenon's Card stops a click on its tick box and
+   its buttons from bubbling, so the delegated listener below never sees them and
+   they cannot be attributes any more. */
+const refActions = {
+  /* The tick writes to the task or the sub-step the card was built from, unless
+     something it is blocked by is still open. `sub` is the sub-step's line, and
+     line zero is a real line. */
+  tick(id, sub){
+    const found = locate(id);
+    if (!found) return;
+    if (sub != null) {
+      const lineIdx = +sub;
+      const step = splitBody(found.task).steps.find(s => s.line === lineIdx);
+      if (!step || !step.done) {
+        const msg = blockedMessage(allItems(), (step ? step.blockedBy : []).concat(found.task.blockedBy || []));
+        if (msg) { showToast(msg, 'blocked'); return; }
+      }
+      toggleSub(found.task, lineIdx);
+    } else {
+      if (!found.task.done) {
+        const msg = blockedMessage(allItems(), found.task.blockedBy);
+        if (msg) { showToast(msg, 'blocked'); return; }
+      }
+      setDone(found.task, !found.task.done); markDirty();
+    }
+    renderView();
+  },
+
+  /* Taking something out of the week is the edit that never gets made, because
+     it means admitting the week was over-committed. One click, from the list
+     where the owner notices it. */
+  unweek(id, sub){
+    const found = locate(id);
+    if (!found) return;
+    if (sub != null) {
+      const i = +sub;
+      const m = SUB_RE.exec(found.task.body[i]);
+      if (m) found.task.body[i] = m[1] + '- [' + m[2] + '] ' + m[3].replace(/\s*`week`/g, '');
+    } else {
+      found.task.week = false;
+      found.task.dirty = true;
+    }
+    markDirty();
+    renderView();
+  },
+
+  /* Dismissing a quick win is a preference about this list, not an edit —
+     nothing is marked dirty and nothing is saved to todo.md. */
+  dismissQuick(key){
+    const set = quickDismissedSet();
+    set.add(key);
+    setQuickDismissed(set);
+    renderView();
+  },
+};
+
 /* The reference cards are a working surface, not a report. Everything here
    writes to the same task the card was built from, then re-renders the view,
    which recomputes it from scratch — so a tick moves the card out of Quick wins
@@ -229,59 +286,6 @@ $('#lists').addEventListener('click', e => {
      and setTrendChartType() in 12-reports.js) — left findable here as well
      would toggle each click twice. */
 
-  const tick = e.target.closest('[data-tick]');
-  if (tick) {
-    const found = locate(tick.dataset.tick);
-    if (!found) return;
-    if (tick.dataset.sub != null) {
-      const lineIdx = +tick.dataset.sub;
-      const step = splitBody(found.task).steps.find(s => s.line === lineIdx);
-      if (!step || !step.done) {
-        const msg = blockedMessage(allItems(), (step ? step.blockedBy : []).concat(found.task.blockedBy || []));
-        if (msg) { showToast(msg, 'blocked'); return; }
-      }
-      toggleSub(found.task, lineIdx);
-    } else {
-      if (!found.task.done) {
-        const msg = blockedMessage(allItems(), found.task.blockedBy);
-        if (msg) { showToast(msg, 'blocked'); return; }
-      }
-      setDone(found.task, !found.task.done); markDirty();
-    }
-    renderView();
-    return;
-  }
-
-  /* Taking something out of the week is the edit that never gets made, because
-     it means admitting the week was over-committed. One click, from the list
-     where the owner notices it. */
-  const drop = e.target.closest('[data-unweek]');
-  if (drop) {
-    const found = locate(drop.dataset.unweek);
-    if (!found) return;
-    if (drop.dataset.sub != null) {
-      const i = +drop.dataset.sub;
-      const m = SUB_RE.exec(found.task.body[i]);
-      if (m) found.task.body[i] = m[1] + '- [' + m[2] + '] ' + m[3].replace(/\s*`week`/g, '');
-    } else {
-      found.task.week = false;
-      found.task.dirty = true;
-    }
-    markDirty();
-    renderView();
-    return;
-  }
-
-  /* Dismissing a quick win is a preference about this list, not an edit —
-     nothing is marked dirty and nothing is saved to todo.md. */
-  const dismissQuick = e.target.closest('[data-quickdismiss]');
-  if (dismissQuick) {
-    const set = quickDismissedSet();
-    set.add(dismissQuick.dataset.quickdismiss);
-    setQuickDismissed(set);
-    renderView();
-    return;
-  }
   if (e.target.closest('[data-quickrestore]')) {
     setQuickDismissed(new Set());
     renderView();

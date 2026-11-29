@@ -318,7 +318,7 @@ function refModel(it, opts){
 
 /* One section's blocks, drawn by RefSection. `n` is what the head counts. */
 function refSectionBody(blocks, n, sort){
-  return { body: BoardUI.h(BoardUI.RefSection, { blocks }), count: n, sort: sort || null };
+  return { body: BoardUI.h(BoardUI.RefSection, { blocks, on: refActions }), count: n, sort: sort || null };
 }
 
 /* ---- Capping how many cards one Overview column shows ----

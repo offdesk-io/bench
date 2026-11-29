@@ -2083,8 +2083,9 @@
     border-left:3px solid var(--bc,var(--tenon-stroke-default)); padding:9px 11px; margin:0 0 8px;
   }
   .ref:last-child{margin-bottom:0}
-  .ref.done{opacity:.42}
-  .ref.done:hover{opacity:1}
+  /* Under the title, past Tenon's tick box and the gap after it. */
+  .ref{--ref-indent:calc(var(--tenon-dimension-200) + var(--tenon-dimension-100))}
+  /* The button inside Card's title is inline-block, so the strike-through Card draws on the title does not reach it. */
   .ref.done .reftitle{text-decoration:line-through}
   .refhead{display:flex; align-items:flex-start; gap:7px}
   .reftitle{
@@ -2092,25 +2093,13 @@
     background:transparent; border:0; padding:0; text-align:left; cursor:pointer;
   }
   .reftitle:hover{color:var(--tenon-text-accent); text-decoration:underline; text-underline-offset:2px}
-  .refbox{
-    flex:none; width:16px; height:16px; margin-top:1px; border:1px solid var(--tenon-stroke-default);
-    border-radius:var(--tenon-radius-default); font-size: var(--tenon-typography-size-xs); line-height:14px; text-align:center; color:var(--tenon-text-success);
-    background:var(--tenon-background-default); padding:0; cursor:pointer;
-  }
-  .refbox:hover{border-color:var(--tenon-text-faint)}
-  .refdrop{
-    flex:none; border:1px solid transparent; background:transparent; color:var(--tenon-text-faint);
-    border-radius:var(--tenon-radius-default); padding:2px 7px; font-size: var(--tenon-typography-size-sm); font-weight:600; cursor:pointer; opacity:0;
-  }
-  .ref:hover .refdrop, .refdrop:focus-visible{opacity:1}
-  .refdrop:hover{color:var(--tenon-text-warning); border-color:color-mix(in srgb, var(--tenon-text-warning) 45%, transparent)}
   .reflink{
     flex:none; border:1px solid var(--tenon-stroke-default); background:transparent; color:var(--tenon-text-faint);
     border-radius:var(--tenon-radius-default); padding:2px 8px; font-size: var(--tenon-typography-size-sm); font-weight:600; cursor:pointer;
   }
   .reflink:hover{color:var(--tenon-text-default); border-color:var(--tenon-text-faint); background:var(--tenon-background-default)}
-  .refwhere{margin:3px 0 0 21px; font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint)}
-  .ref .meta{display:flex; flex-wrap:wrap; gap:5px; margin:7px 0 0 21px}
+  .refwhere{margin:3px 0 0 var(--ref-indent); font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint)}
+  .ref .meta{display:flex; flex-wrap:wrap; gap:5px; margin:7px 0 0 var(--ref-indent)}
   /* A long message, prompt, ticket or agenda would otherwise stretch the card
      past the rest of the column, so every kind clamps to the same three lines —
      Copy and the rest still carry the full text regardless of what shows on
@@ -2123,7 +2112,7 @@
      bottom of the card, so at three the last line was under it and only two
      could actually be read — the fourth line buys back what the label costs. */
   .ref .msg{
-    margin:8px 0 0 21px; overflow:hidden;
+    margin:8px 0 0 var(--ref-indent); overflow:hidden;
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4;
   }
   /* Room for the label to sit in on a card that was cut off, so it lands on
@@ -2145,7 +2134,7 @@
     font-size: var(--tenon-typography-size-sm); font-weight:600; color:var(--tenon-text-faint); letter-spacing:.01em;
     border-radius:0 0 var(--tenon-radius-md) var(--tenon-radius-md); pointer-events:none;
   }
-  .reflead{margin:7px 0 0 21px; font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint)}
+  .reflead{margin:7px 0 0 var(--ref-indent); font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint)}
   .reflead.draft{color:var(--tenon-text-warning); font-weight:600}
   .refgroup{margin:16px 0 8px !important; font-size: var(--tenon-typography-size-sm) !important; font-weight:660 !important; color:var(--tenon-text-subtle)}
   .refgroup:first-child{margin-top:0 !important}

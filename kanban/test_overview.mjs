@@ -259,9 +259,10 @@ check('Quick wins carries its own sort toggle, not the board\'s', await evalJS(`
 
 /* ---- the cards: Tenon's Card, with the attributes the delegated listener reads ---- */
 
-/* A reference card is Tenon's Card with the board's `ref` class kept on it, and
-   every control on it is an attribute rather than a prop, because one listener
-   on #lists answers them here, in the drawer and on Plans alike. */
+/* A reference card is Tenon's Card with the board's `ref` class kept on it. Its
+   tick box and its Dismiss and Not this week button are Card's own (onDoneChange,
+   onDismiss), calling refActions in 25-archiving.js. Its title is still an
+   attribute, read by the one listener on #lists. */
 /* The file's own \`id:\` tokens are not honoured at load, so a card is found by
    its title rather than by an id the fixture wrote. */
 await evalJS(`window.__ref = t => [...document.querySelectorAll('.lists.split article.ref')]
@@ -269,9 +270,9 @@ await evalJS(`window.__ref = t => [...document.querySelectorAll('.lists.split ar
 check('a reference card is a Tenon card that keeps the ref class', await evalJS(`
   !!document.querySelector('.lists.split article.tenon-card.ref[style*="--bc"]')
 `))
-check('its tick box is a checkbox naming the task', await evalJS(`(() => {
-  const b = __ref('Ship the redesign')?.querySelector('[data-tick]');
-  return !!b && b.getAttribute('role') === 'checkbox' && b.getAttribute('aria-checked') === 'false';
+check('its tick box is Tenon\'s checkbox, unticked', await evalJS(`(() => {
+  const b = __ref('Ship the redesign')?.querySelector('input.tenon-card__tick');
+  return !!b && b.type === 'checkbox' && b.checked === false && b.getAttribute('aria-label') === 'Mark as done';
 })()`))
 check('its title opens the task', await evalJS(`
   !!__ref('Ship the redesign')?.querySelector('.reftitle[data-open]')
@@ -280,16 +281,18 @@ check('where it lives is spelled out under the title', await evalJS(`
   __ref('Ship the redesign').querySelector('.refwhere').textContent
 `) === 'Tasks · To do', await evalJS(`__ref('Ship the redesign').querySelector('.refwhere').textContent`))
 check('This week offers Not this week', await evalJS(`
-  __ref('Standup notes')?.querySelector('[data-unweek]')?.textContent
+  __ref('Standup notes')?.querySelector('.tenon-card__dismiss')?.textContent
 `) === 'Not this week')
+await evalJS(`window.__quickDismiss = () => [...document.querySelectorAll('.lists.split .tenon-card__dismiss')]
+  .find(b => b.textContent === 'Dismiss')`)
 check('Quick wins offers Dismiss, and says what was left out', await evalJS(`
-  !!document.querySelector('.lists.split [data-quickdismiss]') && !!document.querySelector('.lists.split .refheld, .lists.split .refgroup')
+  !!__quickDismiss() && !!document.querySelector('.lists.split .refheld, .lists.split .refgroup')
 `))
 
 /* Dismissing is a preference about the list, kept in localStorage, and the
    note that says so carries the way back. Both go through the delegated
    listener, and the suite puts it back so it leaves no mark. */
-await evalJS(`document.querySelector('.lists.split [data-quickdismiss]').click()`)
+await evalJS(`__quickDismiss().click()`)
 await new Promise(r => setTimeout(r, 150))
 check('Dismiss takes the card out and says how many are dismissed', await evalJS(`
   /^1 dismissed\\./.test(document.querySelector('.lists.split .refmore')?.textContent || '') &&
@@ -298,8 +301,27 @@ check('Dismiss takes the card out and says how many are dismissed', await evalJS
 await evalJS(`document.querySelector('.lists.split [data-quickrestore]').click()`)
 await new Promise(r => setTimeout(r, 150))
 check('and Show them again puts it back', await evalJS(`
-  !document.querySelector('.lists.split [data-quickrestore]') && !!document.querySelector('.lists.split [data-quickdismiss]')
+  !document.querySelector('.lists.split [data-quickrestore]') && !!__quickDismiss()
 `))
+/* This tab is locked, so a tick reaches setDone() and writes nothing: the card
+   stays open and unticked, which is also what a controlled box does when the
+   write is refused. */
+await evalJS(`__ref('Ship the redesign').querySelector('input.tenon-card__tick').click()`)
+await new Promise(r => setTimeout(r, 150))
+check('ticking a card on a locked tab changes nothing', await evalJS(`
+  allItems().find(i => i.title === 'Ship the redesign')?.done === false &&
+  __ref('Ship the redesign')?.querySelector('input.tenon-card__tick')?.checked === false
+`))
+/* Unlocked for a moment, the tick is a real write: the card goes ticked and
+   struck through, and its task is done. Fetch is still the stub above, so
+   the save the write queues goes nowhere. The tab is locked again straight after. */
+await evalJS(`state.locked = false`)
+await evalJS(`__ref('Ship the redesign').querySelector('input.tenon-card__tick').click()`)
+await new Promise(r => setTimeout(r, 150))
+check('ticking a card on an open tab marks its task done', await evalJS(`
+  allItems().find(i => i.title === 'Ship the redesign')?.done === true
+`))
+await evalJS(`(() => { setDone(allItems().find(i => i.title === 'Ship the redesign').task, false); state.locked = true; renderView(); })()`)
 /* A sub-step is a card of its own, and its line is what the tick and Not this
    week send back. Line zero is a real line, so it must not be dropped as empty. */
 await evalJS(`(() => {
@@ -312,10 +334,16 @@ await evalJS(`(() => {
   state.locked = true;
   state.view = 'overview'; renderView();
 })()`)
-check('a sub-step card names its line, zero included', await evalJS(`
-  __ref('Step one')?.querySelector('[data-unweek]')?.dataset.sub + '/' +
-  __ref('Step one')?.querySelector('[data-tick]')?.dataset.sub
-`) === '0/0', await evalJS(`__ref('Step one')?.outerHTML.slice(0, 300)`))
+check('a sub-step card sends its line, zero included, from the tick and Not this week', await evalJS(`(() => {
+  const seen = [], real = { tick: refActions.tick, unweek: refActions.unweek };
+  refActions.tick = (id, sub) => seen.push('tick:' + sub);
+  refActions.unweek = (id, sub) => seen.push('unweek:' + sub);
+  const card = __ref('Step one');
+  card.querySelector('input.tenon-card__tick').click();
+  card.querySelector('.tenon-card__dismiss').click();
+  Object.assign(refActions, real);
+  return seen.join(',');
+})()`) === 'tick:0,unweek:0', await evalJS(`__ref('Step one')?.outerHTML.slice(0, 300)`))
 
 /* ---- delegation still opens a card from a React-rendered section ---- */
 

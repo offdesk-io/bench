@@ -3,15 +3,14 @@
  * Big rocks, This week and Quick wins each build a list of
  * blocks in 10-reference-sections.js and hand it over as data: a run of cards,
  * a group under a heading, a note about what was left out. This draws them. A
- * card is Tenon's `Card` with the board's `ref` class kept on it, since the
- * tick box, the dimming of a finished one and the message underneath are that
- * class's rules, and `capMsgCards()` measures `.ref .msg` after the paint.
- *
- * Every control keeps the attribute the delegated listener on `#lists` reads
- * (`data-tick`, `data-open`, `data-unweek`, `data-quickdismiss`,
- * `data-quickrestore`, `data-quicksort`), so `25-archiving.js` is untouched.
- * They are attributes and not props because the same listener also serves the
- * drawer and Plans, which are not React yet.
+ * card is Tenon's `Card` with the board's `ref` class kept on it, for the
+ * message underneath, which `capMsgCards()` measures as `.ref .msg` after the
+ * paint. The tick box, the dimming of a finished card and the Dismiss and
+ * Not this week button are Card's own (`onDoneChange`, `done`, `onDismiss`),
+ * calling `refActions` in 25-archiving.js. The title, Show them again and the
+ * sort toggle are still attributes (`data-open`, `data-quickrestore`,
+ * `data-quicksort`) read by the delegated listener on `#lists`, which also
+ * serves the drawer and Plans, not React yet.
  *
  * The message, prompt, agenda and Jira notes under a card arrive as markup,
  * because the drawer draws the same notes with the same builders and the copy
@@ -59,26 +58,34 @@ function ChipSpan({ c }: { c: Chip }) {
   return <span className={c.cls} data-project={c.project} title={c.title}>{c.text}</span>
 }
 
-export function RefCard({ m }: { m: RefModel }) {
+/* What a card's controls do. They are props on Tenon's Card, which stops a click
+   on its tick box and its buttons there, so the delegated listener on `#lists`
+   never sees them. The functions are `refActions` in 25-archiving.js. */
+export interface RefActions {
+  /** `sub` is the sub-step's line, or undefined for a task. */
+  tick: (id: string, sub?: number) => void
+  unweek: (id: string, sub?: number) => void
+  dismissQuick: (key: string) => void
+}
+
+const DISMISS_TITLE = 'Dismiss this suggestion. Nothing about the task changes — it just stops showing here until you bring it back.'
+
+export function RefCard({ m, on }: { m: RefModel, on: RefActions }) {
   const target = m.sub != null ? m.sub : undefined
+  const dismiss = m.unweek
+    ? { onDismiss: () => on.unweek(m.id, target), dismissLabel: <span title="Take this out of the week">Not this week</span> }
+    : m.quickDismiss != null
+      ? { onDismiss: () => on.dismissQuick(m.quickDismiss as string), dismissLabel: <span title={DISMISS_TITLE}>Dismiss</span> }
+      : {}
   return (
     <Card
       as="article"
-      className={'ref' + (m.done ? ' done' : '')}
+      className="ref"
       accent={m.color}
       style={{ ['--bc' as string]: m.color } as CSSProperties}
-      lead={
-        <button
-          className="refbox"
-          data-tick={m.id}
-          data-sub={target}
-          role="checkbox"
-          aria-checked={m.done}
-          title={m.done ? 'Mark as not done' : 'Mark as done'}
-        >
-          {m.done ? '✓' : ''}
-        </button>
-      }
+      done={m.done}
+      onDoneChange={() => on.tick(m.id, target)}
+      doneLabel={m.done ? 'Mark as not done' : 'Mark as done'}
       title={
         <button
           className="reftitle"
@@ -86,21 +93,7 @@ export function RefCard({ m }: { m: RefModel }) {
           title="Open this task"
         ><InlineMd text={m.title} /></button>
       }
-      action={
-        m.unweek ? (
-          <button className="refdrop" data-unweek={m.id} data-sub={target} title="Take this out of the week">
-            Not this week
-          </button>
-        ) : m.quickDismiss != null ? (
-          <button
-            className="refdrop"
-            data-quickdismiss={m.quickDismiss}
-            title="Dismiss this suggestion. Nothing about the task changes — it just stops showing here until you bring it back."
-          >
-            Dismiss
-          </button>
-        ) : undefined
-      }
+      {...dismiss}
     >
       <div className="refwhere">{m.where}</div>
       {m.chips.length ? <div className="meta">{m.chips.map((c, i) => <ChipSpan key={i} c={c} />)}</div> : null}
@@ -117,18 +110,18 @@ function Empty({ which }: { which: EmptyKind }) {
   }
 }
 
-export function RefSection({ blocks }: { blocks: RefBlock[] }) {
+export function RefSection({ blocks, on }: { blocks: RefBlock[], on: RefActions }) {
   return (
     <>
       {blocks.map((b, i) => {
         switch (b.kind) {
           case 'cards':
-            return <Fragment key={i}>{b.cards.map(c => <RefCard key={c.id + (c.sub ?? '')} m={c} />)}</Fragment>
+            return <Fragment key={i}>{b.cards.map(c => <RefCard key={c.id + (c.sub ?? '')} m={c} on={on} />)}</Fragment>
           case 'group':
             return (
               <Fragment key={i}>
                 <h4 className="refgroup">{b.label}</h4>
-                {b.cards.map(c => <RefCard key={c.id + (c.sub ?? '')} m={c} />)}
+                {b.cards.map(c => <RefCard key={c.id + (c.sub ?? '')} m={c} on={on} />)}
               </Fragment>
             )
           case 'warn':
