@@ -96,6 +96,11 @@ def check_identity():
        pa == {"person": "ana@example.com", "agent": "", "via": "pa", "by": "ana@example.com", "teams": []}, pa)
     pt = core_token.identity({"sub": "ana@example.com", "agent": "pa", "teams": ["Offdesk", "bad team", 5]})
     ok("the PA's teams are the token's, cleaned", pt["teams"] == ["offdesk"], pt)
+    kt = core_token.identity({"sub": "ana@example.com", "agent": "local:laptop", "teams": ["offdesk"]})
+    ok("a person's key carries the teams of their sign-in, recorded as via the key",
+       kt["teams"] == ["offdesk"] and kt["by"] == "ana@example.com via local:laptop", kt)
+    ok("a bare local: is not a key",
+       core_token.identity({"sub": "ana@example.com", "agent": "local:", "teams": ["offdesk"]})["teams"] == [])
     rt = core_token.identity({"sub": "ana@example.com", "agent": "routine:r1", "teams": ["offdesk"]})
     ok("a routine carries no teams, whatever the token says", rt["teams"] == [], rt)
     ok("nor does a person's own agent",

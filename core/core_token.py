@@ -24,9 +24,11 @@ Who a token names, as the core sends it:
 A person sees the boards access.json lets them see, as a signed-in visitor
 would, through the teams the token itself names: the core adds an optional
 `teams` claim, the teams of the sign-in, to the tokens of a person's own PA
-turn on the web, and Bench reads it only when `agent` is `pa`. A routine, a
-person's own agent and an agent of the team carry no teams, so they see only
-boards that name them (`owner` or `people`, or `agents`). The teams a person
+turn on the web and of their key's calls (`agent` is `local:<key name>`, an
+agent on their own computer; the teams of their last sign-in), and Bench reads
+it only for those two. A routine, a person's own agent in the core and an agent
+of the team carry no teams, so they see only boards that name them (`owner` or
+`people`, or `agents`). The teams a person
 last signed in to Bench with are never used for a token. An agent of the team
 sees only boards whose access.json lists it under `agents`.
 What a request asks for is recorded as `by`: the person when the PA acts,
@@ -102,10 +104,15 @@ def verify(key, token, now=None):
     return claims
 
 
+def _signed_in(via):
+    """The token is for the person's own PA turn or their key: the two the core gives the teams of their sign-in."""
+    return via == "pa" or (via.startswith("local:") and len(via) > len("local:"))
+
+
 def identity(claims):
     """{person, agent, via, by, teams} for a token's claims, or None when `sub`
     is neither a person's email nor `agent:<name>`. `teams` is the token's own
-    `teams` claim, cleaned, for the PA alone; [] for everything else."""
+    `teams` claim, cleaned, for the PA and a person's key alone; [] for everything else."""
     sub = str(claims.get("sub") or "").strip()
     via = claims.get("agent") if isinstance(claims.get("agent"), str) else ""
     via = via.strip()
@@ -122,7 +129,7 @@ def identity(claims):
     else:
         by = "%s via %s" % (person, via if ":" in via else AGENT_PREFIX + via)
     raw = claims.get("teams")
-    teams = board_access.teams([t for t in raw if isinstance(t, str)]) if via == "pa" and isinstance(raw, list) else []
+    teams = board_access.teams([t for t in raw if isinstance(t, str)]) if _signed_in(via) and isinstance(raw, list) else []
     return {"person": person, "agent": "", "via": via, "by": by, "teams": teams}
 
 
