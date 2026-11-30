@@ -1857,6 +1857,7 @@ function addFromQueue(it, taken){
   const id = String(it.id || '').trim().toLowerCase();
   if (!/^[a-z0-9]{6}$/.test(id)) return 'not an id the board can write';
   if (taken.has(id)) return 'added';
+  if (it.op) return changeFromQueue(it, id, taken);
   const title = String(it.title || '').replace(/\s+/g, ' ').trim();
   if (!title || /`|::/.test(title)) return 'not a title the board can write';
   const want = String(it.bucket || '').trim().toLowerCase();
@@ -1876,6 +1877,145 @@ function addFromQueue(it, taken){
   taken.add(id);
   return 'new';
 }
+/* A change to a task already on the board, from a person's own PA or key
+   (kanban/server_core.py change(), which checked it against the board when it
+   was asked): `op` is edit, note, agenda, sub, sub_edit or delete, `task` the
+   task's id. Applied the way the drawer would make it. Each is safe to apply
+   twice, for a drain whose clean-up was lost: a field is set, a note or a topic
+   already there is not written again, a new sub-task carries the entry's id,
+   and a task already gone is gone. Returns 'changed', 'added' (nothing left to
+   do) or why it cannot be applied. */
+function taskByStableId(sid){
+  for (const b of state.doc.buckets)
+    for (const tier of b.tiers)
+      for (let i = 0; i < tier.tasks.length; i++)
+        if (tier.tasks[i].stableId === sid) return { bucket: b, tier, index: i, task: tier.tasks[i] };
+  return null;
+}
+const QUEUE_COLUMNS = () => [TODO_TIER, BACKLOG_TIER, DOING_TIER, WAIT_COL, DONE_COL];
+const AGENDA_HEAD_RE = /^(\s*)-\s+Agenda\s*:\s*$/i;
+function queuedText(v){ return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+function queuedDate(v){ const s = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
+function queuedPlain(v){ return !!v && !/`|::/.test(v); }
+function queuedPad(n){ return ' '.repeat(n); }
+function noteAtSteps(t, line){
+  const p = bodyParts(t);
+  p.notes.splice(p.subsAt, 0, line);
+  rebuildBody(t, p.notes, p.subs, p.subsAt + 1);
+}
+function agendaFromQueue(t, it){
+  const topic = queuedText(it.topic);
+  if (!queuedPlain(topic)) return 'not a topic the board can write';
+  let h = t.body.findIndex(l => AGENDA_HEAD_RE.test(l));
+  if (h < 0) {
+    if (it.remove) return 'added';
+    noteAtSteps(t, '  - Agenda:');
+    h = t.body.findIndex(l => AGENDA_HEAD_RE.test(l));
+  }
+  const hi = leadIndent(t.body[h]);
+  let end = h + 1;
+  while (end < t.body.length && t.body[end].trim() && leadIndent(t.body[end]) > hi) end++;
+  const topicAt = [];
+  for (let i = h + 1; i < end; i++) if (leadIndent(t.body[i]) === hi + 2) topicAt.push(i);
+  const same = topicAt.find(i => t.body[i].trim().replace(/^-\s*/, '').trim().toLowerCase() === topic.toLowerCase());
+  if (it.remove) {
+    if (same === undefined) return 'added';
+    let stop = same + 1;
+    while (stop < end && leadIndent(t.body[stop]) > hi + 2) stop++;
+    t.body.splice(same, stop - same);
+  } else {
+    if (same !== undefined) return 'added';
+    const lines = [queuedPad(hi + 2) + '- ' + topic];
+    const context = queuedText(it.context);
+    if (context && queuedPlain(context)) lines.push(queuedPad(hi + 4) + '- ' + context);
+    t.body.splice(end, 0, ...lines);
+  }
+  return 'changed';
+}
+function moveFromQueue(loc, it){
+  const t = loc.task;
+  const want = String(it.bucket || loc.bucket.name).toLowerCase();
+  const bucket = state.doc.buckets.find(b => b.name.toLowerCase() === want);
+  if (!bucket) return 'no bucket called ' + String(it.bucket).slice(0, 60);
+  const col = String(it.column || loc.tier.name);
+  const tier = bucket.tiers.find(x => x.name.toLowerCase() === col.toLowerCase());
+  const name = tier ? tier.name : QUEUE_COLUMNS().find(x => x.toLowerCase() === col.toLowerCase());
+  if (!name) return 'no column called ' + col.slice(0, 60) + ' in ' + bucket.name;
+  if (name === DONE_COL && !t.done) setDone(t, true, { stay: true });
+  if (name !== DONE_COL && t.done) setDone(t, false, { stay: true });
+  if (bucket !== loc.bucket || name !== loc.tier.name) {
+    loc.tier.tasks.splice(loc.tier.tasks.indexOf(t), 1);
+    ensureTier(bucket, name).tasks.unshift(t);
+  }
+  return 'changed';
+}
+function changeFromQueue(it, id, taken){
+  const op = String(it.op);
+  if (op === 'sub_edit') {
+    const found = locateSub(String(it.sub || '').trim().toLowerCase());
+    if (!found) return 'no sub-task with id ' + String(it.sub || '').slice(0, 20);
+    const t = found.loc.task, f = readSub(t, found.step.line);
+    if ('title' in it) {
+      const title = queuedText(it.title);
+      if (!queuedPlain(title)) return 'not a title the board can write';
+      f.title = title;
+    }
+    if ('to' in it) f.to = queuedText(it.to);
+    if ('due' in it) f.due = queuedDate(it.due);
+    if ('done' in it && f.done !== (it.done === true)) {
+      f.done = it.done === true;
+      f.doneOn = f.done ? ymd(today()) : '';
+      if (f.done) f.doing = false;
+    }
+    writeSub(t, found.step.line, f);
+    return 'changed';
+  }
+  const loc = taskByStableId(String(it.task || '').trim().toLowerCase());
+  if (!loc) return op === 'delete' ? 'added' : 'no task with id ' + String(it.task || '').slice(0, 20);
+  const t = loc.task;
+  if (op === 'delete') {
+    if (state.openTask === t.id) closeDrawer();
+    loc.tier.tasks.splice(loc.index, 1);
+    return 'changed';
+  }
+  if (op === 'note') {
+    const text = queuedText(it.text);
+    if (!queuedPlain(text)) return 'not a note the board can write';
+    if (t.body.some(l => l.trim() === '- ' + text)) return 'added';
+    noteAtSteps(t, '  - ' + text);
+  } else if (op === 'agenda') {
+    const r = agendaFromQueue(t, it);
+    if (r !== 'changed') return r;
+  } else if (op === 'sub') {
+    const title = queuedText(it.title);
+    if (!queuedPlain(title)) return 'not a title the board can write';
+    const p = bodyParts(t);
+    const indent = p.subs.length ? (SUB_RE.exec(p.subs[0]) || ['', '  '])[1] : '  ';
+    const due = queuedDate(it.due), to = queuedText(it.to);
+    p.subs.push(indent + '- [ ] ' + title + (due ? ' [due:: ' + due + ']' : '') + (to ? ' [to:: ' + to + ']' : '') +
+      ' `id:' + id + '`');
+    rebuildBody(t, p.notes, p.subs, p.subsAt);
+    taken.add(id);
+  } else if (op === 'edit') {
+    if ('title' in it) {
+      const title = queuedText(it.title);
+      if (!queuedPlain(title)) return 'not a title the board can write';
+      t.title = title;
+    }
+    if ('due' in it) t.due = queuedDate(it.due);
+    if ('start' in it) t.start = queuedDate(it.start);
+    if ('impact' in it) t.impact = ['high', 'med', 'low'].includes(it.impact) ? it.impact : '';
+    if ('effort' in it) t.effort = ['S', 'M', 'L'].includes(it.effort) ? it.effort : '';
+    if ('to' in it) t.to = queuedText(it.to);
+    if ('bucket' in it || 'column' in it) {
+      t.dirty = true;
+      const r = moveFromQueue(loc, it);
+      if (r !== 'changed') return r;
+    }
+  } else return 'not a change the board knows: ' + op.slice(0, 20);
+  t.dirty = true;
+  return 'changed';
+}
 async function drainAddQueueOnce(){
   if (state.locked || !state.doc) return;
   let items;
@@ -1885,21 +2025,23 @@ async function drainAddQueueOnce(){
   if (!Array.isArray(items) || !items.length) return;
   const taken = idsInDoc(state.doc);
   const done = [], refused = {};
-  let added = 0;
+  let added = 0, changed = 0;
   for (const it of items) {
     if (!it || !it.id) continue;
     const r = addFromQueue(it, taken);
     if (r === 'new') { added++; done.push(it.id); }
+    else if (r === 'changed') { changed++; done.push(it.id); }
     else if (r === 'added') done.push(it.id);
     else refused[it.id] = r;
   }
   if (!done.length && !Object.keys(refused).length) return;
-  if (added) { markDirty(); refreshView(); }
+  if (added || changed) { markDirty(); refreshView(); }
   await postJSON('/add-queue.json', { done, refused }).catch(() => {});
-  if (added) {
+  if (added || changed) {
     const was = /save to apply|refused/.test($('#status').textContent) ? $('#status').textContent + '; ' : '';
-    $('#status').textContent = was + added + ' task' + (added === 1 ? '' : 's') +
-      ' added through Offdesk — save to apply';
+    const said = [added ? added + ' task' + (added === 1 ? '' : 's') + ' added' : '',
+      changed ? changed + ' change' + (changed === 1 ? '' : 's') + ' made' : ''].filter(Boolean).join(', ');
+    $('#status').textContent = was + said + ' through Offdesk — save to apply';
   }
 }
 

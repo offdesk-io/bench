@@ -11,7 +11,7 @@ from conftest import TODO, meta, token
 pytestmark = pytest.mark.anyio
 
 READS = {"boards", "tasks", "task"}
-WRITES = {"add", "tick"}
+WRITES = {"add", "tick", "edit", "note", "agenda", "add_sub", "edit_sub"}
 
 
 async def call(server, name, args, sub="ana@example.com", **kw):
@@ -31,7 +31,8 @@ def queue(board, name):
 async def test_the_tools_and_their_annotations(server):
     async with Client(server) as c:
         tools = {t.name: t for t in (await c.list_tools()).tools}
-    assert set(tools) == READS | WRITES
+    assert set(tools) == READS | WRITES | {"delete"}
+    assert tools["delete"].annotations.destructive_hint is True
     for name in READS:
         assert tools[name].annotations.read_only_hint is True
     for name in WRITES:
@@ -160,6 +161,36 @@ async def test_tick_only_what_is_assigned_to_whoever_the_core_acts_for(server, b
     assert r.is_error and "sub is not valid" in text(r)
     assert len(queue(board, "tick-queue.json")) == 1
     assert open(os.path.join(board, "todo.md")).read() == TODO
+
+
+async def test_a_persons_pa_changes_any_task_as_them(server, board):
+    r = await call(server, "agenda", {"board": "work", "id": "aaaaaa", "topic": "Buy milk"})
+    assert not r.is_error
+    assert text(r) == ('Queued adding "Buy milk" on the agenda of "Send the deck". It shows on the board when the '
+                       'board next loads.')
+    r = await call(server, "edit", {"board": "work", "id": "bbbbbb", "column": "Doing", "due": ""})
+    assert not r.is_error and "(due, column)" in text(r)
+    r = await call(server, "edit_sub", {"board": "work", "sub": "s00002", "done": True}, agent="local:laptop")
+    assert not r.is_error and "(ticked)" in text(r)
+    r = await call(server, "add_sub", {"board": "work", "id": "aaaaaa", "title": "Book the van"})
+    assert not r.is_error and "Book the van" in text(r)
+    r = await call(server, "note", {"board": "work", "id": "aaaaaa", "text": "Waiting on the quote."})
+    assert not r.is_error
+    r = await call(server, "delete", {"board": "work", "id": "bbbbbb"})
+    assert not r.is_error and text(r).startswith('Queued deleting "Order badges"')
+    q = queue(board, "add-queue.json")
+    assert [e["op"] for e in q] == ["agenda", "edit", "sub_edit", "sub", "note", "delete"]
+    assert q[0]["task"] == "aaaaaa" and q[0]["as"] == "ana@example.com" and q[0]["by"] == "ana@example.com"
+    assert q[2]["by"] == "ana@example.com via local:laptop" and q[2]["sub"] == "s00002"
+    assert open(os.path.join(board, "todo.md")).read() == TODO
+
+
+async def test_a_routine_may_not_change_a_task(server, board):
+    r = await call(server, "note", {"board": "work", "id": "aaaaaa", "text": "x"}, agent="routine:r1")
+    assert r.is_error and "routines and agents add tasks" in text(r)
+    r = await call(server, "edit", {"board": "work", "id": "aaaaaa", "due": "soon"})
+    assert r.is_error and "due is not valid" in text(r)
+    assert queue(board, "add-queue.json") == []
 
 
 async def test_bench_down_is_a_plain_error():

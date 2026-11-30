@@ -26,6 +26,14 @@ bucket or column has gone since) is kept with `refused` saying why and
 `refused_at`, is not tried again, and is pruned 30 days later. At most 100
 entries wait on a board at once.
 
+A person's own PA, or their key, may also change a task already there (append_change()): an entry with an
+`op` and the task's id in `task`, such as
+
+    {"id": "m4p2z8", "by": "ana@example.com", "as": "ana@example.com", "at": "...",
+     "op": "agenda", "task": "aa0001", "topic": "Buy milk"}
+
+which the board applies through the same drain, and credits to `as` like a new task.
+
 The file is appended to and changed under the same lock tick_queue.py uses,
 and the board takes out only the ids it dealt with, so a request that lands
 while the board is draining is not written over.
@@ -117,6 +125,34 @@ def append(task, by, taken=(), path=None, now=None, acting_for=""):
         items.append(entry)
         _write(path, items)
     return entry
+
+
+def append_change(change, by, taken=(), path=None, now=None, acting_for=""):
+    """Queues a change to a task already on the board, checked by the route
+    first: `change` is {"op", "task" (the task's id), ...} with op one of
+    CHANGES. The entry's own id is minted like a new task's, so a new sub-task
+    (op "sub") is written with it and applied once. Raises QueueFull as
+    append() does."""
+    if change.get("op") not in CHANGES:
+        raise ValueError("no change called %r" % change.get("op"))
+    now = now or dt.datetime.now()
+    with _Locked(path):
+        items = _pruned(read(path), now)
+        if sum(1 for e in items if not e.get("refused")) >= MAX_WAITING:
+            raise QueueFull("%d requests already wait for this board to load" % MAX_WAITING)
+        used = set(taken) | {str(e.get("id")) for e in items}
+        entry = dict(change)
+        entry.update({"id": _mint(used), "by": str(by).strip(), "as": str(acting_for or by).strip().lower(),
+                      "at": now.replace(microsecond=0).isoformat()})
+        items.append(entry)
+        _write(path, items)
+    return entry
+
+
+# The changes to a task already on the board (append_change()), applied by changeFromQueue() in
+# kanban/js/10-reference-sections.js: its fields or its place, a note, an agenda topic, a new sub-task, a
+# sub-task's fields or tick, or deleting it.
+CHANGES = ("edit", "note", "agenda", "sub", "sub_edit", "delete")
 
 
 def remove(ids, path):

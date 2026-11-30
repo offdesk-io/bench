@@ -11,6 +11,7 @@ board's own sign-in is unchanged.
     GET  /offdesk/task.json?board=&id=                 one task, its notes and sub-tasks
     POST /offdesk/add   {board, title, bucket?, column?, due?, refs?}
     POST /offdesk/tick  {board, sub}
+    POST /offdesk/change {board, op, ...}             a person's own PA or key changing a task (CHANGE_KEYS)
 
 Reads parse the board's todo.md with core/todo.py. Writes never touch it: an
 add goes into the board's add-queue.json (core/add_queue.py) and a tick into
@@ -23,6 +24,13 @@ the PA (`owner: true` on the entry), an
 add only into To do, Backlog or another column the bucket has that is not
 Doing, Reviewing or Done (CONVENTIONS.md: nothing goes there on the owner's
 behalf).
+
+A person's own PA or key (token `agent` `pa` or `local:<name>`) acts as that
+person and may change any task on a board they see, as they could on the board:
+its fields, its column (Doing, Reviewing and Done included), a note, an agenda
+topic, its sub-tasks, or deleting it (the core asks a person to confirm a
+delete first). Each change is queued in add-queue.json with an `op` and applied
+by the board; routines and agents of the team keep to add and tick.
 
 A board the identity may not see answers exactly as one that does not exist.
 """
@@ -293,9 +301,152 @@ def tick(ctx, body):
     raise Refused(404, "no sub-task with id %s on that board" % sub)
 
 
+# What each change to a task already on the board may carry, besides board and op (add_queue.CHANGES).
+CHANGE_KEYS = {
+    "edit": {"task", "title", "due", "start", "impact", "effort", "to", "bucket", "column"},
+    "note": {"task", "text"},
+    "agenda": {"task", "topic", "context", "remove"},
+    "sub": {"task", "title", "to", "due"},
+    "sub_edit": {"sub", "title", "to", "due", "done"},
+    "delete": {"task"},
+}
+IMPACTS = ("high", "med", "low")
+EFFORTS = ("S", "M", "L")
+MAX_LINE = 500
+AGENT_TO_RE = re.compile(r"^agent:[a-z0-9][a-z0-9-]{0,40}$")
+
+
+def _title(value, what="a title"):
+    if not isinstance(value, str) or not value.strip():
+        raise Refused(400, "%s is needed" % what)
+    if "\n" in value or "\r" in value:
+        raise Refused(400, "%s is one line" % what)
+    value = " ".join(value.split())
+    if len(value) > MAX_TITLE or "`" in value or "::" in value or value.startswith("*"):
+        raise Refused(400, "%s is plain words, up to %d characters, with no tags in it" % (what, MAX_TITLE))
+    return value
+
+
+def _line(value, what):
+    """One line of plain text (a note, an agenda topic's context)."""
+    if not isinstance(value, str) or not value.strip():
+        raise Refused(400, "%s is needed" % what)
+    if "\n" in value or "\r" in value:
+        raise Refused(400, "%s is one line" % what)
+    value = " ".join(value.split())
+    if len(value) > MAX_LINE or "`" in value or "::" in value:
+        raise Refused(400, "%s is plain words, up to %d characters, with no tags in it" % (what, MAX_LINE))
+    return value
+
+
+def _assignee(value, folder, data_root):
+    """`to` as the board writes it: "" for nobody, `agent:<name>`, or the one board person a name or email means."""
+    value = " ".join(str(value or "").split())
+    if not value:
+        return ""
+    if AGENT_TO_RE.match(value.lower()):
+        return value.lower()
+    people = board_access.board_people(data_root, board_access.read(folder))
+    if "@" in value and value.lower() in [p["email"] for p in people]:
+        return value.lower()
+    found = board_access.people_named(people, value)
+    if len(found) != 1:
+        raise Refused(400, "%s is %s on this board" % (
+            value[:60], "nobody" if not found else "more than one person: %s" % ", ".join(found)))
+    return found[0]
+
+
+def change(ctx, body):
+    """A change to a task already on the board, from a person's own PA or their key: queued in add-queue.json
+    and applied by the board (changeFromQueue()). Each is checked here first against the board as it is now."""
+    if not isinstance(body, dict):
+        raise Refused(400, "expected {board, op, ...}")
+    op = body.get("op")
+    if op not in CHANGE_KEYS:
+        raise Refused(400, "op is one of %s" % ", ".join(CHANGE_KEYS))
+    extra = sorted(set(body) - CHANGE_KEYS[op] - {"board", "op"})
+    if extra:
+        raise Refused(400, "unknown %s for %s" % (", ".join(extra), op))
+    if not ctx.who["person"] or not core_token._signed_in(ctx.who["via"]):
+        raise Refused(403, "only a person's own PA or key changes a task; routines and agents add tasks and tick "
+                           "their own sub-tasks")
+    folder, text = ctx.open(body.get("board"))
+    parsed = todo.parse_doc(text)
+    out = {"op": op}
+    if op == "sub_edit":
+        sub = str(body.get("sub") or "").strip().lower()
+        if not STEP_ID_RE.match(sub):
+            raise Refused(400, "sub is the six-character id on the sub-task's line")
+        hit = next(((t, s) for t in parsed for s in _steps(t) if s.stable_id == sub), None)
+        if hit is None:
+            raise Refused(404, "no sub-task with id %s on that board" % sub)
+        task, out["sub"] = hit[0], sub
+    else:
+        want = str(body.get("task") or "").strip().lower()
+        task = next((t for t in parsed if want and t.stable_id == want), None)
+        if task is None:
+            raise Refused(404, "no task with id %s on that board" % want[:20])
+    out["task"] = task.stable_id
+    if op in ("edit", "sub", "sub_edit") and "title" in body:
+        out["title"] = _title(body["title"])
+    elif op == "sub":
+        raise Refused(400, "a sub-task needs a title")
+    for key in ("due", "start"):
+        if key in body:
+            out[key] = _date(body[key], key)
+    if "to" in body:
+        out["to"] = _assignee(body["to"], folder, ctx.data_root)
+    if "impact" in body:
+        if body["impact"] not in IMPACTS + ("",):
+            raise Refused(400, "impact is one of %s, or empty to clear it" % ", ".join(IMPACTS))
+        out["impact"] = body["impact"]
+    if "effort" in body:
+        if body["effort"] not in EFFORTS + ("",):
+            raise Refused(400, "effort is one of %s, or empty to clear it" % ", ".join(EFFORTS))
+        out["effort"] = body["effort"]
+    if "bucket" in body or "column" in body:
+        bks = buckets_of(text)
+        bucket = _one_of(body["bucket"], [b["name"] for b in bks], "bucket") if body.get("bucket") else task.bucket
+        have = next((b["columns"] for b in bks if b["name"] == bucket), [])
+        names = have + [c for c in ALWAYS + OWNER_ONLY if c not in have]
+        out["bucket"] = bucket
+        out["column"] = _one_of(body["column"], names, "column") if body.get("column") else task.column
+    if op == "edit" and len(out) == 2:
+        raise Refused(400, "nothing to change: give a title, due, start, impact, effort, to, bucket or column")
+    if op == "note":
+        out["text"] = _line(body.get("text"), "a note")
+    if op == "agenda":
+        out["topic"] = _title(body.get("topic"), "a topic")
+        if body.get("remove") is True:
+            if "context" in body:
+                raise Refused(400, "removing a topic takes no context")
+            have = [x["topic"].lower() for x in todo.agenda_topics(task)]
+            if out["topic"].lower() not in have:
+                raise Refused(404, "no agenda topic called %s on that task" % out["topic"][:60])
+            out["remove"] = True
+        elif "remove" in body and body["remove"] is not False:
+            raise Refused(400, "remove is true or false")
+        elif body.get("context") is not None:
+            out["context"] = _line(body["context"], "a topic's context")
+    if op == "sub_edit":
+        if "done" in body:
+            if not isinstance(body["done"], bool):
+                raise Refused(400, "done is true or false")
+            out["done"] = body["done"]
+        if len(out) == 3:
+            raise Refused(400, "nothing to change: give a title, to, due or done")
+    try:
+        entry = add_queue.append_change(out, ctx.who["by"], taken=_taken(text), path=add_queue.path_for(folder),
+                                        acting_for=_acting_for(ctx.who))
+    except add_queue.QueueFull as e:
+        raise Refused(429, "%s; ask again once the board has been opened" % e)
+    return 202, {"queued": True, "id": entry["id"], "op": op, "board": body.get("board"), "task": task.title}
+
+
 GETS = {"/offdesk/boards.json": lambda ctx, q, b: boards(ctx), "/offdesk/tasks.json": lambda ctx, q, b: tasks(ctx, q),
         "/offdesk/task.json": lambda ctx, q, b: task(ctx, q)}
-POSTS = {"/offdesk/add": lambda ctx, q, b: add(ctx, b), "/offdesk/tick": lambda ctx, q, b: tick(ctx, b)}
+POSTS = {"/offdesk/add": lambda ctx, q, b: add(ctx, b), "/offdesk/tick": lambda ctx, q, b: tick(ctx, b),
+         "/offdesk/change": lambda ctx, q, b: change(ctx, b)}
 
 
 def handle(method, route, query, body, who, data_root, names):

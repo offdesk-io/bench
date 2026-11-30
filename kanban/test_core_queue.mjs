@@ -78,6 +78,11 @@ const FIXTURE = [
   '',
   '### To do', '',
   '- [ ] **Order badges** `id:bb0001`',
+  '- [ ] **Weekly with Rui** [due:: 2026-12-01] `id:mm0001`',
+  '  - Agenda:',
+  '    - Budget',
+  '      - The Q1 numbers.',
+  '  - [ ] Prep the slides `id:s00009`',
   '',
   '---', '',
   '## 2. Home', '',
@@ -172,6 +177,45 @@ try {
   check('one for someone else\'s sub-task, or for no one\'s without the owner\'s mark, is refused, and all cleared',
     (await posted('/tick-queue.json')) === '{"done":["t1","t2","t3","t4","t5"]}' && /2 requests refused/.test(await evalJS(`$('#status').textContent`)),
     (await posted('/tick-queue.json')) + ' / ' + await evalJS(`$('#status').textContent`))
+
+  /* ---- changes to a task already there, from a person's own PA or key ---- */
+
+  const changes = [
+    { id: 'ch0001', op: 'agenda', task: 'mm0001', topic: 'Buy milk', context: 'For the office.', by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'ch0002', op: 'agenda', task: 'mm0001', topic: 'budget', remove: true, by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'ch0003', op: 'note', task: 'mm0001', text: 'Room 2 this week.', by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'sb0001', op: 'sub', task: 'mm0001', title: 'Book the room', to: 'rui@example.com', due: '2026-11-30', by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'ch0004', op: 'sub_edit', sub: 's00002', task: 'aa0001', done: true, by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'ch0005', op: 'edit', task: 'bb0001', title: 'Order the badges', due: '2026-12-05', impact: 'high', column: 'Doing', bucket: 'Work', by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'ch0006', op: 'edit', task: 'cc0001', column: 'Done', bucket: 'Home', by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'ch0007', op: 'delete', task: 'nw0002', by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'ch0008', op: 'note', task: 'zz9999', text: 'Nowhere.', by: 'ana@example.com', as: 'ana@example.com' }
+  ]
+  await drain(changes, [])
+  const body = sid => evalJS(`(() => { const f = ${all}.find(x => x.t.stableId === ${JSON.stringify(sid)}); return f ? f.t.body : null })()`)
+  const weekly = await body('mm0001')
+  check('a topic goes on the agenda with its context, and one taken off goes with its own',
+    JSON.stringify(weekly.slice(0, 3)) === JSON.stringify(['  - Agenda:', '    - Buy milk', '      - For the office.']),
+    JSON.stringify(weekly))
+  check('a note goes before the sub-tasks', weekly[3] === '  - Room 2 this week.', JSON.stringify(weekly))
+  check('a new sub-task goes last, with its date, who it is with and the entry\'s id',
+    weekly[weekly.length - 1] === '  - [ ] Book the room [due:: 2026-11-30] [to:: rui@example.com] `id:sb0001`', JSON.stringify(weekly))
+  const deck = await evalJS(`(() => { const t = ${all}.find(x => x.t.stableId === 'aa0001').t; return splitBody(t).steps.map(s => s.done) })()`)
+  check('anyone\'s sub-task is ticked', deck[1] === true, JSON.stringify(deck))
+  check('an edit changes the fields and moves the task, into Doing too',
+    JSON.stringify(await lineOf('bb0001')) === JSON.stringify(['Work', 'Doing', '- [ ] **Order the badges** [impact:: high] [due:: 2026-12-05] `id:bb0001`']),
+    JSON.stringify(await lineOf('bb0001')))
+  const shelf = await lineOf('cc0001')
+  check('moved into Done is ticked', shelf && shelf[1] === 'Done' && /^- \[x\]/.test(shelf[2]), JSON.stringify(shelf))
+  check('a deleted task is gone', (await lineOf('nw0002')) === null)
+  const changePost = JSON.parse(await posted('/add-queue.json') || '{}')
+  check('every change is cleared, and one for a task not there is refused with why',
+    changePost.done?.length === 8 && /no task with id zz9999/.test(changePost.refused?.ch0008 || ''), JSON.stringify(changePost))
+  check('the tab says what it made', /8 changes made through Offdesk/.test(await evalJS(`$('#status').textContent`)),
+    await evalJS(`$('#status').textContent`))
+  await drain(changes.slice(0, 4), [])
+  const again = await body('mm0001')
+  check('the same changes drained again write nothing twice', JSON.stringify(again) === JSON.stringify(weekly), JSON.stringify(again))
 
   /* ---- the chips ---- */
 
