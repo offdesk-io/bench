@@ -2742,9 +2742,10 @@
     color:var(--tenon-text-faint); margin-bottom:5px; line-height:1.4;
   }
   .suggwhere.draft{color:var(--tenon-text-warning); font-weight:600}
-  /* Each suggestion card, drawer side: no clamp of its own, so a long one is
-     capped here and scrolls inside its card. Covers message and agenda cards. */
-  .sugg .msg{max-height:116px; overflow-y:auto}
+  /* Each suggestion card, drawer side: no clamp of its own. Cards resize: start at
+     116px, drag the bottom-right corner to change the height (60px minimum), and
+     scroll inside the card once the content is taller than it. Covers message and agenda cards. */
+  .sugg .msg{height:116px; min-height:60px; max-height:none; overflow-y:auto; resize:vertical}
 
   /* Dependencies, both directions. Two columns rather than one merged list —
      "waiting on" and "blocks" answer different questions, and a slug that is
