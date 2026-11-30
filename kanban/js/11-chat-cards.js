@@ -325,12 +325,11 @@ function agendaHTML(ag, when, opts){
    same tasks under three renderers, and three peers between separators spent a
    third of the strip on that. The registry stays flat — the ids, isKnownView(),
    the #matrix and #timeline fragments and syncHash() all carry on unchanged. The
-   order is the strip's: Overview, Reports, then the three renderings. Agents is a
+   order is the strip's: Overview, then the three renderings. Agents is a
    tab of the Settings page. */
 function viewDefs(){
   const defs = [
     { id:'overview', label:'Overview' },
-    { id:'reports',  label:'Reports' },
     { id:'sep0', sep:true },
     { id:'board',    label:'Board' },
     { id:'timeline', label:'Timeline' },
