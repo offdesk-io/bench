@@ -307,6 +307,66 @@ def tick_checks(srv, data):
     ok("other ticks are not marked as the owner's", all("owner" not in e for e in q[:2]), q)
 
 
+def change_checks(srv, data):
+    before = read(os.path.join(data, "work", "todo.md"))
+    queue = os.path.join(data, "work", "add-queue.json")
+    start = len(json.load(open(queue))) if os.path.exists(queue) else 0
+
+    def ask(body, who=None):
+        code, got, _ = srv.ask("POST", "/offdesk/change", dict(who or bearer(), **BOARD), dict({"board": "work"}, **body))
+        return code, got, json.load(open(queue))[-1] if os.path.exists(queue) else {}
+
+    code, got, e = ask({"op": "agenda", "task": "AAAAAA", "topic": "Buy  milk", "context": "For the office."})
+    ok("Ana's PA adds an agenda topic: queued with the task's id, as Ana",
+       code == 202 and e["op"] == "agenda" and e["task"] == "aaaaaa" and e["topic"] == "Buy milk"
+       and e["context"] == "For the office." and e["as"] == "ana@example.com" and e["by"] == "ana@example.com"
+       and (as_json(got) or {}).get("task") == "Send the deck", got)
+    code, got, e = ask({"op": "edit", "task": "bbbbbb", "column": "doing", "due": "", "impact": "high", "to": "ana"})
+    ok("an edit may move a task into Doing, clear its date and give it to a board person by name",
+       code == 202 and e["column"] == "Doing" and e["bucket"] == "Work" and e["due"] == "" and e["impact"] == "high"
+       and e["to"] == "ana@example.com", got)
+    code, got, e = ask({"op": "edit", "task": "dddddd", "column": "Done"})
+    ok("or into Done", code == 202 and e["column"] == "Done" and e["bucket"] == "Home", got)
+    code, got, e = ask({"op": "sub", "task": "aaaaaa", "title": "Book the van", "to": "owner@example.com",
+                        "due": "2026-12-02"})
+    ok("a sub-task is queued with an id of its own",
+       code == 202 and e["op"] == "sub" and len(e["id"]) == 6 and e["to"] == "owner@example.com", got)
+    code, got, e = ask({"op": "sub_edit", "sub": "s00002", "done": True})
+    ok("someone else's sub-task may be ticked by a person's PA, named with its task",
+       code == 202 and e["sub"] == "s00002" and e["task"] == "aaaaaa" and e["done"] is True, got)
+    code, got, e = ask({"op": "note", "task": "cccccc", "text": "Waiting on the quote."})
+    ok("a note", code == 202 and e["text"] == "Waiting on the quote.", got)
+    code, got, e = ask({"op": "delete", "task": "cccccc"}, bearer("ana@example.com", "local:laptop"))
+    ok("a delete, here from Ana's key, recorded as via it",
+       code == 202 and e["op"] == "delete" and e["by"] == "ana@example.com via local:laptop", got)
+    ok("todo.md is not written", read(os.path.join(data, "work", "todo.md")) == before)
+    queued = len(json.load(open(queue)))
+    ok("each one was queued", queued == start + 7, queued)
+    for why, body, who, want in (
+            ("from a routine", {"op": "note", "task": "aaaaaa", "text": "x"}, bearer("ana@example.com", "routine:r1"), 403),
+            ("from an agent of the team", {"op": "note", "task": "aaaaaa", "text": "x"}, bearer("agent:digest", "digest"), 403),
+            ("an op Bench does not know", {"op": "archive", "task": "aaaaaa"}, None, 400),
+            ("a key the op does not take", {"op": "note", "task": "aaaaaa", "text": "x", "due": "2026-12-01"}, None, 400),
+            ("a task not on the board", {"op": "note", "task": "zzzzzz", "text": "x"}, None, 404),
+            ("a sub-task not on the board", {"op": "sub_edit", "sub": "zzzzzz", "done": True}, None, 404),
+            ("an edit changing nothing", {"op": "edit", "task": "aaaaaa"}, None, 400),
+            ("a sub-task edit changing nothing", {"op": "sub_edit", "sub": "s00001"}, None, 400),
+            ("a sub-task with no title", {"op": "sub", "task": "aaaaaa"}, None, 400),
+            ("a title carrying a tag", {"op": "edit", "task": "aaaaaa", "title": "x [due:: 2026-01-01]"}, None, 400),
+            ("a note over two lines", {"op": "note", "task": "aaaaaa", "text": "a\nb"}, None, 400),
+            ("someone not on the board", {"op": "edit", "task": "aaaaaa", "to": "rui"}, None, 400),
+            ("an impact that is not one", {"op": "edit", "task": "aaaaaa", "impact": "huge"}, None, 400),
+            ("a column the board cannot have", {"op": "edit", "task": "aaaaaa", "column": "Later"}, None, 400),
+            ("taking off a topic the agenda does not have", {"op": "agenda", "task": "aaaaaa", "topic": "Nope",
+                                                             "remove": True}, None, 404),
+            ("done that is not true or false", {"op": "sub_edit", "sub": "s00001", "done": "yes"}, None, 400),
+            ("a board outside access", {"op": "note", "task": "eeeeee", "text": "x", "board": "private"}, None, 404)):
+        code, got, _ = ask(body, who)
+        ok("a change %s is %d" % (why, want), code == want, "got %d %s" % (code, got))
+    ok("nothing refused was queued", len(json.load(open(queue))) == queued)
+    json.dump(json.load(open(queue))[:start], open(queue, "w"))
+
+
 def board_drain_checks(srv, data):
     """The board's POST /add-queue.json: what it dealt with comes out, what it refused stays with a reason."""
     queue = os.path.join(data, "_test", "add-queue.json")
@@ -341,6 +401,7 @@ def main():
             read_checks(srv, data)
             add_checks(srv, data)
             tick_checks(srv, data)
+            change_checks(srv, data)
             code, _, _ = srv.ask("GET", "/datasets.json", bearer())
             ok("outside /offdesk/ a token is not a sign-in", code == 401, "got %d" % code)
             code, body, _ = srv.ask("GET", "/datasets.json", dict(bearer(key=b"x" * 32), **{

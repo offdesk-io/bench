@@ -7,7 +7,10 @@ reached. Every request carries `X-Board: 1`, which Bench asks of a POST. Answers
 model, never Bench's JSON in full; Bench's errors come back as tool errors with its own message.
 
 Bench never lets anything but the board write todo.md, so `add` and `tick` are queued (add-queue.json,
-tick-queue.json) and applied when the board next loads; the tools say so.
+tick-queue.json) and applied when the board next loads; the tools say so. A person's own PA or key may also
+change a task already there (`edit`, `note`, `agenda`, `add_sub`, `edit_sub`, `delete`), queued the same way
+on /offdesk/change; Bench refuses them to routines and agents of the team. `delete` is marked destructive, so
+the core asks a person first.
 
 BENCH_URL is Bench's address (default http://127.0.0.1:8765, on the same machine as the core)."""
 
@@ -34,6 +37,16 @@ BOARD = {"type": "string", "minLength": 1, "description": "The board's name, as 
 # [A-Za-z0-9._~%@+-]+), and the Offdesk core's core/refs.py.
 REF = {"type": "string", "pattern": r"^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*/[A-Za-z0-9._~%@+-]+$",
        "description": "A record in another module, <module>:<kind>/<id>, e.g. binder:org/acme-ltd."}
+
+
+TASK_ID = {"type": "string", "pattern": r"^[a-z0-9]{6}$", "description": "The task's id, as bench.tasks shows it."}
+SUB_ID = {"type": "string", "pattern": r"^[a-z0-9]{6}$", "description": "The sub-task's id, as bench.task shows it."}
+SET_DATE = {"type": "string", "pattern": r"^(\d{4}-\d{2}-\d{2})?$",
+            "description": "A date, YYYY-MM-DD, or empty to clear it."}
+TITLE = {"type": "string", "minLength": 1, "maxLength": 200, "description": "Plain words, one line."}
+TO = {"type": "string", "maxLength": 120,
+      "description": "Who it is with: a person on the board by name or email, agent:<name>, or empty for nobody."}
+DELETE = types.ToolAnnotations(read_only_hint=False, destructive_hint=True)
 
 
 class Failed(Exception):
@@ -83,6 +96,43 @@ TOOLS = [
         description="Ask Bench to tick a sub-task assigned to the person you act for (or to you, an agent), or one "
                     "assigned to nobody when you are the board owner's PA. It is queued and applied when the board "
                     "next loads."),
+    types.Tool(name="edit", annotations=WRITE, input_schema=_obj({
+        "board": BOARD, "id": TASK_ID, "title": TITLE, "due": SET_DATE, "start": SET_DATE,
+        "impact": {"type": "string", "enum": ["high", "med", "low", ""], "description": "Or empty to clear it."},
+        "effort": {"type": "string", "enum": ["S", "M", "L", ""], "description": "Or empty to clear it."},
+        "to": TO,
+        "bucket": {"type": "string", "minLength": 1, "description": "Move it to this bucket."},
+        "column": {"type": "string", "minLength": 1,
+                   "description": "Move it to this column: Backlog, To do, Doing, Reviewing or Done."}},
+        ["board", "id"]),
+        description="Change a task as the person you act for could on the board: its title, dates, scores, who it "
+                    "is with, or move it to another column or bucket (Done ticks it). Give only what changes. "
+                    "Queued, applied when the board next loads."),
+    types.Tool(name="note", annotations=WRITE, input_schema=_obj({
+        "board": BOARD, "id": TASK_ID,
+        "text": {"type": "string", "minLength": 1, "maxLength": 500, "description": "The note, one line."}},
+        ["board", "id", "text"]),
+        description="Add a note to a task. Queued, applied when the board next loads."),
+    types.Tool(name="agenda", annotations=WRITE, input_schema=_obj({
+        "board": BOARD, "id": TASK_ID,
+        "topic": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The topic, a few words."},
+        "context": {"type": "string", "minLength": 1, "maxLength": 500,
+                    "description": "One line of context under the topic (optional)."},
+        "remove": {"type": "boolean", "description": "Take this topic off the agenda instead (default false)."}},
+        ["board", "id", "topic"]),
+        description="Add a topic to a meeting task's agenda (its `Agenda:` block, made if it has none), or take "
+                    "one off. Queued, applied when the board next loads."),
+    types.Tool(name="add_sub", annotations=WRITE, input_schema=_obj({
+        "board": BOARD, "id": TASK_ID, "title": TITLE, "to": TO, "due": DATE}, ["board", "id", "title"]),
+        description="Add a sub-task under a task. Queued, applied when the board next loads."),
+    types.Tool(name="edit_sub", annotations=WRITE, input_schema=_obj({
+        "board": BOARD, "sub": SUB_ID, "title": TITLE, "to": TO, "due": SET_DATE,
+        "done": {"type": "boolean", "description": "Tick it (true) or untick it (false)."}}, ["board", "sub"]),
+        description="Change a sub-task: its title, who it is with, its date, or tick or untick it, whoever it is "
+                    "assigned to. Queued, applied when the board next loads."),
+    types.Tool(name="delete", annotations=DELETE, input_schema=_obj({"board": BOARD, "id": TASK_ID}, ["board", "id"]),
+        description="Delete a task from the board. A person confirms it first. Queued, applied when the board next "
+                    "loads."),
 ]
 
 
@@ -216,8 +266,54 @@ async def tick(b: Bench, args: Dict[str, Any]) -> str:
     return 'Queued a tick of %s on "%s". It is applied when the board next loads.' % (got["sub"], _cut(got["task"], 120))
 
 
+QUEUED = "It shows on the board when the board next loads."
+
+
+async def _change(b: Bench, op: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    body = {"task" if k == "id" else k: v for k, v in args.items()}
+    body["op"] = op
+    return await b.request("POST", "/offdesk/change", json=body)
+
+
+async def edit(b: Bench, args: Dict[str, Any]) -> str:
+    got = await _change(b, "edit", args)
+    what = ", ".join(k for k in ("title", "due", "start", "impact", "effort", "to", "bucket", "column") if k in args)
+    return 'Queued a change to "%s" (%s). %s' % (_cut(got["task"], 120), what, QUEUED)
+
+
+async def note(b: Bench, args: Dict[str, Any]) -> str:
+    got = await _change(b, "note", args)
+    return 'Queued a note on "%s". %s' % (_cut(got["task"], 120), QUEUED)
+
+
+async def agenda(b: Bench, args: Dict[str, Any]) -> str:
+    got = await _change(b, "agenda", args)
+    did = "taking" if args.get("remove") else "adding"
+    return 'Queued %s "%s" %s the agenda of "%s". %s' % (did, _cut(args["topic"], 120),
+                                                         "off" if args.get("remove") else "on", _cut(got["task"], 120), QUEUED)
+
+
+async def add_sub(b: Bench, args: Dict[str, Any]) -> str:
+    got = await _change(b, "sub", args)
+    return 'Queued the sub-task "%s" under "%s" (id %s). %s' % (_cut(args["title"], 120), _cut(got["task"], 120),
+                                                               got["id"], QUEUED)
+
+
+async def edit_sub(b: Bench, args: Dict[str, Any]) -> str:
+    got = await _change(b, "sub_edit", args)
+    what = ", ".join("ticked" if k == "done" and args[k] else "unticked" if k == "done" else k
+                     for k in ("title", "to", "due", "done") if k in args)
+    return 'Queued a change to sub-task %s of "%s" (%s). %s' % (args["sub"], _cut(got["task"], 120), what, QUEUED)
+
+
+async def delete(b: Bench, args: Dict[str, Any]) -> str:
+    got = await _change(b, "delete", args)
+    return 'Queued deleting "%s". %s' % (_cut(got["task"], 120), QUEUED.replace("shows on", "goes from"))
+
+
 HANDLERS: Dict[str, Callable[[Bench, Dict[str, Any]], Awaitable[str]]] = {
     "boards": boards, "tasks": tasks, "task": task, "add": add, "tick": tick,
+    "edit": edit, "note": note, "agenda": agenda, "add_sub": add_sub, "edit_sub": edit_sub, "delete": delete,
 }
 
 

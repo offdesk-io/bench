@@ -281,7 +281,7 @@ that strips the prefix the way nginx does.
 The Offdesk core's PA and agents read the boards and ask for changes through
 `mcp/` (`bench_mcp`, its own Python 3.10+ package, `mcp/HOWTO.md` for the model):
 `bench.boards`, `bench.tasks` (a column, a bucket, or what is due by a date),
-`bench.task`, `bench.add` and `bench.tick`. It calls this server on loopback, on
+`bench.task`, `bench.add`, `bench.tick` and the changes below. It calls this server on loopback, on
 the routes under `/offdesk/` (`kanban/server_core.py`), with the core's signed
 token as `Authorization: Bearer`. Only those routes read the token, with Bench's
 own check (`core/core_token.py`, the same rule and test vectors as Binder's and the
@@ -312,6 +312,16 @@ applied, only for a sub-task whose `[to::]` is exactly that person's email (or
 owner asks through the PA, never a routine or an agent (`"owner": true` on the
 entry). Both are checked before they are queued, and the activity log
 records who asked: the person, `agent:<name>`, or `<email> via routine:<id>`.
+
+A person's own PA or key (`agent` `pa` or `local:<name>`) acts as that person and
+may change any task on a board they see, as they could on the board:
+`bench.edit` (its fields, or a move to any column, Done ticking it), `bench.note`,
+`bench.agenda` (a topic on its `Agenda:` block, or one taken off), `bench.add_sub`,
+`bench.edit_sub` (anyone's sub-task, ticked or not) and `bench.delete`, which the
+core asks a person to confirm first. Each goes through `POST /offdesk/change`,
+is checked against the board, and is queued in `add-queue.json` with an `op` and
+the task's id, applied by `changeFromQueue()` and credited to the person as an
+edit of that task. Routines and agents of the team are refused these.
 
 ```
 python3.12 -m venv mcp/.venv && mcp/.venv/bin/pip install -e 'mcp[dev]'

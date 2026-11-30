@@ -16,6 +16,7 @@ async def test_it_starts_on_stdio_and_lists_its_tools():
         async with ClientSession(read, write) as session:
             await session.initialize()
             tools = (await session.list_tools()).tools
-            assert {t.name for t in tools} == {"boards", "tasks", "task", "add", "tick"}
+            assert {t.name for t in tools} == {"boards", "tasks", "task", "add", "tick", "edit", "note", "agenda", "add_sub",
+                                       "edit_sub", "delete"}
             r = await session.call_tool("boards", {}, meta={"offdesk/token": "a.b"})
             assert r.is_error and "Bench did not answer" in r.content[0].text
