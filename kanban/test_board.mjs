@@ -477,8 +477,8 @@ check('the bar and its tab pill are Tenon\'s, with the board current', await eva
   const bar = document.querySelector('#hdr > #viewToggle > header.tenon-app-header')
   const links = bar ? [...bar.querySelectorAll('nav a.tenon-app-header__tab, .tenon-app-header__tabs a')] : []
   const on = links.filter(a => a.getAttribute('aria-current') === 'page')
-  return !!bar && links.map(a => a.dataset.view).join() === 'overview,reports,board,timeline,matrix' &&
-    links[0].textContent === 'Overview' && links.map(a => a.getAttribute('href')).join() === '#overview,#reports,#board,#timeline,#matrix' &&
+  return !!bar && links.map(a => a.dataset.view).join() === 'overview,board,timeline,matrix' &&
+    links[0].textContent === 'Overview' && links.map(a => a.getAttribute('href')).join() === '#overview,#board,#timeline,#matrix' &&
     on.length === 1 && on[0].dataset.view === 'board' &&
     document.body.classList.contains('tenon-app-page') && !document.querySelector('.sepbefore')
 })()`))

@@ -174,7 +174,7 @@ const onView = async v => {
   await evalJS(`state.view = '${v}'; renderView()`)
   return until(`!!${C} && state.view === '${v}'`)
 }
-check('  it shows on every view', (await onView('overview')) && (await onView('timeline')) && (await onView('reports')) && (await onView('settings')),
+check('  it shows on every view', (await onView('overview')) && (await onView('timeline')) && (await onView('settings')),
   await evalJS(`state.view`))
 await onView('board')
 

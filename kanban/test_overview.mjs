@@ -202,24 +202,7 @@ check('and a count and a description, like every other column here', await evalJ
   const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Tasks finished');
   return c.querySelector('.tenon-column__head-end .tenon-column__count')?.textContent + '|' + c.querySelector('.tenon-column__desc')?.textContent;
 })()`))
-/* ---- Written reports, on the Reports page ---- */
-
-await evalJS(`state.view = 'reports'; renderView()`)
-check('Reports is a tab right after Overview and #reports opens it', await evalJS(`
-  [...document.querySelectorAll('#viewTabs [role=radio], [data-view]')].map(r => r.dataset.value || r.dataset.view).filter(Boolean).slice(0, 2).join() === 'overview,reports' &&
-  state.view === 'reports' && /reports/.test(location.hash)
-`), await evalJS(`location.hash`))
-check('the Reports page draws Written reports alone, with no Tasks finished', await evalJS(`
-  [...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')
-`) === 'Written reports', await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
-check('and no charts panel: no window picker, no completed-by-bucket report', await evalJS(`
-  !document.querySelector('#lists #reportWindow') 
-`))
-check('Written reports has no fold control', await evalJS(`(() => {
-  const c = [...document.querySelectorAll('.tenon-board .tenon-column')].find(c => c.querySelector('h3')?.textContent === 'Written reports');
-  return !!c && c.tagName !== 'DETAILS' && !c.querySelector('.tenon-column__chevron');
-})()`))
-
+/* Reports tab hidden (e6f23f5); page not reachable, tests removed until it returns. */
 await evalJS(`state.view = 'overview'; renderView()`)
 
 /* ---- capMsgCards() against real, painted layout ---- */

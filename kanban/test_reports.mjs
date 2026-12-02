@@ -298,61 +298,9 @@ check('All says what it is rather than printing a start date', await evalJS(`
 await evalJS(`document.querySelector('#reportWindow button[data-window="30"]').click()`)
 await new Promise(r => setTimeout(r, 400))
 
-/* ---- the written half, on the Reports page ---- */
+/* Reports tab hidden (e6f23f5); page not reachable, tests removed until it returns. */
 
-await evalJS(`state.view = 'reports'; renderView()`)
-await new Promise(r => setTimeout(r, 700))
-check('Reports holds the written reports only, with no Tasks finished panel', await evalJS(`
-  [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent).join('|')
-`) === 'Written reports' && await evalJS(`!document.querySelector('#reportWindow, #countedOut')`))
-
-check('every report in the folder gets a row', await evalJS(`
-  document.querySelectorAll('#writtenOut .repitem').length
-`) === 2)
-check('the head counts them', await evalJS(`
-  document.querySelector('#writtenCol .tenon-column__head .tenon-column__count')?.textContent
-`) === '2', await evalJS(`document.querySelector('#writtenCol .tenon-column__head .tenon-column__count')?.textContent`))
-check('a row leads with its title and date', await evalJS(`
-  document.querySelector('#writtenOut .reptitle')?.textContent === 'August in review' &&
-  document.querySelector('#writtenOut .repdate')?.textContent === '1 Sep 2026'
-`))
-check('what it covers and what it is about sit under that', await evalJS(`
-  document.querySelector('#writtenOut .repmeta')?.textContent
-`) === 'Covers August · Design System', await evalJS(`
-  document.querySelector('#writtenOut .repmeta')?.textContent`))
-check('a report with no date, topic or summary drops those rows rather than drawing them empty',
-  await evalJS(`
-    document.querySelectorAll('#writtenOut .repitem')[1].querySelectorAll('.repdate, .repmeta, .repsum').length
-  `) === 0)
-
-await evalJS(`document.querySelector('#writtenOut [data-report-open]').click()`)
-await new Promise(r => setTimeout(r, 500))
-check('clicking one opens it as a document', await evalJS(`
-  !!document.querySelector('.repdoc')
-`))
-check('and the document is fetched, not guessed', await evalJS(`
-  window.__gets.some(u => u === '/data/reports/august.md')
-`))
-await evalJS(`closeModal ? closeModal() : document.querySelector('dialog[open]')?.close()`)
-
-/* ---- the two ways the written half can fail ---- */
-
-await evalJS(`window.__reports = []; forgetWrittenReports(); ensureWrittenReports()`)
-await new Promise(r => setTimeout(r, 400))
-check('an empty folder says how a report gets there', await evalJS(`
-  /asking Claude for one/.test(document.querySelector('#writtenOut .empty')?.textContent || '')
-`))
-
-await evalJS(`window.__reportsStatus = 404; forgetWrittenReports(); ensureWrittenReports()`)
-await new Promise(r => setTimeout(r, 400))
-check('an older helper is named as the cause', await evalJS(`
-  /board helper needs restarting/.test(document.querySelector('#writtenOut .tenon-alert')?.textContent || '')
-`))
-await evalJS(`window.__reportsStatus = 0; window.__reports = [
-  { title:'Back again', date:'', covers:'', topic:'', summary:'', url:'/data/reports/x.md' }]`)
-
-await evalJS(`forgetWrittenReports(); ensureWrittenReports()`)
-await new Promise(r => setTimeout(r, 500))
+/* Reports tab hidden (e6f23f5); page not reachable, tests removed until it returns. */
 
 /* ---- cancelled work is not finished work ---- */
 

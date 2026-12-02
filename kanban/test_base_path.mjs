@@ -144,7 +144,7 @@ try {
     shownTitle === link.title && at.drawer, JSON.stringify({ shownTitle, want: link.title, at }))
   // Through the views, a task's drawer and the settings, so most of what the
   // board asks for is asked for at least once.
-  for (const view of ['board', 'overview', 'reports', 'backups', 'projects', 'plans', 'agents', 'memory', 'settings', 'board']) {
+  for (const view of ['board', 'overview', 'backups', 'projects', 'plans', 'agents', 'memory', 'settings', 'board']) {
     await evalJS(`(() => { try { state.view = ${JSON.stringify(view)}; renderView(); } catch (e) {} return 1 })()`)
     await wait(700)
   }
@@ -157,7 +157,7 @@ try {
   check('the board asked for a good many things', asked.length > 40, String(asked.length))
   check('and every one of them under the base', outside.length === 0, JSON.stringify(outside))
   for (const want of ['/owner.js', '/core/todo.js', '/kanban/board.css', '/kanban/dist/board-ui.js',
-    '/data/todo.md', '/datasets.json', '/settings.json', '/claude.json', '/reports.json', '/backups.json',
+    '/data/todo.md', '/datasets.json', '/settings.json', '/claude.json', '/backups.json',
     '/agents-api/state.json']) {
     check(`it asked for ${BASE}${want}`, asked.some(a => a.split(' ')[1].split('?')[0] === BASE + want))
   }
