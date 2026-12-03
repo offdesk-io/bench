@@ -630,18 +630,6 @@ function sendBack(t, line, why){
   return true;
 }
 
-/* Whether a sub-task assigned to the owner is open with its blocker ticked, which is
-   the whole of "your move". Worked out every time, never stored. Blockers are
-   looked up among the task's own sub-tasks, which is where a handover puts them. */
-function yourMove(t){
-  const steps = subSteps(t);
-  /* Signed in, yours is your email and nothing else (namesMe()); on the Mac
-     it is the owner's name, as it always was. */
-  const mine = s => state.who ? namesMe(s.to) : s.to === OWNER_NAME;
-  return steps.some(s => !s.done && mine(s) &&
-    (s.blockedBy || []).every(sl => { const b = steps.find(x => x.slug === sl); return b && b.done; }));
-}
-
 /* A sub-task by the id written on its line, the six characters that survive a
    line number shifting. Returns the task it sits under, where that task is, and
    the step as subSteps() reads it, or null when nothing carries that id. */

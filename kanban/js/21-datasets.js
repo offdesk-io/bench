@@ -248,8 +248,7 @@ function authorLong(t){
 /* Whether `[to:: ]` names whoever is signed in, by their email and nothing
    else: a name or first name is not unique on a shared board, and matching
    one would hand someone else's task to whoever shares it. The Mac board has
-   nobody signed in, so this is never true there, and "your move" keeps
-   matching the owner's name (yourMove()). */
+   nobody signed in, so this is never true there. */
 function namesMe(to){
   const who = state.who, v = String(to || '').trim().toLowerCase();
   return !!(who && v && v === String(who.email).toLowerCase());

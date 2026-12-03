@@ -4443,7 +4443,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # this save adds or changes becomes the one person on the board it
         # means; a name meaning nobody or more than one refuses the whole save,
         # naming the line and who it could be, rather than store a name no
-        # card, Mine filter or "your move" will ever match. The Mac board has
+        # card or Mine filter will ever match. The Mac board has
         # no people and keeps names as written.
         if todo is not None and AUTH and requester():
             people = board_access.board_people(DATA_ROOT, board_access.read(dataset_dir(ds)))

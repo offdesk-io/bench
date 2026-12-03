@@ -202,13 +202,6 @@ try {
   await evalJS(`state.who = { email: 'jerome@example.com', name: 'Jérôme Dupont', teams: ['offdesk'] }; renderFilterChips()`)
   check('a task given to his name or the first part of his email is not his',
     await evalJS(`!forMe(findTaskByKey('ap0007')) && !forMe(findTaskByKey('ap0008')) && forMe(findTaskByKey('ap0002'))`))
-  check('nor is a sub-task waiting on his name his move', await evalJS(`!yourMove(findTaskByKey('ap0008'))`))
-  check('while one waiting on his email is',
-    await evalJS(`yourMove(parseTask(['- [ ] **x**', '  - [ ] step [to:: jerome@example.com]']))`))
-  check('on the Mac, your move is still the owner\'s name',
-    await evalJS(`(() => { const was = state.who; state.who = null;
-      const got = yourMove(parseTask(['- [ ] **x**', '  - [ ] step [to:: ' + OWNER_NAME + ']']));
-      state.who = was; return got; })()`))
 
   // --- two people with one short name ----------------------------------------------------
   await evalJS(`state.boardPeople = state.boardPeople.concat([{ email: 'ana.sousa@example.com', name: 'Ana Sousa' }])`)

@@ -29,8 +29,7 @@ export interface Chip {
   href?: string
   /** With `pill`, one extra class the board styles on top (the project
    *  chip's hover, the start date's dashed border). Alone, the board's own
-   *  `.tag` classes, now only for your move: it is solid, and neither `Tag`
-   *  nor `Pill` has a filled tone. */
+   *  `.tag` classes. */
   cls?: string
   text: string
   title?: string
