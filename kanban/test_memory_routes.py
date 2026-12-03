@@ -34,7 +34,8 @@ What it holds to:
     in their own Settings (written into people.md on every board they are on),
     and nobody else can change or remove them; everyone else is a row anyone
     edits; each person's notes are theirs alone and never reach people.md,
-    and the notes people.md held before are the owner's;
+    and any note people.md holds is moved to the owner at start-up and
+    before anyone reads the team or the file;
   * on the Mac the team is people.md as it was, notes included, and the
     profile has no account lines.
 """
@@ -443,6 +444,9 @@ def team_checks(root):
         fh.write(TEAM_MD)
     srv = Server(data, "header")
     ok("the team server starts", srv.wait())
+    ok("at start-up the notes people.md held leave it", "Old note" not in read_file(people_md)
+       and "Owner's old note" not in read_file(people_md), read_file(people_md))
+    ok("and the other cells stay", "| owner@example.com | Lead | Core |" in read_file(people_md), read_file(people_md))
 
     def team(who):
         code, body, _ = srv.ask("GET", "/memory.json", dict(who))
@@ -467,6 +471,23 @@ def team_checks(root):
         ok("they are shown to the board's owner as theirs",
            got["owner@example.com"]["notes"] == "Owner's old note" and got["Ana"]["notes"] == "Old note on Ana")
 
+        # Notes written into people.md while the server runs (by hand, or a
+        # copy from before) leave it before the first read, whichever it is.
+        for how in ("/people.json", "/data/people.md", "/memory.json"):
+            with open(people_md, "w", encoding="utf-8") as fh:
+                fh.write(TEAM_MD.replace("Old note on Ana", "Fresh note on Ana via " + how))
+            code, body, _ = srv.ask("GET", how, dict(OTHER))
+            ok("someone else reading %s sees no note people.md held" % how,
+               code == 200 and "Fresh note" not in body and "Owner's old note" not in body, "%d %s" % (code, body[:300]))
+            ok("  and the file keeps none after it", "Fresh note" not in read_file(people_md), read_file(people_md))
+        got, _ = team(OWNER)
+        ok("the owner has each one, after the note they already had",
+           got["Ana"]["notes"] == "Old note on Ana / Fresh note on Ana via /people.json / "
+                                  "Fresh note on Ana via /data/people.md / Fresh note on Ana via /memory.json"
+           and got["owner@example.com"]["notes"] == "Owner's old note", got["Ana"]["notes"])
+        code, body, _ = srv.ask("HEAD", "/data/people.md", dict(OTHER))
+        ok("reading people.md moves nothing twice", got == team(OWNER)[0], body)
+
         # The other person tries to remove the owner and rewrite their role.
         code, body = put(OTHER, [
             {"name": "other@example.com", "role": "Boss", "team": "", "reports_to": "", "notes": "Me, myself"},
@@ -485,7 +506,7 @@ def team_checks(root):
         ok("people.md has every row, accounts included",
            all(n in text for n in ("owner@example.com", "other@example.com", "| Ana |", "| Bob |")), text)
         ok("and none of the saver's notes", "Other's note" not in text and "Me, myself" not in text, text)
-        ok("someone else's save keeps the old notes where they were", "Owner's old note" in text and "Old note on Ana" in text)
+        ok("a save leaves no notes in people.md", "Old note" not in text and "Owner's old note" not in text, text)
         got, body = team(OWNER)
         ok("the owner never sees another person's notes", "Other's note" not in body and "Me, myself" not in body, body[:300])
 
@@ -501,7 +522,7 @@ def team_checks(root):
         ok("written into people.md for the PA", "| other@example.com | Designer | Studio | owner@example.com |"
            in read_file(people_md), read_file(people_md))
 
-        # The owner's first save moves the old notes out of people.md.
+        # The owner saving the team as it is keeps their notes their own.
         rows = [dict((k, v) for k, v in p.items() if k in ("name", "role", "team", "reports_to", "notes"))
                 for p in team(OWNER)[0].values()]
         code, body = put(OWNER, rows)
@@ -510,7 +531,7 @@ def team_checks(root):
         ok("and leaves no notes in people.md", "Owner's old note" not in text and "Old note on Ana" not in text, text)
         got, _ = team(OWNER)
         ok("the owner keeps them as their own",
-           got["owner@example.com"]["notes"] == "Owner's old note" and got["Ana"]["notes"] == "Old note on Ana")
+           got["owner@example.com"]["notes"] == "Owner's old note" and got["Ana"]["notes"].startswith("Old note on Ana"))
         got, body = team(OTHER)
         ok("and the other person's notes are as they left them",
            got["Ana"]["notes"] == "Other's note on Ana" and "Owner's old note" not in body)

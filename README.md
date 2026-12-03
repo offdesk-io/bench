@@ -242,9 +242,10 @@ it, whenever the team is saved and on every board a person is on when they chang
 three lines. Notes about a person are each viewer's own, kept in
 `data/users/<hash>.notes.json` and never in `people.md`, so nobody sees anyone else's and no
 board's PA reads them from the board's folder. A person's PA on the web gets their own notes
-with each new conversation instead. Notes that `people.md` already held when a board went
-shared are shown to the board's owner as theirs, and the owner's first save of the team
-moves them out of the file. On the Mac nobody has an account and the team is `people.md` as
+with each new conversation instead. A note found in `people.md`, from before the board was
+shared or written into the file since, is moved into the board owner's notes before anyone
+can read it: when the server starts, and before every read of the team, of `people.md`
+under `/data/` and of a chat on the board. On the Mac nobody has an account and the team is `people.md` as
 it always was, notes included.
 
 Every route reaches a board through `list_datasets()` and `current_dataset()`, and both

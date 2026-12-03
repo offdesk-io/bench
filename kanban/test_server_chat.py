@@ -268,6 +268,17 @@ def main():
             ask(TIAGO, {"prompt": "/pa more", "owner": "board-pa", "session": tiago_sid, "words": "more"})
             later = runs(d)[-1]["argv"][runs(d)[-1]["argv"].index("-p") + 1]
             ok("  nor a later turn, which already has them", later.endswith("more") and "Back on Monday" not in later, later)
+            # A note written into people.md is moved to the board's owner
+            # before any run can read the board's folder.
+            people_md = os.path.join(board, "people.md")
+            with open(people_md, "w") as fh:
+                fh.write("# People\n\n| Name | Role | Notes |\n| --- | --- | --- |\n| Ana | Client | Secret about Ana |\n")
+            ask(TIAGO, {"prompt": "who is Ana", "owner": "chat-ab12cd", "title": "Ana"})
+            with open(people_md) as fh:
+                left = fh.read()
+            ok("a chat run never finds a note in people.md", "Secret about Ana" not in left and "| Ana | Client |" in left, left)
+            ok("  it is the owner's now", board_access.read_notes(data, TIAGO["X-Offdesk-Email"], "offdesk").get("Ana")
+               == "Client, prefers calls / Secret about Ana")
 
             def chats(who):
                 return (as_json(srv.ask("GET", "/claude/sessions.json", who)[1]) or {}).get("chats", {})

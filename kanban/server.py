@@ -448,11 +448,16 @@ def write_people_table(text, rows):
 # writes the account rows into it: whenever the team is saved, and on every
 # board a person is on when they change their own three lines. Notes are each
 # person's own, in data/users/<hash>.notes.json (board_access.read_notes()),
-# and never go into people.md. A Notes cell already there from before is shown
-# to the board's owner as theirs, and the owner's first save moves it out.
+# and never go into people.md. A Notes cell found there (from before the board
+# was shared, or written by hand since) is moved into the board owner's notes
+# before anything reads the file: at start-up, and on every read of the team,
+# of people.md under /data/, and of a chat on the board (move_shared_notes()).
 # On the Mac nothing here runs and people.md is the whole team, notes included.
 
 MAX_NOTE = 1000
+# Everything that rewrites people.md signed in takes turns: a team save, a
+# person's own lines, and moving notes out.
+_people_lock = threading.RLock()
 
 
 def team_accounts(ds):
@@ -479,18 +484,16 @@ def team_view(ds, who):
     {name: address, display, role, team, reports_to, notes, account: True},
     then everyone else in file order with `account: False`, every `notes`
     being the viewer's own."""
+    if AUTH and who:
+        move_shared_notes(ds)
     text, _ = _read_text(people_path(ds))
     rows = read_people(text)
     if not (AUTH and who):
         return rows
-    access = board_access.read(dataset_dir(ds)) or {}
-    owner = access.get("owner") == who["email"]
     notes = board_access.read_notes(DATA_ROOT, who["email"], ds)
 
     def note(key, filed):
-        if key in notes:
-            return notes[key]
-        return (filed or {}).get("notes", "") if owner else ""
+        return notes.get(key, "")
 
     filed = {r["name"].lower(): r for r in rows}
     accounts = team_accounts(ds)
@@ -515,19 +518,69 @@ def sync_account_row(address, values):
     for ds in list_datasets():
         if address not in {p["email"] for p in team_accounts(ds)}:
             continue
-        text, _ = _read_text(people_path(ds))
-        rows = read_people(text)
-        mine = next((r for r in rows if r["name"].lower() == address), None)
-        if mine is None:
-            mine = {"name": address}
-            rows.append(mine)
-        mine.update(values)
+        with _people_lock:
+            _sync_account_row(ds, address, values)
+
+
+def _sync_account_row(ds, address, values):
+    move_shared_notes(ds)
+    text, _ = _read_text(people_path(ds))
+    rows = read_people(text)
+    mine = next((r for r in rows if r["name"].lower() == address), None)
+    if mine is None:
+        mine = {"name": address}
+        rows.append(mine)
+    mine.update(values)
+    try:
+        new = write_people_table(text, rows)
+    except ValueError:
+        return
+    if new != text:
+        write_text_file(people_path(ds, write=True), new)
+
+
+def move_shared_notes(ds):
+    """Signed in, moves every Notes cell of a board's people.md into its
+    owner's own notes and empties the cells, so no one else, and no PA but the
+    owner's, ever reads them. A note the owner already has for that person
+    keeps its place, with the moved one after it. Does nothing on the Mac, for
+    a board with no owner, or when there is nothing to move, so it is cheap to
+    call before every read. A people.md with two people tables cannot be
+    rewritten and is left as it is."""
+    if not AUTH or not ds:
+        return
+    with _people_lock:
         try:
-            new = write_people_table(text, rows)
+            path = people_path(ds)
         except ValueError:
-            continue
-        if new != text:
-            write_text_file(people_path(ds, write=True), new)
+            return
+        text, exists = _read_text(path)
+        if not exists:
+            return
+        rows = read_people(text)
+        if not any((r.get("notes") or "").strip() for r in rows):
+            return
+        owner = (board_access.read(dataset_dir(ds)) or {}).get("owner")
+        if not owner:
+            return
+        try:
+            new = write_people_table(text, [dict(r, notes="") for r in rows])
+        except ValueError:
+            print("people.md on %s has two people tables, so its notes were not moved" % ds)
+            return
+        emails = {p["email"] for p in board_access.board_people(DATA_ROOT, board_access.read(dataset_dir(ds)))}
+        notes = board_access.read_notes(DATA_ROOT, owner, ds)
+        for r in rows:
+            moved = _cell(r.get("notes"))
+            if not moved:
+                continue
+            key = r["name"].lower() if r["name"].lower() in emails else r["name"]
+            had = notes.get(key, "")
+            notes[key] = moved if not had else had if moved in had else had + " / " + moved
+        # The owner's copy first: a crash between the two leaves the notes in
+        # both places, never in neither.
+        board_access.write_notes(DATA_ROOT, owner, ds, notes)
+        write_text_file(people_path(ds, write=True), new)
 
 
 def people_notes_prompt(ds):
@@ -3172,7 +3225,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         if self.path.split("?")[0].lstrip("/") == TARGET:
             notice_outside_edit(current_dataset())
+        self._notes_before_read(self.path.split("?")[0])
         return super().do_HEAD()
+
+    def _notes_before_read(self, path):
+        """Signed in, moves people.md's notes to the board's owner before
+        anything that reads the team or the file answers (move_shared_notes())."""
+        if not AUTH:
+            return
+        got = url_segments(path)
+        named = bool(got) and got[0][:1] == [DATA] and got[0][-1].lower() == "people.md"
+        if named or path in ("/people.json", "/memory.json"):
+            move_shared_notes(current_dataset())
 
     def _core(self, method):
         """A /offdesk/ request, its identity already checked by parse_request()."""
@@ -3192,6 +3256,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path.startswith(CORE_PREFIX):
             return self._core("GET")
+        self._notes_before_read(path)
         # Before the list is read, an edit made to it outside the server is
         # logged and, signed in, stamped. See notice_outside_edit().
         if path.lstrip("/") == TARGET:
@@ -3803,6 +3868,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if ai_chat and path == "/claude":
             if not ai_chat.guard_ok(self):
                 return self._json(403, {"error": "not from the board"})
+            # A run reads the board's folder, people.md included.
+            move_shared_notes(current_dataset())
             data = self._body()
             try:
                 payload = json.loads((data or b"{}").decode("utf-8"))
@@ -4305,40 +4372,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         """PUT /people signed in (see team_view()): the rows that are not
         accounts replace everyone else in people.md, every account stays with
         its own lines whatever was sent for it, and the notes sent go to the
-        sender's own notes file. people.md's Notes cells are left as they were,
-        except that the board's owner saving empties them, since what they
-        held was shown to the owner as their own and is now saved there."""
+        sender's own notes file. people.md's Notes cells are written empty;
+        whatever they held was moved to the owner first (move_shared_notes())."""
         for r in rows:
             if len(r.get("notes") or "") > MAX_NOTE:
                 return self._json(400, {"error": "a note can be at most %d characters" % MAX_NOTE})
-        access = board_access.read(dataset_dir(ds)) or {}
-        owner = access.get("owner") == who["email"]
-        text, _ = _read_text(people_path(ds))
-        filed = read_people(text)
-        by_lower = {r["name"].lower(): r for r in filed}
-        by_name = {r["name"]: r for r in filed}
-        emails = [p["email"] for p in team_accounts(ds)]
-        table, notes = [], {}
-        for address in emails:
-            got = by_lower.get(address)
-            table.append(dict(_account_row(address, got), notes="" if owner else (got or {}).get("notes", "")))
-        for r in rows:
-            name = _cell(r.get("name")).replace("**", "")
-            if name.lower() in emails:
-                notes[name.lower()] = _cell(r.get("notes"))
-                continue
-            was = by_name.get(name) or {}
-            table.append({"name": name, "role": r.get("role", ""), "team": r.get("team", ""),
-                          "reports_to": r.get("reports_to", ""),
-                          "notes": "" if owner else was.get("notes", "")})
-            notes[name] = _cell(r.get("notes"))
-        try:
-            new = write_people_table(text, table)
-        except ValueError:
-            return self._json(409, {"error": "people.md has more than one people table; tidy it by hand first"})
-        if new != text:
-            write_text_file(people_path(ds, write=True), new)
-        board_access.write_notes(DATA_ROOT, who["email"], ds, notes)
+        with _people_lock:
+            move_shared_notes(ds)
+            text, _ = _read_text(people_path(ds))
+            filed = read_people(text)
+            by_lower = {r["name"].lower(): r for r in filed}
+            emails = [p["email"] for p in team_accounts(ds)]
+            table, notes = [], {}
+            for address in emails:
+                table.append(dict(_account_row(address, by_lower.get(address)), notes=""))
+            for r in rows:
+                name = _cell(r.get("name")).replace("**", "")
+                if name.lower() in emails:
+                    notes[name.lower()] = _cell(r.get("notes"))
+                    continue
+                table.append({"name": name, "role": r.get("role", ""), "team": r.get("team", ""),
+                              "reports_to": r.get("reports_to", ""), "notes": ""})
+                notes[name] = _cell(r.get("notes"))
+            try:
+                new = write_people_table(text, table)
+            except ValueError:
+                return self._json(409, {"error": "people.md has more than one people table; tidy it by hand first"})
+            if new != text:
+                write_text_file(people_path(ds, write=True), new)
+            board_access.write_notes(DATA_ROOT, who["email"], ds, notes)
         return self._json(200, {"ok": True, "people": team_view(ds, who)})
 
     def _put_settings(self):
@@ -4742,6 +4804,13 @@ def main():
         raise
 
     publish_boards()
+    # Signed in, no board's people.md keeps notes for everyone to read.
+    if AUTH:
+        for name in list_datasets(everyone=True):
+            try:
+                move_shared_notes(name)
+            except OSError as err:
+                print("Could not move the notes out of %s's people.md: %s" % (name, err))
     first_weekly = weekly_backup()
     if first_weekly:
         print("weekly backup: %s/%s/backups/%s" % (DATA, ds, first_weekly))
