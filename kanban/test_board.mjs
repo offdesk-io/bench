@@ -370,7 +370,7 @@ check(`the pinned cards (${Object.keys(CARD_PARITY).length} of them) match what 
   pinCheck.length === 0, pinCheck.slice(0, 3).join('\n'))
 
 /* The project, theme and start-date chips are Tenon's outlined `Pill`, and
-   your move is the one chip still drawn as the board's own `.tag`. Gamma is
+   nothing is drawn as the board's own `.tag`. Gamma is
    dressed up in state only and put back, so nothing is saved. */
 const pillCheck = await evalJS(`(() => {
   const t = state.doc.buckets.flatMap(b => b.tiers.flatMap(x => x.tasks)).find(x => x.id === 'bd0003');

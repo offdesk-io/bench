@@ -1472,7 +1472,7 @@ owner's notes write a person: first name and last initial, "Jérôme D.", from t
 name they first signed in with, with the email's local part in brackets when two
 people on the board would otherwise read the same. A name is stored and shown
 without bidirectional or control characters, so it cannot reorder the text
-around it. Signed in, Mine and "your move" match the stored email and never a
+around it. Signed in, Mine matches the stored email and never a
 name. Each has a round face with their initials in a colour
 seeded from the email, so it never reads as one of the agents' square ones. An
 email is always a person: nothing that checks for an agent (`agentOf()`, the

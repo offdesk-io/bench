@@ -1,14 +1,12 @@
 #!/usr/bin/env node
-/* The one board, stage 7: handing a task over, the two reviews, and whose move it is.
+/* The one board, stage 7: handing a task over, and the two reviews.
  *
  *   python3 kanban/server.py &          # or BOARD_PORT=... at one already up
  *   node kanban/test_one_board.mjs
  *
  * Written 22 Sep 2026. Choosing an agent in the drawer lays the sub-tasks out on the
  * card and moves it to Doing; the two reviews approve by ticking and send back by
- * unticking what is before them, with what was wrong as a note; a card shows
- * "your move" while a sub-task assigned to the owner is open with its blocker ticked, and
- * the column head counts them. The tab is locked before anything loads and every
+ * unticking what is before them, with what was wrong as a note. The tab is locked before anything loads and every
  * write is torn out of `fetch`, so the run cannot reach todo.md.
  */
 import { spawn } from 'node:child_process'
@@ -64,7 +62,7 @@ try {
   // Poll for the page rather than sleeping: a fixed wait fails when the machine is busy.
   for (let i = 0; i < 120 && !(await evalJS(`document.readyState === 'complete' && typeof state !== 'undefined' && !!state.doc`).catch(() => false)); i++) await new Promise(r => setTimeout(r, 250))
   await new Promise(r => setTimeout(r, 400))
-  check('the board loaded', await evalJS(`typeof handOver === 'function' && typeof yourMove === 'function'`))
+  check('the board loaded', await evalJS(`typeof handOver === 'function'`))
 
   // LOCK FIRST, then the fixture. Every write is torn out of fetch.
   await evalJS(`(() => {
@@ -162,13 +160,8 @@ try {
   check('and handOver refuses it', await evalJS(`handOver(__task('Eta'), 'Test tasks agent') === false && subSteps(__task('Eta')).length === 0`))
   await evalJS(`Object.assign(window.__agent, { ready: true, mode: 'plan-first', missing: [] }); closeDrawer()`)
 
-  /* ---- whose move it is ---- */
-
-  check('no card is his move while the agent has the first sub-task', await evalJS(`yourMove(__task('Alpha'))`) === false)
   await evalJS(`(() => { const t = __task('Alpha'); const at = subSteps(t)[0].line; const f = readSub(t, at); f.done = true; writeSub(t, at, f); refreshView(); })()`)
-  check('once the Plan is ticked, the review is', await evalJS(`yourMove(__task('Alpha'))`) === true)
-  check('the card says so', await evalJS(`state.view = 'board'; renderView(); [...document.querySelectorAll('#board .tenon-card .tag.yourmove')].length`) === 1)
-  check('and the column head counts it', await evalJS(`document.querySelector('#board .tenon-column[data-tier="Doing"] .yourmovecount')?.textContent`) === '1 your move')
+  check('no card or column head says "your move"', await evalJS(`state.view = 'board'; renderView(); !/your move/i.test(document.getElementById('board').textContent)`) === true)
 
   /* ---- the two reviews ---- */
 
@@ -181,7 +174,6 @@ try {
   await evalJS(`(() => { document.querySelector('#f-sendback-text').value = 'The second option ignores the brand answer.'; document.querySelector('#f-sendback-go').click(); })()`)
   check('sending the plan back unticks the Plan', await evalJS(`subSteps(__task('Alpha'))[0].done`) === false)
   check('with what was wrong as a note under it', await evalJS(`stepNoteText(__task('Alpha'), subSteps(__task('Alpha'))[0].line)`) === '- feedback: The second option ignores the brand answer.')
-  check('and the card is no longer his move', await evalJS(`yourMove(__task('Alpha'))`) === false)
   check('it stays in Doing', await evalJS(`__tier('Alpha')`) === 'Doing')
 
   /* Plan again, then approve it, then the work. */
@@ -190,7 +182,7 @@ try {
   check('approving is ticking the review', await evalJS(`subSteps(__task('Alpha'))[1].done`) === true)
 
   await evalJS(`(() => { const t = __task('Alpha'); const at = subSteps(t)[2].line; const f = readSub(t, at); f.done = true; writeSub(t, at, f); moveCardTo(t, WAIT_COL); refreshView(); openDrawer(subSteps(t)[3].stableId); })()`)
-  check('with Implement done, the card is in Reviewing and the work is his to review', await evalJS(`__tier('Alpha') + ':' + yourMove(__task('Alpha'))`) === 'Reviewing:true')
+  check('with Implement done, the card is in Reviewing', await evalJS(`__tier('Alpha')`) === 'Reviewing')
   check('the review of the work offers no plan to read', await evalJS(`!document.querySelector('#f-readplan') && !!document.querySelector('#f-chatrev')`))
   await evalJS(`document.querySelector('#f-sendback').click()`)
   await evalJS(`(() => { document.querySelector('#f-sendback-text').value = 'Missed the mobile layout.'; document.querySelector('#f-sendback-go').click(); })()`)

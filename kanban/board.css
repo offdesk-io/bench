@@ -1956,9 +1956,6 @@
   #subpanel.readonly #subHelp{color:var(--tenon-text-warning)}
   /* A value the sub-task does not carry and takes from its task. Faded, with the
      line under it saying where it comes from. */
-  /* The next move on a card is his: the chip on the card and the count in its column's head. */
-  .tag.yourmove{background:var(--tenon-background-accent); color:var(--tenon-text-on-accent); font-weight:650}
-  .yourmovecount{color:var(--tenon-text-accent); font-weight:650}
   .field.inherited{opacity:.55}
   .field.inherited:hover, .field.inherited:focus-within{opacity:1}
   .subwait{font-size: var(--tenon-typography-size-sm)}
@@ -2372,8 +2369,7 @@
   /* Urgent and due read as "look at this now", so they sit apart from the rest
      of the meta row, pinned to the right rather than wrapping in with it. */
   .meta-when{display:flex; gap:5px; margin-left:auto; align-items:center}
-  /* The board's own chip. On a card it is only your move now (solid, and no
-     Tenon tone is filled); the project, theme and start date are Tenon's
+  /* The board's own chip. On a card the project, theme and start date are Tenon's
      `Pill` and everything else a `Tag` tone — see cardModel() in
      kanban/js/09-columns.js. The drawer, the timeline, Backups and Projects
      still draw it, which is what the rules below it are for. The solid/outline

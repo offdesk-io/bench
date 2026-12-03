@@ -336,7 +336,7 @@ function cardModel(t, opts){
      Deciding which chips a task earns lives here. A chip is { cls, text, title?,
      project? } for one drawn as Tenon's `Tag` ({ tone, text, title? }), as Tenon's
      outlined `Pill` ({ pill, cls?, text, title?, project?, href? }) for what a task
-     belongs to or waits for, or, for your move alone, the board's own `.tag` class.
+     belongs to or waits for, or the board's own `.tag` class.
      A `pill` with an `href` is a link that opens in a new tab. */
   const chips = [];
   /* The card sitting in its own column is the same task as the one pinned in
@@ -345,13 +345,6 @@ function cardModel(t, opts){
      both point back at the bar rather than duplicating it. */
   if (t.headline) chips.push({ tone: 'accent', text: 'the one thing',
     title: 'This is the headline — pinned at the top as the one thing' });
-  /* A sub-task assigned to the owner is open and what it waits on is ticked, so the
-     next move on this card is the owner's. Worked out from the sub-tasks each time; the
-     column head counts the cards carrying it. Kept as the board's own chip: it
-     is the one solid, filled-in chip on a card on purpose, and Tenon's `Tag`
-     has no filled tone to match it. */
-  if (!t.done && yourMove(t)) chips.push({ cls: 'tag yourmove', text: 'your move',
-    title: 'A sub-task on this card is waiting on you' });
   /* No project chip on the card since 1 Nov 2026: the project opens from the
      drawer (Open project folder, and Files), and the chip repeated what the
      card's own title and bucket already say. */

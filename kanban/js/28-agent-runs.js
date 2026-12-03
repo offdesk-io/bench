@@ -96,7 +96,7 @@ function agentRunStatus(t){
   const agentStep = cur.kind === 'plan' || cur.kind === 'implement';
   if (agentStep) {
     const who = agentOf(cur.step.to);
-    // Taken back: the step is the owner's now, and "your move" already says so.
+    // Taken back: the step is the owner's now.
     if (!who) return null;
     const rec = agentRunFor(cur.step);
     const st = runState(rec);
