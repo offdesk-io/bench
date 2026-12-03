@@ -11,7 +11,9 @@
 
    Name, Country and Region live in data/profile.md, behind /profile-basics.json,
    and so does How to address you, which Settings offers beside them (not the
-   welcome). The facts file and the profile's four sections, Setup, Writing,
+   welcome) and the Memory page does not. Signed in, so do the person's Role,
+   Team and Reports to, which every board they are on shows beside their
+   address in its team. The facts file and the profile's four sections, Setup, Writing,
    Meeting recorder and Working habits, are edited on the Memory page and go
    through the same route. Signed in (state.who), the profile is the person's
    own, data/users/<hash>.profile.md, and the form is that profile's name and
@@ -61,7 +63,13 @@ const ONBOARD_BUCKETS = [
 const SETTINGS_ABOUT = [
   ['addressing', 'How to address you', 'How a message to you opens, e.g. “Hey Sam”. Empty means none.'],
   ['facts_file', 'Facts file', 'A file about you that agents read when it is set. Empty means none.'],
+  ['role', 'Role', 'What you do, as every board you are on shows it in its team.'],
+  ['team', 'Team', 'The team you are in.'],
+  ['reports_to', 'Reports to', 'Who you report to.'],
 ];
+/* What a signed-in person says about themselves for the boards' teams. */
+const SETTINGS_ACCOUNT = ['role', 'team', 'reports_to'];
+const settingsAccountFields = draft => draft.signedIn ? SETTINGS_ACCOUNT.map(k => settingsAboutField(draft, k)).join('') : '';
 /* The profile's other sections, one text box each, in the template's order. */
 const SETTINGS_SECTIONS = [
   ['setup', 'Setup', 'Where this repo is, and the folders the agents may read beyond it.'],
@@ -179,7 +187,7 @@ function settingsChimeField(draft, help){
 }
 
 function settingsFormHTML(draft, choices, first){
-  const you = settingsNameFields(draft) + (first ? '' : settingsAboutField(draft, 'addressing')) + settingsPlaceFields(draft, first);
+  const you = settingsNameFields(draft) + (first ? '' : settingsAboutField(draft, 'addressing') + settingsAccountFields(draft)) + settingsPlaceFields(draft, first);
   if (draft.signedIn) {
     const sharing = draft.list ? '<div><button type="button" class="btn ghost small" data-sharing>Who sees ' + esc(prettyDataset(draft.list)) + '</button></div>' : '';
     return '<div class="setupform">' + you + sharing + '</div>';
@@ -291,11 +299,11 @@ function tenonFieldError(el, msg){
 }
 
 /* The Settings tab's sections. Signed in, the profile is the visitor's own and
-   the server's settings are not theirs, so only You is offered, with How to
-   address you, which has no other home for them. */
+   the server's settings are not theirs, so only You is offered, with their
+   role, team and reports-to. How to address you is here for everyone. */
 function settingsPageSections(draft){
   const sections = [{ id: 'you', title: 'You',
-    html: settingsNameFields(draft) + (draft.signedIn ? settingsAboutField(draft, 'addressing') : '') + settingsPlaceFields(draft, false) +
+    html: settingsNameFields(draft) + settingsAboutField(draft, 'addressing') + settingsAccountFields(draft) + settingsPlaceFields(draft, false) +
       (draft.signedIn && draft.list ? '<div><button type="button" class="btn ghost small" data-sharing>Who sees ' + esc(prettyDataset(draft.list)) + '</button></div>' : '') }];
   if (draft.signedIn) return sections;
   sections.push({ id: 'folders', title: 'Folders',
@@ -341,7 +349,7 @@ async function loadSettingsDraft(first){
   return { setup: prof.needs_setup, set, draft: {
     board, boardWas: Object.assign({}, board),
     name: prof.name || '', country, region, legacy, memoryRoot, memoryMode: memoryRoot ? 'custom' : 'default', list, projectsRoot, signedIn,
-    about: Object.assign({}, prof.about), sections: Object.assign({}, prof.sections), hints: prof.hints || {},
+    about: Object.assign({}, prof.about), aboutWas: Object.assign({}, prof.about), sections: Object.assign({}, prof.sections), hints: prof.hints || {},
     was: { country, region, memoryRoot, projectsRoot, setup: (prof.sections || {}).setup || '' },
     touched: {},
     countries: places.countries || [], regions: legacy.length ? [] : ((places.regions || {})[prof.country] || []),
@@ -353,7 +361,8 @@ function settingsErrors(draft, first){
   const err = {};
   if (!draft.name.trim()) err.name = 'Add your name.';
   if (first && !draft.country) err.country = 'Choose a country.';
-  if (/[<>`]/.test(draft.about.addressing || '')) err['about-addressing'] = 'Leave out < > and backticks.';
+  for (const k of ['addressing'].concat(SETTINGS_ACCOUNT))
+    if (/[<>`]/.test(draft.about[k] || '')) err['about-' + k] = 'Leave out < > and backticks.';
   if (/^##?(\s|$)/m.test(draft.sections.setup || '')) err.setup = 'A # or ## heading would split the profile. Use ### or none.';
   if (!draft.signedIn && draft.memoryMode === 'custom' && !draft.memoryRoot.trim()) err.memory = 'Enter the folder’s full path.';
   if (!draft.signedIn && draft.board && draft.board.mode === 'own' && !draft.board.path.trim()) err['board-memory'] = 'Enter the folder’s full path.';
@@ -495,6 +504,11 @@ async function saveSettingsDraft(draft, first){
      sends none. */
   const root = settingsRoot();
   if (!first && 'addressing' in draft.about && root && root.querySelector('[data-about="addressing"]')) basics.about = { addressing: draft.about.addressing };
+  /* Role, team and reports-to only when changed, since each save of them is
+     written into every board the person is on. */
+  for (const k of SETTINGS_ACCOUNT)
+    if (!first && root && root.querySelector('[data-about="' + k + '"]') && draft.about[k] !== (draft.aboutWas || {})[k])
+      basics.about = Object.assign(basics.about || {}, { [k]: draft.about[k] });
   if (!first && !draft.signedIn && 'setup' in draft.sections && draft.sections.setup !== draft.was.setup) basics.sections = { setup: draft.sections.setup };
   /* Holidays are sent only when the owner changed them: saving a name alone must not
      rewrite a profile that still has the old Holidays: line. */

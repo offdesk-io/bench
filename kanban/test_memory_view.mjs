@@ -88,14 +88,16 @@ try {
   await wait(500)
   check('the page is titled Memory', await evalJS(`document.querySelector('#memView h1.spage__title').textContent === 'Memory'`))
   check('the sections are in order', await evalJS(sections) === 'profile,recorder,company,context', await evalJS(sections))
-  check('with the titles About you, Meeting recorder, Company and team, Other context', await evalJS(titles) === 'About you,Meeting recorder,Company and team,Other context', await evalJS(titles))
+  check('with the titles About Morgan (the owner by first name), Meeting recorder, Company and team, Other context', await evalJS(titles) === 'About Morgan,Meeting recorder,Company and team,Other context', await evalJS(titles))
+  check('a profile with no name is About you', await evalJS(`(() => { const was = memData.profile.name; memData.profile.name = ''; const t = memAboutYouHTML().title; memData.profile.name = was; return t })()`) === 'About you')
   check('there is a Save under the title and one at the foot', await evalJS(`!!document.querySelector('#memView .spage__head [data-mem-save-all]') && !!document.querySelector('#memView .spage__foot [data-mem-save-all]')`))
   check('no section has an Edit or Cancel button, and Buckets is no longer here', await evalJS(`!document.querySelector('#memView [data-mem-edit], #memView [data-mem-cancel], #memView [data-section=buckets]')`))
   check('Company and Team are always open for typing', await evalJS(`!!document.querySelector('[data-mem-about]') && !!document.querySelector('[data-mem-add]') && !document.querySelector('[data-mem-about]').readOnly`))
   check('an empty Team says so', await evalJS(`/No team yet/.test(document.querySelector('[data-section=company]').textContent) && !document.querySelector('[data-mem-row]')`))
   check('Other context holds the list\'s own section as text', await evalJS(`document.querySelector('[data-mem-context]').value.length > 20`))
-  check('About you holds the facts file, working habits, writing rules and how to address you, in that order', await evalJS(
-    `[...document.querySelectorAll('[data-section=profile] .tenon-field > .tenon-field__label')].map(x => x.textContent).join() === 'Facts file,Working habits,Writing rules,How to address you'`))
+  check('About you holds the facts file, working habits and writing rules, in that order', await evalJS(
+    `[...document.querySelectorAll('[data-section=profile] .tenon-field > .tenon-field__label')].map(x => x.textContent).join() === 'Facts file,Working habits,Writing rules'`))
+  check('How to address you is not on this page, it is on the Settings tab', await evalJS(`!document.querySelector('#memView [data-mem-profile-about=addressing], #memView [data-about=addressing]')`))
   check('Meeting recorder holds its profile section, and Setup is not on this page', await evalJS(
     `!!document.querySelector('[data-section=recorder] [data-mem-profile-section=recorder]') && !document.querySelector('[data-mem-profile-section=setup]')`))
   check('every field is Tenon\'s Field: label tied by for and id, help under the control and describing it, no Bench field styling', await evalJS(`(() => {
@@ -122,19 +124,18 @@ try {
   await setVal('[data-mem-profile-section=writing]', '- Spelling: British English')
   await setVal('[data-mem-profile-section=habits]', '- Deferring: logs ideas first')
   await setVal('[data-mem-profile-about=facts_file]', 'facts.md')
-  await setVal('[data-mem-profile-about=addressing]', 'Hey Sam')
   await evalJS(`window.__puts = []`)
   await saveAll()
   const prof = await evalJS(`fetch('/profile-basics.json').then(r => r.json())`)
-  check('the sections, facts file and address are saved', /Spelling: British English/.test(prof.sections.writing) && /Deferring: logs ideas first/.test(prof.sections.habits)
-    && prof.about.facts_file === 'facts.md' && prof.about.addressing === 'Hey Sam', JSON.stringify(prof).slice(0, 300))
+  check('the sections and facts file are saved', /Spelling: British English/.test(prof.sections.writing) && /Deferring: logs ideas first/.test(prof.sections.habits)
+    && prof.about.facts_file === 'facts.md', JSON.stringify(prof).slice(0, 300))
   check('in one request to the profile route, and nothing else', await puts() === '/profile-basics.json', await puts())
   check('only the changed keys went, so Meeting recorder was not sent', await evalJS(`(() => { const b = JSON.parse(window.__puts[0].slice(window.__puts[0].indexOf(' ') + 1)); return !('recorder' in b.sections) && !('setup' in b.sections) && Object.keys(b.sections).sort().join() === 'habits,writing' })()`))
   check('and the page shows them after the save', await evalJS(`/Deferring: logs ideas first/.test(document.querySelector('[data-mem-profile-section=habits]').value)`))
-  check('a < > in How to address you blocks the save', await (async () => {
-    await setVal('[data-mem-profile-about=addressing]', 'Hey <Sam>'); await evalJS(`window.__puts = []`); await saveAll()
+  check('a < > in the facts file blocks the save', await (async () => {
+    await setVal('[data-mem-profile-about=facts_file]', 'facts<.md'); await evalJS(`window.__puts = []`); await saveAll()
     const r = await puts() === '' && await evalJS(`!!document.querySelector('#memView > .memerr')`)
-    await setVal('[data-mem-profile-about=addressing]', 'Hey Sam'); await evalJS(`memPageError = ''; memDraw(true)`)
+    await setVal('[data-mem-profile-about=facts_file]', 'facts.md'); await evalJS(`memPageError = ''; memDraw(true)`)
     return r })())
 
   // --- One Save writes two changed sections: Company and Team ----------------
@@ -160,6 +161,42 @@ try {
   await saveAll()
   check('and a Save sends the emptied Team on its own', await puts() === '/people', await puts())
   check('which leaves no people', (await evalJS(`fetch('/memory.json').then(r => r.json()).then(j => j.people)`)).length === 0)
+  check('on the Mac no row is marked as having an account or not', await evalJS(`(() => { memReadPage(); memDraft.people.push({ name: 'Z' }); memDraw(true, true);
+    const r = !document.querySelector('[data-mem-account], [data-mem-no-account]') && !!document.querySelector('[data-mem-remove]');
+    memDraft.people.pop(); memDraw(true, true); return r })()`))
+
+  // --- signed in: account rows are read-only and stay; notes are the viewer's --
+  // The page is drawn from a /memory.json answer as the shared board gives it,
+  // with state.who standing in for the sign-in; nothing is saved from it.
+  await evalJS(`(() => {
+    window.__memWas = memData;
+    state.who = { email: 'morgan@example.com', name: 'Morgan', teams: [] };
+    memData = Object.assign({}, memData, { people: [
+      { name: 'morgan@example.com', display: 'Morgan', role: 'Lead', team: 'Core', reports_to: '', notes: 'My own note', account: true },
+      { name: 'ana@example.com', display: 'Ana', role: 'Designer', team: 'Studio', reports_to: 'morgan@example.com', notes: '', account: true },
+      { name: 'Client Co', role: 'Client', team: '', reports_to: '', notes: 'Pays late', account: false }] });
+    memReset();
+  })()`)
+  const field = (row, key) => `document.querySelector('[data-mem-row="${row}"] [data-mem-person=${key}]')`
+  check('an account row shows its address, role, team and reports-to read-only', await evalJS(`(() => {
+    const f = k => document.querySelector('[data-mem-row="1"] [data-mem-person=' + k + ']');
+    return ['name', 'role', 'team', 'reports_to'].every(k => f(k).readOnly) && f('name').value === 'ana@example.com' && f('role').value === 'Designer' })()`))
+  check('and its notes editable', await evalJS(`!${field(1, 'notes')}.readOnly && !${field(0, 'notes')}.readOnly`))
+  check('an account row has no Remove', await evalJS(`!document.querySelector('[data-mem-row="0"] [data-mem-remove], [data-mem-row="1"] [data-mem-remove]')`))
+  check('it says whose account it is: You for the viewer, Account for anyone else', await evalJS(
+    `document.querySelector('[data-mem-row="0"] [data-mem-account]').textContent === 'You' && document.querySelector('[data-mem-row="1"] [data-mem-account]').textContent === 'Account'`))
+  check('a row with no account is marked so, editable and removable', await evalJS(
+    `!!document.querySelector('[data-mem-row="2"] [data-mem-no-account]') && !${field(2, 'role')}.readOnly && !!document.querySelector('[data-mem-row="2"] [data-mem-remove]')`))
+  check('the team says roles are set by each person and notes are private', await evalJS(
+    `/set their own role/.test(document.querySelector('[data-section=company] .spage__desc').textContent) && /yours alone/.test(document.querySelector('[data-section=company] .spage__desc').textContent)`))
+  await evalJS(`(() => { ${field(1, 'notes')}.value = 'Back Monday'; document.querySelector('[data-mem-add]').click() })()`)
+  check('adding a row keeps the account rows read-only, and the typed note', await evalJS(`${field(1, 'role')}.readOnly && ${field(1, 'notes')}.value === 'Back Monday' && !document.querySelector('[data-mem-row="1"] [data-mem-remove]')`))
+  check('an account cannot be dropped from the draft', await evalJS(`(() => { memReadPage(); const before = memDraft.people.length;
+    const b = document.createElement('button'); b.dataset.memRemove = '1'; memClick({ target: b });
+    return memDraft.people.length === before && memDraft.people[1].name === 'ana@example.com' })()`))
+  check('a Save would send the note with the rest of the team', await evalJS(`(() => { memReadPage(); return memChanges().people && memDraft.people[1].notes === 'Back Monday' })()`))
+  await evalJS(`state.who = null; memData = window.__memWas; memLoad(true)`)
+  await wait(600)
 
   // --- Context: the old section shows, the first save moves it to context.md ---
   check('Context starts from the todo.md section when there is no context.md',

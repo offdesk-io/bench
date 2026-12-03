@@ -158,7 +158,7 @@ python3 kanban/test_server_chat_live.py # the real CLI with the shared board's s
 node kanban/test_schedule.mjs
 node kanban/test_board_link.mjs   # a banner's link naming its board
 node kanban/test_one_board.mjs     # handing a task to its bucket's agent (plan-first, free-rein, not set up), the two reviews, whose move it is
-node kanban/test_signed_in.mjs     # signed in: the name, the Mac-only parts gone, sharing a list
+node kanban/test_signed_in.mjs     # signed in: the name, the Mac-only parts gone, sharing a list, his role on the team
 node kanban/test_subtasks.mjs      # sub-tasks in the drawer, and the agents' tick queue (no auto-approval of a plan)
 node kanban/test_board.mjs         # drag, drop, sort, add, Done as a heading, string card vs React one
 node kanban/test_binder.mjs        # Binder optional: no lead on any card, drawer or PA change with no binder_url; the setting on and off

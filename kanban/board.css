@@ -3230,7 +3230,10 @@ body.signed-in #runAgentBtn{display:none !important}
 .memrow .tenon-field{max-width:none}
 .memrows{display:flex; flex-direction:column; gap:12px}
 .memrow{display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)) auto; gap:8px; align-items:end}
+/* Signed in, whether the person has an account, then Remove for one who does not. */
+.memrow__end{display:flex; align-items:center; gap:8px; min-height:32px}
+.memrow__tag{font-size:var(--tenon-typography-size-sm); color:var(--tenon-text-faint); white-space:nowrap}
 @media (max-width:640px){
   .memrow{grid-template-columns:1fr 1fr}
-  .memrow .btn{grid-column:1 / -1; justify-self:start}
+  .memrow__end{grid-column:1 / -1; justify-self:start}
 }
