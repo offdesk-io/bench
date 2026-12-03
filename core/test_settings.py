@@ -780,7 +780,7 @@ class ProfileTest(unittest.TestCase):
                                    address=self.JEROME)
         self.assertIsNone(err)
         self.assertEqual(self.op.about_fields(self.root, self.JEROME),
-                         {"addressing": "Hey Jerome", "facts_file": ""})
+                         {"addressing": "Hey Jerome", "facts_file": "", "role": "", "team": "", "reports_to": ""})
         got = self.op.section_texts(self.root, self.JEROME)
         self.assertEqual(got["writing"], "- Spelling: French\n- Rules: short")
         self.assertEqual(got["habits"], "- Deferring: logs ideas first")
@@ -791,6 +791,32 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(prof["name"], "Tiago/Jerome")
         # The shared file is as it was.
         self.assertEqual(self.op.section_texts(self.root)["writing"], "- Spelling: British English")
+
+    def test_account_fields_are_saved_per_person(self):
+        self.assertIsNone(self.op.write_basics(self.root, about={"role": "Designer", "team": "Studio",
+                                                                 "reports_to": "tiago@example.com"},
+                                               address=self.JEROME))
+        self.assertEqual(self.op.account_fields(self.JEROME, self.root),
+                         {"role": "Designer", "team": "Studio", "reports_to": "tiago@example.com"})
+        self.assertIn("- Role: Designer", self.text(self.op.own_profile_path(self.JEROME, self.root)))
+        # Someone else, with no file of their own, has none, and the shared
+        # profile never stands in for them.
+        with open(self.shared, "a", encoding="utf-8") as fh:
+            fh.write("\n- Role: Owner of the shared file\n")
+        self.assertEqual(self.op.account_fields(self.TIAGO, self.root), {})
+
+    def test_private_notes_are_kept_per_person_and_board(self):
+        self.ba.write_notes(self.root, self.JEROME, "offdesk", {"ana@example.com": "Prefers calls", "Bob": ""})
+        self.ba.write_notes(self.root, self.JEROME, "other", {"Bob": "Client"})
+        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "offdesk"), {"ana@example.com": "Prefers calls"})
+        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "other"), {"Bob": "Client"})
+        self.assertEqual(self.ba.read_notes(self.root, self.TIAGO, "offdesk"), {})
+        self.ba.write_notes(self.root, self.JEROME, "offdesk", {})
+        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "offdesk"), {})
+        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "other"), {"Bob": "Client"})
+        # The notes file sits beside the person's record and is never read as one.
+        access = {"owner": "tiago@example.com", "people": [], "teams": ["offdesk"]}
+        self.assertEqual([p["email"] for p in self.ba.board_people(self.root, access)], ["tiago@example.com"])
 
     def test_an_empty_section_puts_the_template_back(self):
         self.op.write_basics(self.root, sections={"writing": ""}, address=self.JEROME)

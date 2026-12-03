@@ -141,6 +141,27 @@ try {
   await evalJS(`$('#settingsBtn').click()`); await wait(800)
   check('it reads back', await evalJS(`settingsRoot().querySelector('[data-about="addressing"]').value === 'Salut Jérôme'`))
 
+  // --- his role, team and reports-to, and the board's team ----------------------
+  check('Settings asks for his role, team and reports-to', await evalJS(
+    `['role', 'team', 'reports_to'].every(k => !!settingsRoot().querySelector('[data-section=you] [data-about="' + k + '"]'))`))
+  await evalJS(`(() => {
+    const set = (sel, v) => { const el = settingsRoot().querySelector(sel); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
+    set('[data-about="role"]', 'Partner'); set('[data-about="team"]', 'OFFDESK')
+  })()`)
+  await press('Save'); await wait(600)
+  const own2 = existsSync(profileFile) ? readFileSync(profileFile, 'utf8') : ''
+  check('saved to his own profile', /^- Role: Partner$/m.test(own2) && /^- Team: OFFDESK$/m.test(own2), own2.slice(0, 300))
+  const peopleOf = name => existsSync(join(data, name, 'people.md')) ? readFileSync(join(data, name, 'people.md'), 'utf8') : ''
+  check('and into people.md on every board he is on, for the PA', ['offdesk', 'team-plan'].every(b => /\| jerome@example\.com \| Partner \| OFFDESK \|/.test(peopleOf(b))), peopleOf('offdesk'))
+  await evalJS(`openSettingsPage('memory')`); await wait(1200)
+  check('Memory is about him by first name, with no How to address you', await evalJS(
+    `document.querySelector('#memView [data-section=profile] .spage__label').textContent === 'About Jérôme' && !document.querySelector('#memView [data-mem-profile-about=addressing]')`))
+  check('the team lists his account read-only, marked You, with no Remove', await evalJS(`(() => {
+    const row = [...document.querySelectorAll('#memView [data-mem-row]')].find(r => r.querySelector('[data-mem-person=name]').value === 'jerome@example.com');
+    return !!row && row.querySelector('[data-mem-person=role]').value === 'Partner' && row.querySelector('[data-mem-person=role]').readOnly
+      && !row.querySelector('[data-mem-person=notes]').readOnly && row.querySelector('[data-mem-account]').textContent === 'You' && !row.querySelector('[data-mem-remove]') })()`))
+  await evalJS(`openSettingsPage('settings')`); await wait(800)
+
   // --- the owner changes the sharing from there ----------------------------------
   await evalJS(`settingsRoot().querySelector('[data-sharing]').click()`); await wait(500)
   check('Who sees is a button in it', await evalJS(`!!modalEl && modalEl.textContent.includes('Who sees') && modalEl.querySelector('input[value="shared"]').checked`))

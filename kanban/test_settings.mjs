@@ -308,12 +308,14 @@ check('onboarding has no Skip button', !(await evalJS(`settingsRoot().textConten
   await evalJS(`state.locked = false`)
 
   // The page's sections, the Setup box and where How to address you went.
-  check('Settings has no How to address you, facts file or other profile sections', await evalJS(
-    `!settingsRoot().querySelector('[data-about]') && settingsRoot().querySelectorAll('textarea').length === 1 && !settingsRoot().querySelector('[data-profile-sections]')`))
+  check('Settings has How to address you, and no facts file or other profile sections', await evalJS(
+    `[...settingsRoot().querySelectorAll('[data-about]')].map(x => x.dataset.about).join() === 'addressing' && settingsRoot().querySelectorAll('textarea').length === 1 && !settingsRoot().querySelector('[data-profile-sections]')`))
+  check('and on the Mac no role, team or reports-to, since nobody has an account', await evalJS(
+    `!settingsRoot().querySelector('[data-about=role], [data-about=team], [data-about=reports_to]')`))
   check('the page is titled Settings, with sections You, Folders, Setup and Notifications', await evalJS(
     `settingsRoot().querySelector('h1.spage__title').textContent === 'Settings' && [...settingsRoot().querySelectorAll('.spage__label')].map(h => h.textContent).join() === 'You,Folders,Setup,Notifications'`))
-  check('You holds Name, Country and Region only', await evalJS(
-    `[...settingsRoot().querySelectorAll('[data-section=you] .tenon-field:not([hidden]) > .tenon-field__label')].map(x => x.textContent).join() === 'Name,Country,Region'`))
+  check('You holds Name, How to address you, Country and Region', await evalJS(
+    `[...settingsRoot().querySelectorAll('[data-section=you] .tenon-field:not([hidden]) > .tenon-field__label')].map(x => x.textContent).join() === 'Name,How to address you,Country,Region'`))
   check('Folders holds the main memory folder, the projects folder and the board\'s memory folder', await evalJS(
     `[...settingsRoot().querySelectorAll('[data-section=folders] .tenon-field:not([hidden]) > .tenon-field__label')].map(x => x.textContent).join().replace(/Projects folder for [^,]*/, 'Projects') === 'Memory folder,Projects,This board’s memory folder' && !!settingsRoot().querySelector('[data-section=folders] [data-board-memory-mode]')`))
   check('Notifications holds Desktop banners and Reply chime', await evalJS(
@@ -336,10 +338,12 @@ check('onboarding has no Skip button', !(await evalJS(`settingsRoot().textConten
   await setField('[data-setup]', '## Setup\n- Repo: /tmp/x')
   check('a # or ## heading in Setup blocks Save', await saveDisabled())
   await setField('[data-setup]', '- Repo: /tmp/x\n- Also reads: /tmp/y')
+  await setField('[data-about="addressing"]', 'Hey Alex')
   await press('Save')
   await wait(3000)
   const p4 = readFileSync(join(data, 'profile.md'), 'utf8')
   check('Settings writes the Setup section through the profile route', /- Repo: \/tmp\/x\n- Also reads: \/tmp\/y/.test(p4), p4)
+  check('and How to address you with it', /^- How to address them: Hey Alex$/m.test(p4) && !/^- Role:/m.test(p4), p4)
   check('and the rest of the profile stays', /^- Name: Alex$/m.test(p4) && /^- Country: GB$/m.test(p4))
   check('nobody signed in, nothing goes to data/users', !existsSync(join(data, 'users')))
   await evalJS(`$('#settingsBtn').click()`)

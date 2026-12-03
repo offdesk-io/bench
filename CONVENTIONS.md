@@ -413,7 +413,7 @@ ordinary done card wearing one more chip.
 
 ## Named people
 
-Who is who, who is away, whose contract runs out when, and the spellings that matter are all in `context.md`, beside `people.md` and `about.md` and read through the memory lookup (the memory folder when `memory_root` is set, else `data/<dataset>/`). It is not a section of todo.md. Read it every session alongside the buckets.
+Who is who, who is away, whose contract runs out when, and the spellings that matter are all in `context.md`, beside `people.md` and `about.md` and read through the memory lookup (the memory folder when `memory_root` is set, else `data/<dataset>/`). It is not a section of todo.md. Read it every session alongside the buckets. On a shared board the server writes the rows of `people.md` for people with an account, from what each sets in their own Settings, so leave those rows to it; and nobody's notes about a person go into `people.md` there, because notes are each person's own.
 
 It lives in todo.md so the owner can see and correct it and the board can use it. It is standing information about the owner's working life, not a rule about how the file is formatted, so it belongs with the owner's data rather than in this skill.
 

@@ -136,8 +136,12 @@ def _unset(value):
 
 def read(root=None, address=None, board=None):
     """Every `- Key: value` line in the profile, keys lower-cased."""
+    return _lines(_text(profile_path(root, address, board)))
+
+
+def _lines(text):
     out = {}
-    for line in (_text(profile_path(root, address, board)) or "").split("\n"):
+    for line in (text or "").split("\n"):
         m = re.match(r"\s*[-*]\s+([^:]+):\s*(.*?)\s*$", line)
         if not m or _unset(m.group(2)):
             continue
@@ -247,8 +251,12 @@ def needs_setup(root=None, address=None, board=None):
 
 
 # The About lines Settings edits as fields, beyond Name, Country and Region,
-# by the key the board sends.
-ABOUT = (("addressing", "How to address them"), ("facts_file", "Facts file"))
+# by the key the board sends. Role, Team and Reports to are the ACCOUNT lines,
+# which a signed-in person sets for themselves and every board they are on
+# shows beside their address in its team (account_fields()).
+ABOUT = (("addressing", "How to address them"), ("facts_file", "Facts file"),
+         ("role", "Role"), ("team", "Team"), ("reports_to", "Reports to"))
+ACCOUNT = ("role", "team", "reports_to")
 # The sections Settings edits as one text box each.
 SECTIONS = (("setup", "Setup"), ("writing", "Writing"),
             ("recorder", "Meeting recorder"), ("habits", "Working habits"))
@@ -276,6 +284,15 @@ def about_fields(root=None, address=None, board=None):
     """The ABOUT fields as the board sends them, "" for unset."""
     prof = read(root, address, board)
     return {key: prof.get(label.lower(), "") for key, label in ABOUT}
+
+
+def account_fields(address, root=None):
+    """The ACCOUNT lines from this person's own profile and nowhere else, so
+    one person's role never stands in for another's: {key: value} for each
+    one their file sets, and nothing for a line unset or a file not there."""
+    prof = _lines(_text(own_profile_path(address, root)))
+    labels = dict(ABOUT)
+    return {key: prof[labels[key].lower()] for key in ACCOUNT if labels[key].lower() in prof}
 
 
 def section_texts(root=None, address=None, board=None):

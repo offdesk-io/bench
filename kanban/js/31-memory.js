@@ -13,13 +13,22 @@
 
      Company   PUT /about            (one file, replaced whole)
      Team      PUT /people           (one table in people.md)
-     Profile   PUT /profile-basics.json (the facts file, How to address you and
-                                      the Working habits, Writing and Meeting
-                                      recorder sections; only the keys changed)
+     Profile   PUT /profile-basics.json (the facts file and the Working habits,
+                                      Writing and Meeting recorder sections;
+                                      only the keys changed. How to address
+                                      you is on the Settings tab)
      Context   PUT /context          (context.md; a list that still keeps a
                                       `## Context` section in todo.md shows that
                                       until the first save, which moves it out
                                       through state.doc + autosave)
+
+   Signed in (state.who), the team has two kinds of row. Someone with an
+   account on the board (`account` true) is always there under their address:
+   their role, team and reports-to are their own, set in their Settings, so
+   the row shows them read-only and has no Remove. Everyone else is marked No
+   account and edited as on the Mac. Notes are the viewer's own and nobody
+   else sees them (server.py, team_view()). On the Mac every row is the
+   second kind, unmarked.
    ========================================================================= */
 
 let memData = null;       // the last /memory.json answer, null until it arrives
@@ -81,15 +90,16 @@ function memEmpty(line){ return '<p class="memempty">' + esc(line) + '</p>'; }
 const MEM_DESC = {
   about: 'What this business does, in a few lines every agent reads first.',
   people: 'Who is who: role, team, who reports to whom, and the names that get confused.',
+  peopleSignedIn: 'Who is who. People with an account set their own role, team and reports to in Settings. Your notes are yours alone.',
   context: "What changes week to week: who is on leave, dates that can't move, and what is currently live with someone that you'd get wrong from their role alone.",
   profile: 'Facts about you that agents work from: how you work, write and want things done.'
 };
 /* A group's description goes under its title, in the layout's label column. */
-const memDesc = id => ({ description: MEM_DESC[id] || '', descAttrs: 'data-mem-desc="' + id + '"' });
+const memDesc = id => ({ description: (id === 'people' && state.who ? MEM_DESC.peopleSignedIn : MEM_DESC[id]) || '', descAttrs: 'data-mem-desc="' + id + '"' });
 /* ---- The page's drafts ---- */
 
 /* The profile fields the page offers, each only when the server sent it. */
-const MEM_PROFILE_ABOUT = ['facts_file', 'addressing'];
+const MEM_PROFILE_ABOUT = ['facts_file'];
 const MEM_PROFILE_SECTIONS = ['habits', 'writing', 'recorder'];
 
 function memDraftFrom(data){
@@ -139,7 +149,9 @@ function memReadPage(){
   const ctx = val('[data-mem-context]'); if (ctx !== null && !state.locked) memDraft.context = ctx;
   if (host.querySelector('[data-mem-people-rows]')) {
     memDraft.people = [...host.querySelectorAll('[data-mem-row]')].map(row => {
-      const p = {};
+      /* An account row keeps what marks it, which no field holds. */
+      const was = memDraft.people[+row.dataset.memRow] || {};
+      const p = was.account ? { account: true, display: was.display || '' } : {};
       row.querySelectorAll('[data-mem-person]').forEach(inp => { p[inp.dataset.memPerson] = inp.value; });
       return p;
     });
@@ -163,6 +175,13 @@ const memField = o => tenonFieldHTML(Object.assign({ readonly: state.locked }, o
 /* The text under a section's fields, or under its one field as that field's hint. */
 const memDescText = id => MEM_DESC[id] || '';
 
+/* "About Tiago": the first name of whoever's profile this is, the signed-in
+   person's on the shared board, "About you" with none. */
+function memAboutTitle(){
+  const first = String((memData.profile || {}).name || '').trim().split(/\s+/)[0];
+  return first ? 'About ' + first : 'About you';
+}
+
 function memAboutYouHTML(){
   const p = memData.profile || {}, d = memDraft;
   const sec = (k, name) => memField({ label: name, kind: 'textarea', attrs: 'data-mem-profile-section="' + k + '"', value: d.psections[k],
@@ -171,9 +190,8 @@ function memAboutYouHTML(){
     value: d.pabout[k], placeholder: 'Not set', hint: f[2] }); };
   const html = ('facts_file' in d.pabout ? abt('facts_file') : '') +
     ('habits' in d.psections ? sec('habits', 'Working habits') : '') +
-    ('writing' in d.psections ? sec('writing', 'Writing rules') : '') +
-    ('addressing' in d.pabout ? abt('addressing') : '');
-  return Object.assign({ id: 'profile', title: 'About you', html: html || memEmpty('No profile yet. Set your name in Settings.') }, memDesc('profile'));
+    ('writing' in d.psections ? sec('writing', 'Writing rules') : '');
+  return Object.assign({ id: 'profile', title: memAboutTitle(), html: html || memEmpty('No profile yet. Set your name in Settings.') }, memDesc('profile'));
 }
 
 function memRecorderHTML(){
@@ -185,11 +203,25 @@ function memRecorderHTML(){
   return { id: 'recorder', title: 'Meeting recorder', html };
 }
 
+/* The end of a Team row: signed in, whether the person has an account, and a
+   Remove for anyone who does not. */
+function memRowEnd(p, i){
+  const tag = !state.who ? '' : p.account
+    ? '<span class="memrow__tag" data-mem-account>' + (p.name === (state.who.email || '').toLowerCase() ? 'You' : 'Account') + '</span>'
+    : '<span class="memrow__tag" data-mem-no-account>No account</span>';
+  const remove = state.locked || p.account ? ''
+    : '<button type="button" class="btn small ghost danger" data-mem-remove="' + i + '" aria-label="Remove ' + esc(p.name || 'this person') + '">Remove</button>';
+  return tag || remove ? '<div class="memrow__end">' + tag + remove + '</div>' : '';
+}
+
 function memCompanyTeamHTML(){
+  /* An account's name, role, team and reports-to are theirs: read-only here. */
+  const fixed = (p, key) => !!p.account && key !== 'notes';
   const rows = memDraft.people.map((p, i) =>
-    '<div class="memrow" data-mem-row="' + i + '">' +
-      MEM_PEOPLE_COLS.map(c => memField({ label: c.label, attrs: 'data-mem-person="' + c.key + '"', value: p[c.key] || '' })).join('') +
-      (state.locked ? '' : '<button type="button" class="btn small ghost danger" data-mem-remove="' + i + '" aria-label="Remove ' + esc(p.name || 'this person') + '">Remove</button>') +
+    '<div class="memrow" data-mem-row="' + i + '"' + (p.account ? ' data-mem-account-row' : '') + '>' +
+      MEM_PEOPLE_COLS.map(c => memField({ label: c.label, attrs: 'data-mem-person="' + c.key + '"', value: p[c.key] || '',
+        readonly: state.locked || fixed(p, c.key) })).join('') +
+      memRowEnd(p, i) +
     '</div>').join('');
   return Object.assign({ id: 'company', title: 'Company and team', wide: true, html:
     memField({ label: 'Company description', kind: 'textarea', attrs: 'data-mem-about', value: memDraft.about, placeholder: 'Say here what the company does.',
@@ -253,7 +285,7 @@ async function memSaveAll(){
   memReadPage();
   memPageError = '';
   const ch = memChanges();
-  for (const k in ch.pabout) if (/[<>`]/.test(ch.pabout[k])) { memPageError = 'Leave out < > and backticks in ' + (k === 'addressing' ? 'How to address you' : 'the facts file') + '.'; memDraw(true); return false; }
+  for (const k in ch.pabout) if (/[<>`]/.test(ch.pabout[k])) { memPageError = 'Leave out < > and backticks in the facts file.'; memDraw(true); return false; }
   for (const k in ch.psections) if (/^##?(\s|$)/m.test(ch.psections[k])) { memPageError = 'A # or ## heading would split the profile. Use ### or none.'; memDraw(true); return false; }
   const done = [];
   try {
@@ -284,7 +316,9 @@ function memClick(e){
   if (t.hasAttribute('data-mem-save-all')) { memSaveAll(); return; }
   if (t.hasAttribute('data-mem-add')) { memReadPage(); memDraft.people.push({}); memDraw(true, true); return; }
   if (t.dataset.memRemove !== undefined) {
-    memReadPage(); memDraft.people.splice(+t.dataset.memRemove, 1); memDraw(true, true); return;
+    memReadPage();
+    if (!(memDraft.people[+t.dataset.memRemove] || {}).account) memDraft.people.splice(+t.dataset.memRemove, 1);
+    memDraw(true, true); return;
   }
 }
 

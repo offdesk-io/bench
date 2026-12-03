@@ -8,6 +8,8 @@ docs/superpowers/specs/2026-11-04-server-chat-api-design.md:
   * the prompt opens with who asked and on which board (§4);
   * a PA chat is filed under a key of its asker's own, board-pa-<hash>, and
     only they see it or read it back; card chats stay shared (§4);
+  * a new PA chat carries its asker's own notes on the board's people, which
+    are kept outside the board's folder and so out of every run's reach;
   * a chat over the day's limits is refused with 429, and every run's cost,
     the check's included, is added to the ledger (§5, chat_spend.py);
   * a PA reply with changes gets a verdict (§6, pa_check.py), sent as one
@@ -105,8 +107,10 @@ def read_allows(root, data_root, board_dir, homes):
 
 
 class SharedChat:
-    def __init__(self, engine, board, who, spend_path, fences_path, check=None):
+    def __init__(self, engine, board, who, spend_path, fences_path, check=None, notes=None):
         self.engine = engine
+        # The asker's own notes on the board's people, as prompt lines, or "".
+        self.notes = notes or (lambda: "")
         self.board = board
         self.who = who
         self.spend_path = spend_path
@@ -234,6 +238,12 @@ class SharedChat:
         session = session if SESSION_ID.match(session) else ""
         if session and not self._row(session):
             return 404, {"error": "no such conversation on this board"}
+        # A new PA conversation, which only its asker sees, gets their own notes
+        # on the board's people after their words, when there is room for them.
+        if asked_for == PA_KEY and not session:
+            notes = self.notes()
+            if notes and len(prompt) + 2 + len(notes) <= MAX_PROMPT:
+                prompt += "\n\n" + notes
         title = str(payload.get("title") or words).strip().replace("\n", " ")[:MAX_TITLE]
 
         try:

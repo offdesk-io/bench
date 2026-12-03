@@ -34,7 +34,9 @@ off the file is not read at all.
 Which board each person has on screen is theirs alone, in `data/users/`, one
 file per person named from a hash of their address, so one person switching
 boards does not switch anybody else's. Their PA profile sits beside it as
-`<hash>.profile.md` (profile_path(), read through core/owner_profile.py). The same file remembers the name they
+`<hash>.profile.md` (profile_path(), read through core/owner_profile.py), and
+their notes on each board's people as `<hash>.notes.json` (read_notes()),
+which nobody else is ever shown. The same file remembers the name they
 first signed in with and the teams they last signed in with, which is how a
 board's people are known: its owner and named people from access.json, and
 everyone who has signed in as a member of one of its teams (board_people()).
@@ -242,6 +244,56 @@ def profile_path(data_root, address):
     return user_path(data_root, address)[:-len(".json")] + ".profile.md"
 
 
+def notes_path(data_root, address):
+    """data/users/<hash>.notes.json, this person's private notes on people."""
+    return user_path(data_root, address)[:-len(".json")] + ".notes.json"
+
+
+def read_notes(data_root, address, board):
+    """This person's notes on one board's people, {person: note}. A person is
+    keyed as the board's people table names them: an address for someone
+    with an account, the name as written for anyone else."""
+    try:
+        with open(notes_path(data_root, address), encoding="utf-8") as fh:
+            got = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    mine = (got.get("boards") or {}).get(board) if isinstance(got, dict) else None
+    if not isinstance(mine, dict):
+        return {}
+    return {str(k): v for k, v in mine.items() if isinstance(v, str) and v}
+
+
+def write_notes(data_root, address, board, notes):
+    """Replaces this person's notes on one board with `notes`, dropping the
+    empty ones, and leaves their notes on every other board as they were."""
+    target = notes_path(data_root, address)
+    try:
+        with open(target, encoding="utf-8") as fh:
+            got = json.load(fh)
+    except (OSError, ValueError):
+        got = {}
+    boards = got.get("boards") if isinstance(got, dict) and isinstance(got.get("boards"), dict) else {}
+    kept = {k: v for k, v in notes.items() if v}
+    if kept:
+        boards[board] = kept
+    else:
+        boards.pop(board, None)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".notes-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump({"email": address.lower(), "boards": boards}, fh, ensure_ascii=False)
+            fh.write("\n")
+        os.replace(tmp, target)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def read_user(data_root, address):
     """Everything kept for this person, or {} for nobody yet."""
     try:
@@ -310,7 +362,8 @@ def board_people(data_root, access):
             names = []
         members = []
         for f in names:
-            if not f.endswith(".json"):
+            # <hash>.json only: <hash>.notes.json is not a person.
+            if not f.endswith(".json") or "." in f[:-len(".json")]:
                 continue
             try:
                 with open(os.path.join(folder, f), encoding="utf-8") as fh:

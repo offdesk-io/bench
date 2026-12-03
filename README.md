@@ -231,6 +231,23 @@ should be opened up on purpose and never by default. For a board that existed be
 membership comes only from the header, which keeps the sign-in service's `teams.json` the
 one list of who is in which team.
 
+A shared board's team, on Settings > Memory, has two kinds of people. Everyone with an
+account on the board (its owner, its named people and the members of its teams who have
+signed in) is always in it, under their address, and nobody can remove them. Each says
+their own role, team and who they report to in their own Settings, beside their name and
+how to address them, and every board they are on shows those read-only. Everyone else, a
+client or a contact, is a row anyone on the board edits and removes, marked No account.
+`people.md` is still the one table agents read, so the server writes the account rows into
+it, whenever the team is saved and on every board a person is on when they change their own
+three lines. Notes about a person are each viewer's own, kept in
+`data/users/<hash>.notes.json` and never in `people.md`, so nobody sees anyone else's and no
+board's PA reads them from the board's folder. A person's PA on the web gets their own notes
+with each new conversation instead. A note found in `people.md`, from before the board was
+shared or written into the file since, is moved into the board owner's notes before anyone
+can read it: when the server starts, and before every read of the team, of `people.md`
+under `/data/` and of a chat on the board. On the Mac nobody has an account and the team is `people.md` as
+it always was, notes included.
+
 Every route reaches a board through `list_datasets()` and `current_dataset()`, and both
 answer for the person asking, so a board outside someone's access drops out of every route
 at once. It is missing from the Lists menu, naming it is a 404, and nothing under `data/`
