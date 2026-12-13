@@ -145,6 +145,41 @@ try {
   check('Mine is not offered on a board nobody signs in to',
     await evalJS(`(() => { state.who = null; renderFilterChips(); return !$('#mineChip') || $('#mineChip').closest('[hidden]') !== null || $('#mineChip').offsetParent === null; })()`))
 
+  // A save the server stamped with author tags is not a merge: no reload, drawer stays.
+  await evalJS(`(() => {
+    state.who = { email: 'jerome@example.com', name: 'Jérôme', teams: [] };
+    window.__reloads = 0;
+    const real = reloadInPlace;
+    window.reloadInPlace = function () { window.__reloads++; return real.apply(this, arguments); };
+    const t = findTaskByKey('au0001');
+    toggleSub(t, t.body.findIndex(l => /au0002/.test(l)));
+    window.__sent = serializeDoc(state.doc);
+    openDrawer(t.id);
+  })()`)
+  const stamped = await evalJS(`(() => {
+    const info = { merged: false, text: window.__sent
+      .replace('\`id:au0002\`', '\`edited-by:jerome@example.com\` \`id:au0002\`')
+      .replace('\`edited-by:ana@example.com\`', '\`edited-by:jerome@example.com\`') };
+    window.__server = info.text;
+    const ret = settleMerged(window.__sent, info, 'auto-saved', true);
+    return { ret, reloads: window.__reloads, drawer: !!document.querySelector('#drawer.open, #drawer:not([hidden])'),
+             same: serializeDoc(state.doc) === info.text, orig: state.originalText === info.text, dirty: state.dirty,
+             by: findTaskByKey('au0001').editedBy };
+  })()`)
+  check('a reply differing only by author tags causes no reload', stamped.ret === true && stamped.reloads === 0, JSON.stringify(stamped))
+  check('and the tags are on screen, the tab clean and the drawer open',
+    stamped.same && stamped.orig && !stamped.dirty && stamped.drawer && stamped.by === 'jerome@example.com', JSON.stringify(stamped))
+
+  // Somebody else's change in the reply is still merged in through a reload.
+  const merged = await evalJS(`(() => {
+    const sent = serializeDoc(state.doc);
+    const info = { merged: true, text: sent.replace('**Written by Ana**', '**Written by Ana, renamed**') };
+    window.__reloads = 0;
+    const ret = settleMerged(sent, info, 'auto-saved', true);
+    return { ret, reloads: window.__reloads, has: serializeDoc(state.doc).includes('Written by Ana, renamed') };
+  })()`)
+  check('a real change from somebody else still merges through a reload', merged.reloads === 1 && merged.has, JSON.stringify(merged))
+
   check('nothing tried to write', await evalJS(`window.__blocked.length === 0`), await evalJS(`window.__blocked.join(' | ')`))
 } catch (err) {
   check('the suite ran to the end', false, String(err.message || err))
