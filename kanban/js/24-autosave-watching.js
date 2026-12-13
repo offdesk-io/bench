@@ -49,6 +49,30 @@ function reloadInPlace(text, disk, named, quiet){
   return changes;
 }
 
+/* After a save the server wrote with only who-wrote-and-changed tags added
+   (stamp_authors() in core/todo.py): the tags are copied onto the tasks and
+   sub-task lines already on screen (a task's own line is kept as written, so its raw text is taken too), matched by id, so nothing is redrawn from
+   the file and the open drawer stays where it is. Returns true when the board
+   now serializes to exactly `serverText`; false leaves the caller to reload,
+   with whatever was copied harmless because that reload replaces the doc. */
+const AUTHOR_TAG_RE = /\s*`(?:created|edited)-by:[^`]*`/g;
+function adoptServerStamps(serverText){
+  let theirs;
+  try { theirs = parseDoc(serverText); } catch (err) { return false; }
+  const byId = new Map();
+  theirs.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t => { if (t.stableId) byId.set(t.stableId, t); })));
+  const bare = lines => lines.map(l => l.replace(AUTHOR_TAG_RE, '')).join('\n');
+  state.doc.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t => {
+    const s = t.stableId && byId.get(t.stableId);
+    if (!s || bare(s.body) !== bare(t.body)) return;
+    t.createdBy = s.createdBy;
+    t.editedBy = s.editedBy;
+    t.raw = s.raw;
+    t.body = s.body.slice();
+  })));
+  return serializeDoc(state.doc) === serverText;
+}
+
 /* The status line for a reload that brought the file in: the watcher's, and
    Reload's when it merged. */
 function reloadNote(changes){

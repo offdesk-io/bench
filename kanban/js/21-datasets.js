@@ -957,6 +957,14 @@ function boardMoved(now, ask){
    does the rest. */
 function settleMerged(sent, info, note, auto){
   const now = serializeDoc(state.doc);
+  /* Nothing from anybody else and nothing typed since: the reply differs from
+     what was sent by the author tags alone, so they are taken in place. */
+  if (!info.merged && now === sent && !editingNow() && adoptServerStamps(info.text)) {
+    state.originalText = info.text;
+    refreshView();
+    markClean(note, auto);
+    return true;
+  }
   const local = editingNow() ? null : mergeSaves(sent, now, info.text);
   if (!local || local.text === null) {
     state.originalText = sent;
