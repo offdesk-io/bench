@@ -167,6 +167,25 @@ function Mark({ row, h }: { row: TimelineRow, h: TimelineHandlers | null }) {
   )
 }
 
+/* The title column's drag handle, one in every label cell. A label cell is
+   sticky, so the handle stays on screen however far the dates are scrolled
+   sideways, which a single handle in the header never did: the header's cell
+   scrolled away with the dates and took it along. Together the cells make one
+   handle the full height of the column's edge. */
+function ResizeGrip({ h, id }: { h: TimelineHandlers | null, id?: string }) {
+  if (!h) return null
+  return (
+    <div className="tlresize" id={id} title="Drag to resize the title column · double-click to reset"
+      onPointerDown={(e: PointerEvent<HTMLElement>) => {
+        const scroll = e.currentTarget.closest('.tlscroll') as HTMLElement | null
+        if (scroll) h.onResizePointerDown(e, scroll)
+      }}
+      onDoubleClick={e => { e.preventDefault(); h.onResizeReset() }}
+      /* On a lane header, the click that ends a drag would toggle the lane. */
+      onClick={e => { e.preventDefault(); e.stopPropagation() }} />
+  )
+}
+
 function Row({ row, bucket, scale, locked, h }: {
   row: TimelineRow, bucket: string, scale: TimelineScale, locked: boolean, h: TimelineHandlers | null
 }) {
@@ -186,6 +205,7 @@ function Row({ row, bucket, scale, locked, h }: {
       <div className="tllabel" {...(sub || locked ? {} : { title: 'Drag to reorder within ' + bucket })}>
         {grip}{chevron}
         <span className="tllabeltext" data-open={row.id} title={row.title}><InlineMd text={row.title} /></span>
+        <ResizeGrip h={h} />
       </div>
       <div className="tltrack" style={{ width: scale.trackWidth + 'px' }}
         {...(row.draggable && h ? { onPointerDown: (e: PointerEvent<HTMLElement>) => h.onTrackPointerDown(e, row.id) } : {})}>
@@ -243,6 +263,7 @@ function Lane({ lane, scale, locked, h }: {
             <button type="button" className="tlsort" data-tlsort={lane.bucket}
               title="Sort this lane by earliest date — start, else due">Sort by date</button>
           )}
+          <ResizeGrip h={h} />
         </div>
         <div className="tltrack" style={{ width: scale.trackWidth + 'px' }} />
       </summary>
@@ -266,14 +287,7 @@ function Header({ scale, h, hasSteps, allExpanded }: {
     <>
       <div className="tlrow tlheader">
         <div className="tllabel">
-          <div className="tlresize" id="tlResize" title="Drag to resize the title column · double-click to reset"
-            {...(h ? {
-              onPointerDown: (e: PointerEvent<HTMLElement>) => {
-                const scroll = e.currentTarget.closest('.tlscroll') as HTMLElement | null
-                if (scroll) h.onResizePointerDown(e, scroll)
-              },
-              onDoubleClick: () => h.onResizeReset(),
-            } : {})} />
+          <ResizeGrip h={h} id="tlResize" />
           {hasSteps && (
             <button type="button" className={'tltoggleall' + (allExpanded ? ' open' : '')} data-tltoggleall
               title={allExpanded ? 'Hide all sub-tasks' : 'Show all sub-tasks'}>

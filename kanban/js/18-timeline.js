@@ -641,10 +641,10 @@ function tlTrackPointerDown(e, id){
   track.addEventListener('pointercancel', up, { once:true });
 }
 
-/* Drag the title column's right edge to make it wider or narrower. The
-   handle itself sits inside the header's sticky label cell (see Header in
-   kanban/ui/TimelineBody.tsx), so it tracks the frozen column during a horizontal
-   scroll for free — no separate offset to keep in step. Everything that
+/* Drag the title column's right edge to make it wider or narrower. A handle
+   sits inside every sticky label cell (see ResizeGrip in
+   kanban/ui/TimelineBody.tsx), so each tracks the frozen column during a
+   horizontal scroll for free — no separate offset to keep in step. Everything that
    isn't sticky (the today line, the week gridlines) carries its own day
    offset instead, so a resize can reposition them without a full re-render. */
 function setTlLabelWidth(px){
@@ -658,15 +658,17 @@ function setTlLabelWidth(px){
     el.style.left = (state.tlLabelWidth + (+el.dataset.dayoffset) * dayPx) + 'px';
   });
 }
-/* The resize grip's onPointerDown (see Header in kanban/ui/TimelineBody.tsx);
+/* The resize grip's onPointerDown (see ResizeGrip in kanban/ui/TimelineBody.tsx);
    a double-click resets it through timelineHandlers.onResizeReset. */
 function tlResizePointerDown(e, scroll){
   const grip = e.currentTarget;
   e.preventDefault();
   grip.setPointerCapture(e.pointerId);
   grip.classList.add('active');
-  const rect = scroll.getBoundingClientRect();
-  const move = ev => setTlLabelWidth(ev.clientX - rect.left);
+  /* Relative to where the handle was grabbed, so it doesn't jump by the few
+     pixels between its centre and the column's edge. */
+  const startX = e.clientX, startW = state.tlLabelWidth;
+  const move = ev => setTlLabelWidth(startW + ev.clientX - startX);
   const up = () => {
     grip.removeEventListener('pointermove', move);
     grip.removeEventListener('pointerup', up);

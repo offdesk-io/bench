@@ -817,7 +817,7 @@
   .tltoggleall:hover{color:var(--tenon-text-default); background:var(--tenon-background-neutral)}
 
   .tlrow.tlheader{position:sticky; top:0; z-index:3; background:var(--tenon-background-raised)}
-  .tlrow.tlheader .tllabel{background:var(--tenon-background-raised); position:relative}
+  .tlrow.tlheader .tllabel{background:var(--tenon-background-raised)}
   .tlrow.tlheader .tltrack{min-height:40px; background:var(--tenon-background-raised)}
   .tlmonth{
     position:absolute; top:8px; font-size: var(--tenon-typography-size-xs); font-weight:700; text-transform:uppercase;
@@ -826,10 +826,12 @@
   .tlweeknum{
     position:absolute; top:23px; font-size: var(--tenon-typography-size-xs); font-weight:600; color:var(--tenon-text-faint); white-space:nowrap;
   }
-  /* Sits inside the header's own sticky label cell rather than spanning the
-     whole table, so it tracks the frozen column through a horizontal scroll
-     without its own offset math — see wireTlResize. Same hit-target/hover
-     pattern as the drawer's own #dgrip, mirrored to the right edge. */
+  /* One in every label cell (see ResizeGrip in kanban/ui/TimelineBody.tsx), so
+     the column's whole right edge can be grabbed. The cells are sticky, so the
+     handles track the frozen column through a horizontal scroll without any
+     offset math of their own. A header cell that scrolled away with the dates
+     is what once left no handle on screen. Same hit-target/hover pattern as
+     the drawer's own #dgrip, mirrored to the right edge. */
   .tlresize{position:absolute; right:-3px; top:0; bottom:0; width:9px; cursor:col-resize; z-index:2}
   .tlresize::after{content:""; position:absolute; right:3px; top:0; bottom:0; width:3px; background:transparent; transition:background .12s}
   .tlresize:hover::after, .tlresize.active::after{background:var(--tenon-background-accent)}
