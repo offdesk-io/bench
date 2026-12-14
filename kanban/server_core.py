@@ -9,6 +9,7 @@ board's own sign-in is unchanged.
     GET  /offdesk/boards.json                          the boards the token's identity may see
     GET  /offdesk/tasks.json?board=&column=&bucket=&due_by=&done=
     GET  /offdesk/task.json?board=&id=                 one task, its notes and sub-tasks
+    GET  /offdesk/meeting.json?board=&id=              a meeting task's agenda, and the topics queued for it
     POST /offdesk/add   {board, title, bucket?, column?, due?, refs?}
     POST /offdesk/tick  {board, sub}
     POST /offdesk/change {board, op, ...}             a person's own PA or key changing a task (CHANGE_KEYS)
@@ -207,6 +208,37 @@ def task(ctx, query):
         if want and t.stable_id == want:
             return 200, dict(_detail(t), board=query.get("board"))
     raise Refused(404, "no task with id %s on that board" % want[:20])
+
+
+def _topic_key(topic):
+    return " ".join(str(topic or "").split()).lower()
+
+
+def meeting(ctx, query):
+    """A meeting task's agenda as it is in todo.md, and the topics bench.agenda has queued that the board has not
+    yet applied. The queue is replayed in order the way the board's agendaFromQueue() applies it: an add of a
+    topic already there is nothing, a remove takes the topic off whichever list holds it. A ticked task answers
+    too (a recurring meeting stays ticked in Done until the board rolls it)."""
+    folder, text = ctx.open(query.get("board"))
+    want = str(query.get("id") or "").strip().lower()
+    t = next((x for x in todo.parse_doc(text) if want and x.stable_id == want), None)
+    if t is None:
+        raise Refused(404, "no task with id %s on that board" % want[:20])
+    agenda = [dict(a) for a in todo.agenda_topics(t)]
+    queued = []
+    for e in add_queue.waiting(add_queue.path_for(folder)):
+        if e.get("op") != "agenda" or str(e.get("task") or "").lower() != want:
+            continue
+        topic = " ".join(str(e.get("topic") or "").split())
+        key = _topic_key(topic)
+        if not key:
+            continue
+        if e.get("remove") is True:
+            queued = [q for q in queued if _topic_key(q["topic"]) != key]
+            agenda = [a for a in agenda if _topic_key(a["topic"]) != key]
+        elif not any(_topic_key(x["topic"]) == key for x in agenda + queued):
+            queued.append({"topic": topic, "context": " ".join(str(e.get("context") or "").split())})
+    return 200, {"title": t.title, "due": t.due, "done": t.done, "agenda": agenda, "queued": queued}
 
 
 def _acting_for(who):
@@ -444,7 +476,8 @@ def change(ctx, body):
 
 
 GETS = {"/offdesk/boards.json": lambda ctx, q, b: boards(ctx), "/offdesk/tasks.json": lambda ctx, q, b: tasks(ctx, q),
-        "/offdesk/task.json": lambda ctx, q, b: task(ctx, q)}
+        "/offdesk/task.json": lambda ctx, q, b: task(ctx, q),
+        "/offdesk/meeting.json": lambda ctx, q, b: meeting(ctx, q)}
 POSTS = {"/offdesk/add": lambda ctx, q, b: add(ctx, b), "/offdesk/tick": lambda ctx, q, b: tick(ctx, b),
          "/offdesk/change": lambda ctx, q, b: change(ctx, b)}
 

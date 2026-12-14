@@ -14,6 +14,7 @@ the core asks a person first.
 
 BENCH_URL is Bench's address (default http://127.0.0.1:8765, on the same machine as the core)."""
 
+import json
 import os
 import re
 from typing import Any, Awaitable, Callable, Dict, List
@@ -77,6 +78,11 @@ TOOLS = [
         ["board", "id"]),
         description="One task: where it sits, its dates, who it is with, its notes, its links, and its sub-tasks "
                     "with their ids (bench.tick takes one)."),
+    types.Tool(name="meeting", annotations=READ, input_schema=_obj({
+        "board": BOARD, "id": TASK_ID}, ["board", "id"]),
+        description="A meeting task's agenda as JSON: {title, due, done, agenda: [{topic, context}], queued: "
+                    "[{topic, context}]}. `agenda` is what the task's Agenda block holds now; `queued` is topics "
+                    "added through bench.agenda that the board has not applied yet. Works for a ticked task."),
     types.Tool(name="add", annotations=WRITE, input_schema=_obj({
         "board": BOARD,
         "title": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The task, in plain words."},
@@ -254,6 +260,11 @@ async def task(b: Bench, args: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+async def meeting(b: Bench, args: Dict[str, Any]) -> str:
+    got = await b.request("GET", "/offdesk/meeting.json", params={"board": args["board"], "id": args["id"]})
+    return json.dumps({k: got[k] for k in ("title", "due", "done", "agenda", "queued")}, ensure_ascii=False)
+
+
 async def add(b: Bench, args: Dict[str, Any]) -> str:
     body = {k: args[k] for k in ("board", "title", "bucket", "column", "due", "refs") if args.get(k) is not None}
     got = await b.request("POST", "/offdesk/add", json=body)
@@ -312,7 +323,7 @@ async def delete(b: Bench, args: Dict[str, Any]) -> str:
 
 
 HANDLERS: Dict[str, Callable[[Bench, Dict[str, Any]], Awaitable[str]]] = {
-    "boards": boards, "tasks": tasks, "task": task, "add": add, "tick": tick,
+    "boards": boards, "tasks": tasks, "task": task, "meeting": meeting, "add": add, "tick": tick,
     "edit": edit, "note": note, "agenda": agenda, "add_sub": add_sub, "edit_sub": edit_sub, "delete": delete,
 }
 
