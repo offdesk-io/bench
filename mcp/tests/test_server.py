@@ -10,7 +10,7 @@ from conftest import TODO, meta, token
 
 pytestmark = pytest.mark.anyio
 
-READS = {"boards", "tasks", "task"}
+READS = {"boards", "tasks", "task", "meeting"}
 WRITES = {"add", "tick", "edit", "note", "agenda", "add_sub", "edit_sub"}
 
 
@@ -199,3 +199,66 @@ async def test_bench_down_is_a_plain_error():
     server = make_server(httpx.AsyncClient(base_url="http://127.0.0.1:9", timeout=2))
     r = await call(server, "boards", {})
     assert r.is_error and text(r) == "Bench did not answer. Try again later."
+
+
+MEETING = """
+- [ ] **Weekly** [due:: 2026-12-15] `id:mmmmmm`
+  - Notes about it.
+  - Agenda:
+    - Roadmap
+      - Q1 scope
+      - Hiring
+    - Budget
+  - Previous agenda (2026-12-08):
+    - Old topic
+  - [ ] Prep [to:: ana@example.com] `id:s00009`
+"""
+
+
+def with_meeting(board, done=False):
+    path = os.path.join(board, "todo.md")
+    body = TODO.replace("### To do\n", "### To do\n" + (MEETING.replace("- [ ]", "- [x]", 1) if done else MEETING), 1)
+    open(path, "w").write(body)
+
+
+async def test_meeting_agenda_with_and_without_context(server, board):
+    with_meeting(board)
+    r = await call(server, "meeting", {"board": "work", "id": "mmmmmm"})
+    assert not r.is_error
+    assert json.loads(text(r)) == {
+        "title": "Weekly", "due": "2026-12-15", "done": False, "queued": [],
+        "agenda": [{"topic": "Roadmap", "context": "Q1 scope Hiring"}, {"topic": "Budget", "context": ""}]}
+
+
+async def test_meeting_ignores_previous_agenda_and_notes(server, board):
+    with_meeting(board)
+    got = json.loads(text(await call(server, "meeting", {"board": "work", "id": "mmmmmm"})))
+    assert "Old topic" not in json.dumps(got) and "Notes about it" not in json.dumps(got)
+    plain = json.loads(text(await call(server, "meeting", {"board": "work", "id": "aaaaaa"})))
+    assert plain["agenda"] == [] and plain["queued"] == []
+
+
+async def test_meeting_answers_for_a_ticked_task(server, board):
+    with_meeting(board, done=True)
+    got = json.loads(text(await call(server, "meeting", {"board": "work", "id": "mmmmmm"})))
+    assert got["done"] is True and [a["topic"] for a in got["agenda"]] == ["Roadmap", "Budget"]
+
+
+async def test_meeting_shows_queued_adds_and_leaves_out_queued_removes(server, board):
+    with_meeting(board)
+    await call(server, "agenda", {"board": "work", "id": "mmmmmm", "topic": "Offsite", "context": "Dates"})
+    await call(server, "agenda", {"board": "work", "id": "mmmmmm", "topic": "budget", "remove": True})
+    await call(server, "agenda", {"board": "work", "id": "mmmmmm", "topic": "Roadmap"})   # already there
+    await call(server, "agenda", {"board": "work", "id": "aaaaaa", "topic": "Elsewhere"})
+    got = json.loads(text(await call(server, "meeting", {"board": "work", "id": "mmmmmm"})))
+    assert got["queued"] == [{"topic": "Offsite", "context": "Dates"}]
+    assert [a["topic"] for a in got["agenda"]] == ["Roadmap"]
+    assert open(os.path.join(board, "todo.md")).read().count("Offsite") == 0
+
+
+async def test_meeting_refused_for_a_board_the_caller_cannot_see(server, board):
+    with_meeting(board)
+    r = await call(server, "meeting", {"board": "work", "id": "mmmmmm"}, sub="rui@example.com")
+    assert r.is_error and "no such board" in text(r)
+    r = await call(server, "meeting", {"board": "work", "id": "zzzzzz"})
+    assert r.is_error and "no task with id zzzzzz" in text(r)

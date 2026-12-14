@@ -11,6 +11,10 @@ work stands, or to add or change something on the list.
 - **Read before you answer.** `bench.tasks` gives a board's open tasks, narrowed by `column`, `bucket` or
   `due_by` (a date: what is due on or before it, soonest first). `bench.task` gives one task's detail:
   its notes, links and sub-tasks with their ids.
+- **A meeting's agenda.** `bench.meeting` with the board and the meeting task's id answers JSON:
+  `{title, due, done, agenda: [{topic, context}], queued: [{topic, context}]}`. `agenda` is what is on the
+  task now; `queued` is topics added through `bench.agenda` that the board has not applied yet. It works for a
+  ticked task too.
 - **Adding a task.** `bench.add` with the board, a short plain title, the bucket, and `To do` if it is next
   up or `Backlog` if not. Give `due` only when there is a real deadline.
 - **Changing a task, when you are a person's own PA or their agent.** You act as them and may do what they
