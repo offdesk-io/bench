@@ -300,12 +300,12 @@ try {
       : was(u, o);
     window.__ba = n => ({ buckets: [{ bucket: 'tasks', name: n, mode: 'plan-first', start: 'on-assign', ready: true, missing: [] }], columns: { Tasks: 'tasks' } });
     window.__realFetchHeld = was;
-    loadBucketAgents(); loadBucketAgents();
+    window.__loads = [loadBucketAgents(), loadBucketAgents()];
   })()`)
-  await evalJS(`window.__held[1](window.__ba('New tasks agent')); 0`)
-  await new Promise(r => setTimeout(r, 100))
-  await evalJS(`window.__held[0](window.__ba('Old tasks agent')); 0`)
-  await new Promise(r => setTimeout(r, 100))
+  /* Each load asks the server for the agents' state after the held answer, and that
+     can take longer than any fixed wait on a slow machine. Wait for the loads to finish. */
+  await evalJS(`window.__held[1](window.__ba('New tasks agent')); window.__loads[1].then(() => 0)`)
+  await evalJS(`window.__held[0](window.__ba('Old tasks agent')); window.__loads[0].then(() => 0)`)
   check('two loads finishing out of order keep the newer answer', await evalJS(`!!bucketAgentNamed('New tasks agent') && !bucketAgentNamed('Old tasks agent')`))
   await evalJS(`window.__held = []; loadBucketAgents(); 0`)
   await evalJS(`window.__listWas = state.dataset; state.dataset = 'another-list'; 0`)

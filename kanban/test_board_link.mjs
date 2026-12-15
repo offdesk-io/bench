@@ -42,6 +42,9 @@ const until = async (fn, ms = 8000) => {
 
 /* A second list with one card the first does not have, then back to _test. */
 await post('/datasets', { name: 'elsewhere' })
+/* Creating it selects it, but a second run on the same server (a retry) finds it already
+   there and is refused, which would leave the server on _test and the card below written into it. */
+await post('/dataset/select', { name: 'elsewhere' })
 const base = await (await fetch(`${BASE}/data/todo.md`, { cache: 'no-store' })).text()
 const doc = ['# To-do', '', '## 1. Work', '', '### Doing', '', '- [ ] **Only on the other list** `#only-there` `id:zz9y8x`', ''].join('\n')
 const saved = await fetch(`${BASE}/data/todo.md`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: doc, base }) })
@@ -158,9 +161,13 @@ try {
   await evalJS(`window.reloadPage = () => { state.leavePrompted = true; }; markDirty(); switchDataset('elsewhere')`)
   await until(async () => (await (await fetch(`${BASE}/datasets.json`)).json()).current === 'elsewhere')
   check('while a switch is under way a save is refused, out loud', await evalJS(`(saveFile(true), state.switching && /switching lists/.test($('#status').textContent))`))
-  await new Promise(r => setTimeout(r, 3800))
+  /* The page clears it after its grace period, counted from when the reply reached it. */
+  await until(() => evalJS(`!state.switching`), 15000)
   check('a switch the page survives clears itself', await evalJS(`!state.switching`))
   check('and the server is pointed back at this list', (await (await fetch(`${BASE}/datasets.json`)).json()).current === '_test')
+  /* The changes made above are still unsaved, and the autosave takes them the moment saving is
+     back. Let it finish so the save below is the only one in flight. */
+  await until(() => evalJS(`!state.dirty`), 15000)
   check('and the board can save again: the save goes out', await evalJS(`(async () => {
     const real = window.fetch; let puts = 0;
     window.fetch = (u, o) => { if (o && o.method === 'PUT') puts++; return real(u, o); };
@@ -195,7 +202,7 @@ try {
   await evalJS(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Switch back and save').click()`)
   check('switching back saves the changes on the list they were made on',
     await until(async () => (await (await fetch(`${BASE}/data/todo.md`, { cache: 'no-store' })).text()).includes('edited here')) &&
-      (await (await fetch(`${BASE}/datasets.json`)).json()).current === '_test' && await evalJS(`!state.dirty && !state.boardMoved`),
+      (await (await fetch(`${BASE}/datasets.json`)).json()).current === '_test' && await until(() => evalJS(`!state.dirty && !state.boardMoved`)),
     await evalJS(`JSON.stringify({ moved: state.boardMoved, dirty: state.dirty, status: $('#status').textContent })`))
   /* With nothing unsaved, the tab simply goes over to the list now on. */
   await post('/dataset/select', { name: 'elsewhere' })
