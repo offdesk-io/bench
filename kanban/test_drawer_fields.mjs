@@ -55,6 +55,14 @@ async function evalJS (expr) {
   return r.result?.result?.value
 }
 const wait = ms => new Promise(r => setTimeout(r, ms))
+const until = async (fn, ms = 5000) => {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    try { if (await fn()) return true } catch {}
+    await wait(100)
+  }
+  return false
+}
 
 try {
   // Poll for the page rather than sleeping: a fixed wait fails when the machine is busy.
@@ -129,12 +137,17 @@ try {
     const h = document.querySelector('${sel}'); const n = [...(h.matches('summary') ? h : h.querySelector(':scope > span')).childNodes].find(c => c.nodeType === 3 && c.textContent.trim());
     const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().left * 10) / 10;
   })()`)
+  /* The drawer slides in over a transition, and a first frame that comes late leaves it
+     part-way when measured. Wait until nothing in it is still moving. */
+  const settled = () => until(() => evalJS(`document.querySelector('#drawer').getAnimations({ subtree: true }).every(a => a.playState === 'finished')`), 10000)
+  await settled()
   const emptyLeft = await textLeft('.dcol-side [data-collapse="sugg:Message suggestions"]')
   const titleLeft = await textLeft('.dcol-main > div.field.sugg.heading')
   const detailsLeft = await textLeft('.dcol-main > details[data-collapse="details"] > summary')
   check('Title starts where the folding top-level headings do', titleLeft === detailsLeft, titleLeft + ' vs ' + detailsLeft)
   await evalJS(`__t().body.push('  - Suggested message: "Hello"'); openDrawer(__t().id)`)
   await wait(300)
+  await settled()
   const fullLeft = await textLeft('.dcol-side [data-collapse="sugg:Message suggestions"] > summary')
   check('an empty subsection\'s heading starts where a folding one\'s does', emptyLeft === fullLeft, emptyLeft + ' vs ' + fullLeft)
   check('once it has content it is a section with a caret again', await evalJS(`(() => {
