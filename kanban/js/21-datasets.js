@@ -196,7 +196,7 @@ function shortName(full){
 /* How a person shows in words, anywhere: their short name, or the part of
    their email before the @ when they have none. Two people the board knows
    who come out the same get that part of the email in brackets as well, so
-   "Ana S. (ana)" and "Ana S. (ana.sousa)" stay two people. Something that is
+   "Amy S. (amy)" and "Amy S. (amy.sousa)" stay two people. Something that is
    not an email (an agent, pa, the Mac owner in the log) is its own name. */
 function personName(email){
   if (!email) return '';
@@ -233,7 +233,7 @@ async function loadBoardPeople(){
   } catch (err) { state.boardPeople = []; }
   if (state.doc) refreshView();
 }
-/* The card's short form, "by Jerome" or "edited by Ana", and the long one
+/* The card's short form, "by Jerome" or "edited by Amy", and the long one
    for the task panel and the card's tooltip. '' with neither tag. */
 function authorShort(t){
   if (t.editedBy && t.editedBy !== t.createdBy) return 'edited by ' + personName(t.editedBy);

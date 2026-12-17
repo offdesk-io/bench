@@ -907,10 +907,10 @@ class ProfileTest(unittest.TestCase):
         mem = os.path.join(self.root, "mem")
         os.makedirs(mem)
         self.settings({"memory_root": mem})
-        self.assertIsNone(self.op.write_basics(self.root, "Ana"))
+        self.assertIsNone(self.op.write_basics(self.root, "Amy"))
         made = os.path.join(mem, "me", "profile.md")
         self.assertTrue(os.path.isfile(made))
-        self.assertIn("- Name: Ana", self.text(made))
+        self.assertIn("- Name: Amy", self.text(made))
         self.assertIn("- Spelling: British English", self.text(made))   # started from data/profile.md
         self.assertIn("- Name: Tiago/Jerome", self.text(self.shared))   # data copy untouched
         self.assertEqual(self.op.profile_path(self.root), made)
@@ -920,22 +920,22 @@ class ProfileTest(unittest.TestCase):
         mem = os.path.join(self.root, "mem")
         os.makedirs(mem)
         self.settings({"memory_root": mem})
-        self.assertIsNone(self.op.write_basics(self.root, "Ana"))
+        self.assertIsNone(self.op.write_basics(self.root, "Amy"))
         made = os.path.join(mem, "me", "profile.md")
-        self.assertIn("- Name: Ana", self.text(made))
+        self.assertIn("- Name: Amy", self.text(made))
         self.assertFalse(os.path.exists(self.shared))
 
     def test_a_boards_write_goes_to_its_own_memory_folder(self):
         mem = os.path.join(self.root, "boardmem")
         os.makedirs(mem)
         self.settings({"boards": {"demo": {"memory_root": mem}}})
-        self.assertIsNone(self.op.write_basics(self.root, "Ana", board="demo"))
+        self.assertIsNone(self.op.write_basics(self.root, "Amy", board="demo"))
         self.assertTrue(os.path.isfile(os.path.join(mem, "me", "profile.md")))
         self.assertFalse(os.path.exists(os.path.join(self.root, "demo", "profile.md")))
 
     def test_no_memory_root_writes_where_it_always_did(self):
-        self.assertIsNone(self.op.write_basics(self.root, "Ana"))
-        self.assertIn("- Name: Ana", self.text(self.shared))
+        self.assertIsNone(self.op.write_basics(self.root, "Amy"))
+        self.assertIn("- Name: Amy", self.text(self.shared))
 
     def test_a_signed_in_write_ignores_the_memory_folder(self):
         mem = os.path.join(self.root, "mem")

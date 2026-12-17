@@ -1586,7 +1586,7 @@
       "roundTrip": "- [ ] **No theme at all, the way every task looked before today** [impact:: low]"
     },
     {
-      "line": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0001`",
+      "line": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0001`",
       "expect": {
         "done": false,
         "title": "Written and changed by two people",
@@ -1615,9 +1615,9 @@
         "extra": [],
         "doing": false,
         "createdBy": "jerome@example.com",
-        "editedBy": "ana@example.com"
+        "editedBy": "amy@example.com"
       },
-      "roundTrip": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0001`"
+      "roundTrip": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0001`"
     },
     {
       "line": "- [ ] **Only ever touched by its writer** `created-by:Jerome@Example.com` `id:au0002`",
@@ -1654,7 +1654,7 @@
       "roundTrip": "- [ ] **Only ever touched by its writer** `created-by:jerome@example.com` `id:au0002`"
     },
     {
-      "line": "- [ ] **The other syntax reads too** [edited-by:: ana@example.com]",
+      "line": "- [ ] **The other syntax reads too** [edited-by:: amy@example.com]",
       "expect": {
         "done": false,
         "title": "The other syntax reads too",
@@ -1683,9 +1683,9 @@
         "extra": [],
         "doing": false,
         "createdBy": "",
-        "editedBy": "ana@example.com"
+        "editedBy": "amy@example.com"
       },
-      "roundTrip": "- [ ] **The other syntax reads too** `edited-by:ana@example.com`"
+      "roundTrip": "- [ ] **The other syntax reads too** `edited-by:amy@example.com`"
     },
     {
       "line": "- [ ] **An unknown tag still rides along after the authors** `created-by:a@b.c` `id:au0003` `mystery:7`",
@@ -2816,7 +2816,7 @@
       "why": "a step carries who wrote it and who last changed it, the way a task does",
       "lines": [
         "- [ ] **Shared task** `created-by:jerome@example.com` `id:au0010`",
-        "  - [ ] Step two people touched `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0011`"
+        "  - [ ] Step two people touched `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0011`"
       ],
       "steps": [
         {
@@ -2842,7 +2842,7 @@
           "cancelled": "",
           "archived": "",
           "createdBy": "jerome@example.com",
-          "editedBy": "ana@example.com",
+          "editedBy": "amy@example.com",
           "extra": [],
           "inherits": {
             "due": "",

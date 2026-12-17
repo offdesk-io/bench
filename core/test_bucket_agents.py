@@ -241,7 +241,7 @@ class BucketAgentsTest(unittest.TestCase):
             "## The processes I run in this bucket", "",
             guidance, "",
             "**Audits.** Figma against code, with `ds-snapshot-all` first.",
-            "Produces a dated report in `twinkl-web`.", "",
+            "Produces a dated report in `oldlist-web`.", "",
             "**Documentation.** Usage rules. Produces a page in `ds-docs/`.", "",
             "Validate by calling people, one call at a time, and keep notes.", "",
             "### The meetings", "",
@@ -253,9 +253,9 @@ class BucketAgentsTest(unittest.TestCase):
             "Three agents sit beside them: `ds-analyst` answers a question, "
             "`ds-component-docs` writes usage documentation from GOV.UK.", "",
             "`tiago-writing-voice` and `tldr` apply to the meetings.", "",
-            "## Who is involved", "", "**Ana.** Not a process.", "",
+            "## Who is involved", "", "**Amy.** Not a process.", "",
         ])
-        got = bucket_agents.parse_processes(text, known=lambda n: n != "twinkl-web")
+        got = bucket_agents.parse_processes(text, known=lambda n: n != "oldlist-web")
         procs = {p["process"]: p for p in got["processes"]}
         self.assertEqual(got["title"], "DS / Design System")
         self.assertEqual([p["process"] for p in got["processes"]],
@@ -266,7 +266,7 @@ class BucketAgentsTest(unittest.TestCase):
         self.assertEqual(procs["The meetings"]["skills"], ["tiago-writing-voice", "tldr"])
         self.assertEqual(procs["The meetings"]["text"],
                          "Meeting When **DSWG** Fortnightly Each has a card on the board.")
-        self.assertNotIn("Ana", procs)
+        self.assertNotIn("Amy", procs)
         self.assertEqual(bucket_agents.parse_processes("# X\n\n## Who is involved\n\nMe.\n")["processes"], [])
 
         self.write("ds", text)

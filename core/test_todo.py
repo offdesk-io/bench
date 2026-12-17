@@ -514,17 +514,17 @@ def check_time():
     base = "\n".join(["# To-do", "", "## 1. Work", "", "### Doing", "",
                       "- [ ] **Call** [due:: 2026-11-02] [time:: 15:00] `id:tm0001`",
                       "  - [ ] Ring back [due:: 2026-11-02] [time:: 10:15] `id:tm0002`", ""])
-    mine = base.replace("**Call**", "**Call Ana**").replace("Ring back", "Ring Ana back")
+    mine = base.replace("**Call**", "**Call Amy**").replace("Ring back", "Ring Amy back")
     theirs = base.replace("`id:tm0001`", "[impact:: high] `id:tm0001`").replace("`id:tm0002`", "[impact:: low] `id:tm0002`")
     got = todo.merge_saves(base, mine, theirs, "mine")["text"]
     expect("a rewritten task and sub-task keep their times", got.splitlines()[6:8], [
-        "- [ ] **Call Ana** [impact:: high] [due:: 2026-11-02] [time:: 15:00] `id:tm0001`",
-        "  - [ ] Ring Ana back [impact:: low] [due:: 2026-11-02] [time:: 10:15] `id:tm0002`"])
-    dropped = base.replace("[due:: 2026-11-02] [time:: 15:00]", "[time:: 15:00]").replace("**Call**", "**Call Ana**")
+        "- [ ] **Call Amy** [impact:: high] [due:: 2026-11-02] [time:: 15:00] `id:tm0001`",
+        "  - [ ] Ring Amy back [impact:: low] [due:: 2026-11-02] [time:: 10:15] `id:tm0002`"])
+    dropped = base.replace("[due:: 2026-11-02] [time:: 15:00]", "[time:: 15:00]").replace("**Call**", "**Call Amy**")
     theirs = base.replace("`id:tm0001`", "[impact:: high] `id:tm0001`")
     got = todo.merge_saves(base, dropped, theirs, "mine")["text"]
     expect("a time left without a date is not written back",
-           got.splitlines()[6], "- [ ] **Call Ana** [impact:: high] `id:tm0001`")
+           got.splitlines()[6], "- [ ] **Call Amy** [impact:: high] `id:tm0001`")
     print("time — %s" % ("all agree" if not failures else "%d failed" % failures))
     return failures
 

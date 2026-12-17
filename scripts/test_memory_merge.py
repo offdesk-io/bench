@@ -49,7 +49,7 @@ def run(root, *args):
 
 
 TODO = "# To-do\n\n## 1. Work\n\n### To do\n\n- [ ] **A task** `id:aaaaaa`\n\n"
-CTX = "## Context\n\nAna is away.\n\n### How I want messages written\n\nShort.\n"
+CTX = "## Context\n\nAmy is away.\n\n### How I want messages written\n\nShort.\n"
 
 with tempfile.TemporaryDirectory() as tmp:
     root, mem, own = (os.path.join(tmp, n) for n in ("data", "MEMORY", "OWN"))
@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory() as tmp:
     put(os.path.join(mem, "bench", "differ", "context.md"), "Something else\n")
     # a section equal to context.md, with a hidden board
     put(os.path.join(root, "_hidden", "todo.md"), CTX + "\n## 1. Work\n\n### To do\n")
-    put(os.path.join(mem, "bench", "_hidden", "context.md"), "Ana is away.\n\n### How I want messages written\n\nShort.\n")
+    put(os.path.join(mem, "bench", "_hidden", "context.md"), "Amy is away.\n\n### How I want messages written\n\nShort.\n")
     # null memory, own memory with a board profile
     put(os.path.join(root, "solo", "todo.md"), TODO + CTX)
     put(os.path.join(root, "solo", "people.md"), "# Solo\n")

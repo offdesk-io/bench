@@ -1353,7 +1353,7 @@ one, but the tag stays in the file, round-trips and merges as any other tag does
 On a shared board, Delegate to also offers the board's own people: its owner,
 the people it is shared with, and everyone who has signed in as a member of a
 team it is shared with (`/board-people.json`, from `core/board_access.py`). A
-person is stored by email, `[to:: ana@example.com]`, because a name is not
+person is stored by email, `[to:: amy@example.com]`, because a name is not
 unique and an email is what sign-in vouches for, and is shown the way the
 owner's notes write a person: first name and last initial, "Jérôme D.", from the
 name they first signed in with, with the email's local part in brackets when two
