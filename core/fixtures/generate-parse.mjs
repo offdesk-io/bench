@@ -76,9 +76,9 @@ const NEW_LINES = [
   '- [ ] **No lead here** [theme:: Tokens]',
   /* 23 Oct 2026: who wrote a task and who last changed it, by sign-in email,
      written by the server on a shared board and in front of the id. */
-  '- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0001`',
+  '- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0001`',
   '- [ ] **Only ever touched by its writer** `created-by:Jerome@Example.com` `id:au0002`',
-  '- [ ] **The other syntax reads too** [edited-by:: ana@example.com]',
+  '- [ ] **The other syntax reads too** [edited-by:: amy@example.com]',
   '- [ ] **An unknown tag still rides along after the authors** `created-by:a@b.c` `id:au0003` `mystery:7`',
   /* 23 Oct 2026: a person on a shared board, by email. */
   '- [ ] **Given to a person by email** [impact:: med] [to:: jerome@example.com] `id:pe0001`',
@@ -146,7 +146,7 @@ const STEP_TASKS = [
   { why: 'a step carries who wrote it and who last changed it, the way a task does',
     lines: [
       '- [ ] **Shared task** `created-by:jerome@example.com` `id:au0010`',
-      '  - [ ] Step two people touched `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0011`'
+      '  - [ ] Step two people touched `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0011`'
     ] }
 ]
 

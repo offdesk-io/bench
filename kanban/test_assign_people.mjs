@@ -70,9 +70,9 @@ async function evalJS (expr) {
 
 const LIST = [
   '# To-do', '', '## 1. Tasks', '', '### To do', '',
-  '- [ ] **For Ana** [to:: ana@example.com] `id:ap0001`',
+  '- [ ] **For Amy** [to:: amy@example.com] `id:ap0001`',
   '- [ ] **For Jerome** [impact:: med] [to:: Jerome@Example.com] `id:ap0002`',
-  '  - [ ] Ana helps [to:: ana@example.com] `id:ap0003`',
+  '  - [ ] Amy helps [to:: amy@example.com] `id:ap0003`',
   '- [ ] **For the Plan agent** [to:: Plan agent] `id:ap0004`',
   '- [ ] **For a people.md name** [to:: Mia] `id:ap0005`',
   '- [ ] **For Carla, who never signed in** [to:: carla@example.com] `id:ap0006`',
@@ -94,10 +94,10 @@ try {
       const m = (o && o.method) || 'GET';
       if (m !== 'GET') { if (m !== 'HEAD') window.__blocked.push(m + ' ' + u); return Promise.resolve(new Response('{}', { status: 200 })) }
       if (String(u).startsWith('/board-people.json')) return Promise.resolve(new Response(JSON.stringify({ people: [
-        { email: 'tiagopedras+bench@example.com', name: 'Tiago Pedras' },
+        { email: 'tiagopedras+bench@example.com', name: 'Tiago Parker' },
         // Signed in with an override, an isolate, a mark and a bell in it.
         { email: 'jerome@example.com', name: '\\u202EJérôme\\u2066 Dupont\\u200F\\u0007' },
-        { email: 'ana@example.com', name: 'Ana Silva' },
+        { email: 'amy@example.com', name: 'Amy Silva' },
         { email: 'carla@example.com', name: '' },
         { email: 'pa-tiago@offdesk.invalid', name: 'Tiago Assistant' }
       ] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
@@ -136,11 +136,11 @@ try {
   const pick = await evalJS(`(() => { openDrawer(findTaskByKey('ap0001').id);
     const o = PICK_SPECS['f-to'].options; closeDrawer();
     return o.map(x => ({ v: x.value, l: x.label, g: x.group || '', i: x.iconHtml || '' })); })()`)
-  const ana = pick.find(o => o.v === 'ana@example.com')
+  const amy = pick.find(o => o.v === 'amy@example.com')
   check('Delegate to offers the board\'s people, stored by email and shown by name',
-    !!ana && ana.l === 'Ana S.' && ana.g === 'People', JSON.stringify(pick).slice(0, 300))
+    !!amy && amy.l === 'Amy S.' && amy.g === 'People', JSON.stringify(pick).slice(0, 300))
   check('Delegate to leaves the PA\'s sign-in out, and lists the humans',
-    !pick.some(o => /@offdesk\.invalid$/.test(o.v)) && ['ana@example.com', 'jerome@example.com', 'carla@example.com'].every(e => pick.some(o => o.v === e)),
+    !pick.some(o => /@offdesk\.invalid$/.test(o.v)) && ['amy@example.com', 'jerome@example.com', 'carla@example.com'].every(e => pick.some(o => o.v === e)),
     JSON.stringify(pick.map(o => o.v)))
   check('a card the PA edited still resolves its name',
     await evalJS(`personFullName('pa-tiago@offdesk.invalid') === 'Tiago Assistant'`))
@@ -151,22 +151,22 @@ try {
   check('the header shows the cleaned short name',
     await evalJS(`(() => { $('#whoName').textContent = personName(state.who.email); return $('#whoName').textContent === 'Jérôme D.'; })()`))
   check('each with a round face carrying their initials',
-    !!ana && /class="avatar person"/.test(ana.i) && /<circle/.test(ana.i) && />AS<\/text>/.test(ana.i), ana && ana.i)
+    !!amy && /class="avatar person"/.test(amy.i) && /<circle/.test(amy.i) && />AS<\/text>/.test(amy.i), amy && amy.i)
   const carla = pick.find(o => o.v === 'carla@example.com')
   check('someone with no name gets the first letter of their email', !!carla && />C<\/text>/.test(carla.i), carla && carla.i)
   check('and nobody outside the board is offered',
     pick.filter(o => /@/.test(o.v)).map(o => o.v).sort().join() ===
-      'ana@example.com,carla@example.com,jerome@example.com,tiagopedras+bench@example.com')
+      'amy@example.com,carla@example.com,jerome@example.com,tiagopedras+bench@example.com')
   const agent = pick.find(o => o.v === 'Test b agent')
   check('agents keep their square faces', !!agent && !/person/.test(agent.i) && /<rect|<path/.test(agent.i))
 
   const card = title => evalJS(`(() => { const el = Array.from(document.querySelectorAll('#board .tenon-card')).find(c => c.textContent.includes(${JSON.stringify(title)})); return el ? el.innerHTML : ''; })()`)
-  const anaCard = await card('For Ana')
+  const anaCard = await card('For Amy')
   check('the card shows the person by face only, name in the tooltip',
-    anaCard.includes('title="Delegated to Ana S."') && anaCard.includes('aria-label="Delegated to Ana S."') && !anaCard.includes('→'))
+    anaCard.includes('title="Delegated to Amy S."') && anaCard.includes('aria-label="Delegated to Amy S."') && !anaCard.includes('→'))
   check('with their face', /svg class="person"/.test(anaCard) && />AS<\/text>/.test(anaCard))
   check('the same colour every time',
-    await evalJS(`personAvatarSvg('ana@example.com', 'Ana Silva', 16) === personAvatarSvg('ANA@example.com ', 'Ana Silva', 16)`))
+    await evalJS(`personAvatarSvg('amy@example.com', 'Amy Silva', 16) === personAvatarSvg('AMY@example.com ', 'Amy Silva', 16)`))
   check('a people.md name still shows as written, with no face',
     (await card('For a people.md name')).includes('→ Mia') && !/svg class="person"/.test(await card('For a people.md name')))
 
@@ -174,12 +174,12 @@ try {
     const html = $('#f-subs-host') ? $('#f-subs-host').innerHTML : ''; closeDrawer(); return html; })()`)
   check('a sub-task row shows its person\'s face', />AS<\/text>/.test(subRow), subRow.slice(0, 200))
   const subPick = await evalJS(`(() => { openDrawer('ap0003'); const v = PICK_SPECS['s-to'] && PICK_SPECS['s-to'].value;
-    const o = PICK_SPECS['s-to'] ? PICK_SPECS['s-to'].options.some(o => o.value === 'ana@example.com') : false; closeDrawer(); return [v, o]; })()`)
-  check('the sub-task panel offers and shows the person', subPick[0] === 'ana@example.com' && subPick[1], JSON.stringify(subPick))
+    const o = PICK_SPECS['s-to'] ? PICK_SPECS['s-to'].options.some(o => o.value === 'amy@example.com') : false; closeDrawer(); return [v, o]; })()`)
+  check('the sub-task panel offers and shows the person', subPick[0] === 'amy@example.com' && subPick[1], JSON.stringify(subPick))
 
   // --- an email is a person, never an agent ------------------------------------------
   check('agentOf never reads an email as an agent',
-    await evalJS(`['ana@example.com', 'plan-agent@example.com', 'Plan agent@example.com'].every(e => agentOf(e) === '')`))
+    await evalJS(`['amy@example.com', 'plan-agent@example.com', 'Plan agent@example.com'].every(e => agentOf(e) === '')`))
   check('a task given to a person is not delegated to an agent',
     await evalJS(`!delegatedToAgent(findTaskByKey('ap0001')) && !delegatedToAgent(findTaskByKey('ap0002'))`))
   check('and the agent chip leaves it out',
@@ -196,21 +196,21 @@ try {
     await until(() => evalJS(`!!$('#mineChip') && chipText() === '1 mine'`)),
     await evalJS(`$('#mineChip') ? chipText() : 'no chip'`))
   check('and wears my face', await evalJS(`!!$('#mineChip .chipface svg.person')`))
-  await evalJS(`state.who = { email: 'ana@example.com', name: 'Ana Silva', teams: [] }; renderFilterChips()`)
-  check('for Ana, a sub-task given to her counts too',
+  await evalJS(`state.who = { email: 'amy@example.com', name: 'Amy Silva', teams: [] }; renderFilterChips()`)
+  check('for Amy, a sub-task given to her counts too',
     await until(() => evalJS(`chipText() === '2 mine'`)), await evalJS(`chipText()`))
   await evalJS(`state.who = { email: 'jerome@example.com', name: 'Jérôme Dupont', teams: ['offdesk'] }; renderFilterChips()`)
   check('a task given to his name or the first part of his email is not his',
     await evalJS(`!forMe(findTaskByKey('ap0007')) && !forMe(findTaskByKey('ap0008')) && forMe(findTaskByKey('ap0002'))`))
 
   // --- two people with one short name ----------------------------------------------------
-  await evalJS(`state.boardPeople = state.boardPeople.concat([{ email: 'ana.sousa@example.com', name: 'Ana Sousa' }])`)
+  await evalJS(`state.boardPeople = state.boardPeople.concat([{ email: 'amy.sousa@example.com', name: 'Amy Sousa' }])`)
   check('two people with one short name are told apart by their email',
-    await evalJS(`personName('ana@example.com') === 'Ana S. (ana)' && personName('ana.sousa@example.com') === 'Ana S. (ana.sousa)'`),
-    await evalJS(`personName('ana@example.com') + ' / ' + personName('ana.sousa@example.com')`))
+    await evalJS(`personName('amy@example.com') === 'Amy S. (amy)' && personName('amy.sousa@example.com') === 'Amy S. (amy.sousa)'`),
+    await evalJS(`personName('amy@example.com') + ' / ' + personName('amy.sousa@example.com')`))
   check('in the picker too',
     await evalJS(`(() => { openDrawer(findTaskByKey('ap0001').id); const l = PICK_SPECS['f-to'].options.map(o => o.label);
-      closeDrawer(); return l.includes('Ana S. (ana)') && l.includes('Ana S. (ana.sousa)') && l.includes('Tiago P.'); })()`))
+      closeDrawer(); return l.includes('Amy S. (amy)') && l.includes('Amy S. (amy.sousa)') && l.includes('Tiago P.'); })()`))
   check('and nobody else changes', await evalJS(`personName('tiagopedras+bench@example.com') === 'Tiago P.'`))
 
   check('nothing tried to write', await evalJS(`window.__blocked.length === 0`), await evalJS(`window.__blocked.join(' | ')`))

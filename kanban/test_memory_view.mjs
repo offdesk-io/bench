@@ -202,24 +202,24 @@ try {
   check('Context starts from the todo.md section when there is no context.md',
     await evalJS(`memData.context.exists === false && /./.test(memContextText()) && !!memContextSpan()`))
   check('the Context box holds its own text', await evalJS(`${$q('[data-mem-context]')}.value === memContextText()`))
-  await setVal('[data-mem-context]', 'Ana is away until Friday.')
+  await setVal('[data-mem-context]', 'Amy is away until Friday.')
   await evalJS(`window.__puts = []`)
   await saveAll()
   const after = await evalJS(`serializeDoc(state.doc)`)
   const saved = await evalJS(`getJSON('/context.json')`)
-  check('Save writes context.md through the route, alone', saved.exists && saved.text === 'Ana is away until Friday.' && await puts() === '/context', JSON.stringify(saved) + await puts())
+  check('Save writes context.md through the route, alone', saved.exists && saved.text === 'Amy is away until Friday.' && await puts() === '/context', JSON.stringify(saved) + await puts())
   check('and removes the section from the document', !/## Context/.test(after) && await evalJS(`memContextSpan() === null`))
   check('marks the document unsaved for the normal autosave', await evalJS(`state.dirty === true || $('#status').textContent !== 'unsaved changes' `))
-  check('and the box shows the new text', await evalJS(`/Ana is away until Friday/.test(${$q('[data-mem-context]')}.value)`))
+  check('and the box shows the new text', await evalJS(`/Amy is away until Friday/.test(${$q('[data-mem-context]')}.value)`))
   check('the document keeps its buckets', after.includes('## 1. People') && after.includes('## 4. Strategic'))
   await evalJS(`memLoad(true)`)
   await wait(600)
-  check('a reload reads it back from context.md', await evalJS(`/Ana is away until Friday/.test(${$q('[data-mem-context]')}.value)`))
+  check('a reload reads it back from context.md', await evalJS(`/Amy is away until Friday/.test(${$q('[data-mem-context]')}.value)`))
 
   // The first Context save drops the old section and nothing else: with the
   // section ahead of the first bucket, the blank line before that heading stays.
   const keptBlank = await evalJS(`(() => {
-    const keep = state.doc, text = '# Title\\n\\nIntro.\\n\\n## Context\\n\\nAna is away.\\n\\n## 1. Tasks\\n\\n### To do\\n\\n- [ ] One\\n';
+    const keep = state.doc, text = '# Title\\n\\nIntro.\\n\\n## Context\\n\\nAmy is away.\\n\\n## 1. Tasks\\n\\n### To do\\n\\n- [ ] One\\n';
     state.doc = parseDoc(text);
     memRemoveContextSection();
     const out = serializeDoc(state.doc);

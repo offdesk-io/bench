@@ -255,12 +255,12 @@ def test_the_calendar_is_the_checked_lists():
 
 
 def test_pushing_code_is_not_contacting_anyone():
-    """`push \\w+ to` is for nudging a person ("Push Ana to sign off"). A step
+    """`push \\w+ to` is for nudging a person ("Push Amy to sign off"). A step
     that pushes code somewhere is not a message to anyone, and flagging it
     asked for a suggested message nobody could write."""
     contact = lambda s: bool(check_todo.CONTACT_STEP.search(s))
     check("pushing a person to act is contact",
-          contact("Push Ana to sign off the tokens"), True)
+          contact("Push Amy to sign off the tokens"), True)
     check("pushing it to a branch is not",
           contact("Push it to a branch, merged with main, and open a PR"), False)
     check("pushing the fix to main is not",

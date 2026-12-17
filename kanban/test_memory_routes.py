@@ -92,8 +92,8 @@ Who is who on this list.
 
 | Name | Role | Team | Reports to | Pronouns |
 | --- | --- | --- | --- | --- |
-| **Ana** | Lead Designer | Web | Anu | she |
-| Anu | Manager | Web | | |
+| **Amy** | Lead Designer | Web | Ari | she |
+| Ari | Manager | Web | | |
 
 Some prose between the tables.
 
@@ -145,8 +145,8 @@ def in_process(root):
         # --- people: no file yet -----------------------------------------------
         code, got = request(base, "GET", "/people.json")
         ok("no people.md reads as nobody", code == 200 and got == {"people": []}, "%s %s" % (code, got))
-        rows = [{"name": "Ana", "role": "Lead Designer", "team": "Web", "reports_to": "Anu", "notes": "she/her"},
-                {"name": "Anu", "role": "Manager", "team": "Web", "reports_to": "", "notes": ""}]
+        rows = [{"name": "Amy", "role": "Lead Designer", "team": "Web", "reports_to": "Ari", "notes": "she/her"},
+                {"name": "Ari", "role": "Manager", "team": "Web", "reports_to": "", "notes": ""}]
         code, got = request(base, "PUT", "/people", {"people": rows}, FROM_BOARD)
         ok("people.md is created when it is missing", code == 200 and os.path.isfile(os.path.join(tmp, "people.md")),
            "%s %s" % (code, got))
@@ -160,15 +160,15 @@ def in_process(root):
         with open(os.path.join(tmp, "people.md"), "w", encoding="utf-8") as fh:
             fh.write(PEOPLE_MD)
         code, got = request(base, "GET", "/people.json")
-        ana = got["people"][0]
-        ok("name and role still come back", ana["name"] == "Ana" and ana["role"] == "Lead Designer", str(ana))
-        ok("with team and reports_to read from the header", ana["team"] == "Web" and ana["reports_to"] == "Anu", str(ana))
-        ok("the confusable-names table is not read as people", [p["name"] for p in got["people"]] == ["Ana", "Anu"])
-        rows = [{"name": "Ana", "role": "Principal Designer", "team": "Web", "reports_to": "Anu", "notes": "on leave"},
-                {"name": "Anu", "role": "Manager", "team": "Web", "reports_to": "", "notes": ""},
-                {"name": "Bo", "role": "Engineer", "team": "Dev", "reports_to": "Anu", "notes": ""}]
+        amy = got["people"][0]
+        ok("name and role still come back", amy["name"] == "Amy" and amy["role"] == "Lead Designer", str(amy))
+        ok("with team and reports_to read from the header", amy["team"] == "Web" and amy["reports_to"] == "Ari", str(amy))
+        ok("the confusable-names table is not read as people", [p["name"] for p in got["people"]] == ["Amy", "Ari"])
+        rows = [{"name": "Amy", "role": "Principal Designer", "team": "Web", "reports_to": "Ari", "notes": "on leave"},
+                {"name": "Ari", "role": "Manager", "team": "Web", "reports_to": "", "notes": ""},
+                {"name": "Bo", "role": "Engineer", "team": "Dev", "reports_to": "Ari", "notes": ""}]
         code, got = request(base, "PUT", "/people", {"people": rows}, FROM_BOARD)
-        ok("the people table can be rewritten", code == 200 and [p["name"] for p in got["people"]] == ["Ana", "Anu", "Bo"],
+        ok("the people table can be rewritten", code == 200 and [p["name"] for p in got["people"]] == ["Amy", "Ari", "Bo"],
            "%s %s" % (code, got))
         with open(os.path.join(tmp, "people.md"), encoding="utf-8") as fh:
             after = fh.read()
@@ -176,9 +176,9 @@ def in_process(root):
            after.startswith("# People\n\nWho is who on this list.\n\n| Name | Role | Team | Reports to | Pronouns | Notes |")
            and "\nSome prose between the tables.\n\n## Often confused\n\n| Name | Not to be confused with |\n"
                "| --- | --- |\n| Dave | David |\n\nThe end.\n" in after, after)
-        ok("a column the file already had is kept", "| she |" in after and "**Ana**" in after, after)
+        ok("a column the file already had is kept", "| she |" in after and "**Amy**" in after, after)
         ok("a changed role is written", "Principal Designer" in after and "| Lead Designer |" not in after)
-        ok("a new person is added", "| Bo | Engineer | Dev | Anu |" in after, after)
+        ok("a new person is added", "| Bo | Engineer | Dev | Ari |" in after, after)
         code, _ = request(base, "PUT", "/people", {"people": [{"name": "A"}, {"name": "A"}]}, FROM_BOARD)
         ok("a person listed twice is refused", code == 400, "got %s" % code)
         code, _ = request(base, "PUT", "/people", {"people": [{"name": " "}]}, FROM_BOARD)
@@ -213,7 +213,7 @@ def in_process(root):
         ok("a linked people.md saves", code == 200, "%s %s" % (code, got))
         ok("the link is still a link", os.path.islink(link))
         with open(target, encoding="utf-8") as fh:
-            ok("and the file it points at holds the save", "| Bo | Engineer | Dev | Anu |" in fh.read())
+            ok("and the file it points at holds the save", "| Bo | Engineer | Dev | Ari |" in fh.read())
         ok("with no temp file left in either folder",
            not [f for d in (tmp, real) for f in os.listdir(d) if f.endswith(".tmp")])
         os.remove(link)
@@ -226,17 +226,17 @@ def in_process(root):
         code, got = request(base, "GET", "/context.json")
         ok("a board with no context.md reads as empty text", code == 200 and got["text"] == "" and got["exists"] is False,
            "%s %s" % (code, got))
-        code, got = request(base, "PUT", "/context", {"text": "Ana is away.\n"}, FROM_BOARD)
+        code, got = request(base, "PUT", "/context", {"text": "Amy is away.\n"}, FROM_BOARD)
         ok("the context can be saved", code == 200 and got.get("ok") is True, "%s %s" % (code, got))
         code, got = request(base, "GET", "/context.json")
-        ok("and reads back", got["text"] == "Ana is away.\n" and got["exists"] is True, str(got))
+        ok("and reads back", got["text"] == "Amy is away.\n" and got["exists"] is True, str(got))
         ok("in context.md beside the list", os.path.isfile(os.path.join(tmp, "context.md")))
         code, _ = request(base, "PUT", "/context", {"text": "x"}, {"Content-Type": "application/json"})
         ok("a context write not from the board is refused", code == 403, "got %s" % code)
         code, _ = request(base, "PUT", "/context", {"nope": 1}, FROM_BOARD)
         ok("a context write with no text is refused", code == 400, "got %s" % code)
         code, got = request(base, "GET", "/memory.json")
-        ok("memory.json carries it", got["context"] == {"text": "Ana is away.\n", "exists": True}, str(got.get("context")))
+        ok("memory.json carries it", got["context"] == {"text": "Amy is away.\n", "exists": True}, str(got.get("context")))
         os.remove(os.path.join(tmp, "context.md"))
 
         # --- memory.json --------------------------------------------------------
@@ -268,7 +268,7 @@ def in_process(root):
         ok("with a memory folder and no copy in it, about reads the list's own",
            code == 200 and got["text"] == "A studio of four.\n\nWe build things.", "%s %s" % (code, got))
         code, got = request(base, "GET", "/people.json")
-        ok("and so do people", [p["name"] for p in got["people"]] == ["Ana", "Anu"], str(got))
+        ok("and so do people", [p["name"] for p in got["people"]] == ["Amy", "Ari"], str(got))
         code, got = request(base, "PUT", "/about", {"text": "Moved."}, FROM_BOARD)
         ok("an about save with a memory folder answers", code == 200, "%s %s" % (code, got))
         with open(os.path.join(there, "about.md"), encoding="utf-8") as fh:
@@ -278,17 +278,17 @@ def in_process(root):
         code, got = request(base, "GET", "/about.json")
         ok("the memory folder's copy is read from then on", got["text"] == "Moved.", str(got))
         code, got = request(base, "PUT", "/people", {"people": rows}, FROM_BOARD)
-        ok("a people save with a memory folder answers", code == 200 and [p["name"] for p in got["people"]] == ["Ana", "Anu", "Bo"],
+        ok("a people save with a memory folder answers", code == 200 and [p["name"] for p in got["people"]] == ["Amy", "Ari", "Bo"],
            "%s %s" % (code, got))
         with open(os.path.join(there, "people.md"), encoding="utf-8") as fh:
             moved = fh.read()
         ok("lands in the memory folder, keeping the rest of the file it was read from",
-           "| Bo | Engineer | Dev | Anu |" in moved and "## Often confused" in moved, moved)
+           "| Bo | Engineer | Dev | Ari |" in moved and "## Often confused" in moved, moved)
         with open(os.path.join(tmp, "people.md"), encoding="utf-8") as fh:
             ok("and the list's own people.md is not written", fh.read() == PEOPLE_MD)
         code, got = request(base, "GET", "/memory.json")
         ok("memory.json reads both from the memory folder",
-           got["about"]["text"] == "Moved." and [p["name"] for p in got["people"]] == ["Ana", "Anu", "Bo"], str(got))
+           got["about"]["text"] == "Moved." and [p["name"] for p in got["people"]] == ["Amy", "Ari", "Bo"], str(got))
         code, got = request(base, "PUT", "/context", {"text": "Moved context."}, FROM_BOARD)
         ok("a context save with a memory folder answers", code == 200, "%s %s" % (code, got))
         with open(os.path.join(there, "context.md"), encoding="utf-8") as fh:

@@ -46,10 +46,10 @@ def ok(label, cond, detail=""):
                                     (label + (" — " + detail if detail else "")))
 
 
-# Ana's name arrives with a right-to-left override, a mark, an isolate and a
+# Amy's name arrives with a right-to-left override, a mark, an isolate and a
 # bell in it, percent-encoded the way nginx passes it on.
-ANA = {"X-Offdesk-Email": "ana@example.com",
-       "X-Offdesk-Name": "%E2%80%AEAna%E2%80%8F%20%E2%81%A6Silva%07", "X-Offdesk-Teams": "offdesk"}
+AMY = {"X-Offdesk-Email": "amy@example.com",
+       "X-Offdesk-Name": "%E2%80%AEAmy%E2%80%8F%20%E2%81%A6Silva%07", "X-Offdesk-Teams": "offdesk"}
 BOB = {"X-Offdesk-Email": "bob@example.com", "X-Offdesk-Name": "Bob", "X-Offdesk-Teams": "elsewhere"}
 NOBODY = {"X-Offdesk-Email": "nobody@example.com", "X-Offdesk-Name": "Nobody"}
 LIST = """# To-do
@@ -77,7 +77,7 @@ def signed_in(root):
     ok("server starts", srv.wait())
     try:
         # Everyone signs in once, which is how the server learns names and teams.
-        for who in (TIAGO, JEROME, ANA, BOB, NOBODY):
+        for who in (TIAGO, JEROME, AMY, BOB, NOBODY):
             srv.ask("GET", "/whoami", who)
         # A later sign-in under another name does not rename anybody.
         srv.ask("GET", "/whoami", dict(JEROME, **{"X-Offdesk-Name": "Somebody%20Else"}))
@@ -87,21 +87,21 @@ def signed_in(root):
         ok("the board's people are listed", code == 200, "%d %s" % (code, body[:200]))
         emails = [p["email"] for p in got or []]
         ok("owner, named people, then signed-in team members",
-           emails == ["tiagopedras+bench@example.com", "jerome@example.com", "carla@example.com", "ana@example.com"],
+           emails == ["tiagopedras+bench@example.com", "jerome@example.com", "carla@example.com", "amy@example.com"],
            repr(emails))
         ok("nobody from another team", "bob@example.com" not in emails)
         names = {p["email"]: p["name"] for p in got or []}
         ok("each with the name they first signed in with",
-           names.get("jerome@example.com") == "Jérôme" and names.get("ana@example.com") == "Ana Silva", repr(names))
+           names.get("jerome@example.com") == "Jérôme" and names.get("amy@example.com") == "Amy Silva", repr(names))
         ok("and no name for someone who never signed in", names.get("carla@example.com") == "", repr(names))
         ok("a name is stored without bidi or control characters",
-           names.get("ana@example.com") == "Ana Silva", repr(names.get("ana@example.com")))
-        code, body, _ = srv.ask("GET", "/whoami", ANA)
-        ok("and /whoami says it the same", (as_json(body) or {}).get("name") == "Ana Silva", body)
+           names.get("amy@example.com") == "Amy Silva", repr(names.get("amy@example.com")))
+        code, body, _ = srv.ask("GET", "/whoami", AMY)
+        ok("and /whoami says it the same", (as_json(body) or {}).get("name") == "Amy Silva", body)
         import board_access
         ok("clean_name drops every override, isolate and mark, and reads controls as spaces",
-           board_access.clean_name("\u202aA\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200fna\tSilva\u0000")
-           == "Ana Silva")
+           board_access.clean_name("\u202aA\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200fmy\tSilva\u0000")
+           == "Amy Silva")
 
         code, body, _ = srv.ask("GET", "/board-people.json", BOB)
         bobs = [p["email"] for p in (as_json(body) or {}).get("people") or []]

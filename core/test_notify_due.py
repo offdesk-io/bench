@@ -55,9 +55,9 @@ def summary(bs):
 
 MON, TUE, FRI, SAT = D(2026, 10, 26), D(2026, 10, 27), D(2026, 10, 30), D(2026, 10, 31)
 
-t = doc("- [ ] **Call Ana** [due:: 2026-10-26] [time:: 15:00]")
+t = doc("- [ ] **Call Amy** [due:: 2026-10-26] [time:: 15:00]")
 check("timed task: nothing before its time", banners(t, at(MON, "14:59")), [])
-check("timed task: fires at its time", summary(banners(t, at(MON, "15:00"))), [("Call Ana", "Due 15:00 · Work")])
+check("timed task: fires at its time", summary(banners(t, at(MON, "15:00"))), [("Call Amy", "Due 15:00 · Work")])
 
 u = doc("- [ ] **Send report** [due:: 2026-10-26]")
 check("untimed: quiet before 09:00", banners(u, at(MON, "08:59")), [])
@@ -157,11 +157,11 @@ with tempfile.TemporaryDirectory() as root:
         return notify_due.run_tick(root, ["work-and-career"], now, working, poster, retries=retries, log=logs.append)
 
     n = tick(at(MON, "15:01"))
-    check("tick: one banner, labelled with the board", (n, posted[0][:3]), (1, ("Call Ana", "Due 15:00 \u00b7 Work and career", "Call Ana")))
-    check("tick: its group is its fired key", posted[0][4], "2026-10-26|Call Ana|due")
+    check("tick: one banner, labelled with the board", (n, posted[0][:3]), (1, ("Call Amy", "Due 15:00 \u00b7 Work and career", "Call Amy")))
+    check("tick: its group is its fired key", posted[0][4], "2026-10-26|Call Amy|due")
     check("tick: not again", tick(at(MON, "15:02")), 0)
     check("restart: state read back from the file, still not again", tick(at(MON, "16:00")), 0)
-    check("state file keeps the key", json.load(open(os.path.join(bdir, "notify-state.json")))["fired"], ["2026-10-26|Call Ana|due"])
+    check("state file keeps the key", json.load(open(os.path.join(bdir, "notify-state.json")))["fired"], ["2026-10-26|Call Amy|due"])
 
     # Failed posts: retried every 10 minutes at most, first failure per key logged.
     os.remove(os.path.join(bdir, "notify-state.json"))
@@ -178,7 +178,7 @@ with tempfile.TemporaryDirectory() as root:
     tick(at(MON, "15:11"), failing, retries)
     tick(at(MON, "15:25"), failing, retries)
     check("failed post: retried after 10 minutes", len(calls), 3)
-    check("failed post: only the first failure is logged", logs, ["notify: Call Ana failed: exit 1"])
+    check("failed post: only the first failure is logged", logs, ["notify: Call Amy failed: exit 1"])
     check("failed post: succeeds later, then never again",
           (tick(at(MON, "15:40"), post, retries), tick(at(MON, "15:50"), post, retries)), (1, 0))
 
@@ -194,7 +194,7 @@ with tempfile.TemporaryDirectory() as root:
     posted.clear()
     tick(at(MON, "10:00"))
     check("queue: three taken, an empty body dropped",
-          [p[:4] for p in posted if p[0] != "Call Ana"], [("Plan agent", "3 plans", None, "plans"), ("B", "b", "slug", None)])
+          [p[:4] for p in posted if p[0] != "Call Amy"], [("Plan agent", "3 plans", None, "plans"), ("B", "b", "slug", None)])
     check("queue: the rest stays", [e.get("title") for e in json.load(open(q))], [None, "Z"])
     posted.clear()
     tick(at(MON, "10:01"))

@@ -2426,6 +2426,76 @@
         ]
       },
       "roundTrip": "- [ ] **The id may hold these** [ref:: calls:call/2026-11-20_a.b~c%20@d+e] `id:rf0011`"
+    },
+    {
+      "line": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0001`",
+      "expect": {
+        "done": false,
+        "title": "Written and changed by two people",
+        "bold": true,
+        "impact": "",
+        "effort": "",
+        "due": "2026-11-01",
+        "time": "",
+        "start": "",
+        "doneOn": "",
+        "to": "",
+        "theme": "",
+        "lead": "",
+        "urgent": false,
+        "week": false,
+        "slug": "",
+        "blockedBy": [],
+        "rank": null,
+        "tlrank": null,
+        "headline": "",
+        "chat": "",
+        "repeat": "",
+        "stableId": "au0001",
+        "cancelled": "",
+        "archived": "",
+        "extra": [],
+        "doing": false,
+        "createdBy": "jerome@example.com",
+        "editedBy": "amy@example.com",
+        "refs": []
+      },
+      "roundTrip": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0001`"
+    },
+    {
+      "line": "- [ ] **The other syntax reads too** [edited-by:: amy@example.com]",
+      "expect": {
+        "done": false,
+        "title": "The other syntax reads too",
+        "bold": true,
+        "impact": "",
+        "effort": "",
+        "due": "",
+        "time": "",
+        "start": "",
+        "doneOn": "",
+        "to": "",
+        "theme": "",
+        "lead": "",
+        "urgent": false,
+        "week": false,
+        "slug": "",
+        "blockedBy": [],
+        "rank": null,
+        "tlrank": null,
+        "headline": "",
+        "chat": "",
+        "repeat": "",
+        "stableId": "",
+        "cancelled": "",
+        "archived": "",
+        "extra": [],
+        "doing": false,
+        "createdBy": "",
+        "editedBy": "amy@example.com",
+        "refs": []
+      },
+      "roundTrip": "- [ ] **The other syntax reads too** `edited-by:amy@example.com`"
     }
   ],
   "docs": [
@@ -3682,7 +3752,7 @@
       "why": "a step carries who wrote it and who last changed it, the way a task does",
       "lines": [
         "- [ ] **Shared task** `created-by:jerome@example.com` `id:au0010`",
-        "  - [ ] Step two people touched `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0011`"
+        "  - [ ] Step two people touched `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0011`"
       ],
       "steps": [
         {
@@ -3708,7 +3778,7 @@
           "cancelled": "",
           "archived": "",
           "createdBy": "jerome@example.com",
-          "editedBy": "ana@example.com",
+          "editedBy": "amy@example.com",
           "extra": [],
           "refs": [],
           "inherits": {
