@@ -862,9 +862,6 @@ function renderView(){
 
   $('#board').classList.toggle('hidden', !isBoard);
   $('#lists').classList.toggle('hidden', isBoard);
-  // renderColTabs() puts it back; nothing else on any other view wants it.
-  if (!isBoard) $('#colTabs').classList.add('hidden');
-
   if (isBoard) { renderBoard(); return; }
   // The one thing bar is a board idea specifically — pinning a card above
   // columns that don't exist anywhere else has nothing to attach to. Every
@@ -951,57 +948,6 @@ function renderFilterBar(){
   // where the file behind it is not one that can be written to.
   $('#editBuckets').classList.toggle('hidden', state.locked);
   renderPhoneChrome();
-}
-
-/* The strip of column names above the board, phone only — which one is on
-   screen and how many there are, neither of which a snapped one-column-wide
-   board says on its own. Names rather than dots: a dot says where you are in
-   the sequence, and the thing that is missing is which column that is. Six
-   names do not fit across 400px, so the strip scrolls horizontally itself and
-   the lit one is scrolled into view with the column it names.
-
-   Drawn at every width and hidden by CSS above 640px — a width check here
-   would be a second breakpoint to keep in step with board.css's. */
-function renderColTabs(columns){
-  const strip = $('#colTabs');
-  if (!strip) return;
-  strip.classList.remove('hidden');
-
-  const main = $('#main');
-  const cols = () => Array.from($('#board').children);
-  /* Nearest left edge rather than scrollLeft divided by a column's width: the
-     columns are one width today and the arithmetic would be wrong the moment
-     that stops being true, and a measurement costs nothing at six columns. */
-  const current = () => {
-    const list = cols();
-    if (!list.length) return 0;
-    let best = 0, dist = Infinity;
-    list.forEach((c, i) => {
-      const d = Math.abs(c.offsetLeft - main.scrollLeft);
-      if (d < dist) { dist = d; best = i; }
-    });
-    return best;
-  };
-  const names = columns.map(tierLabel);
-  let shown = -1;
-  const light = i => {
-    if (i === shown) return;
-    shown = i;
-    BoardUI.mountFlushed(strip, BoardUI.h(BoardUI.ColTabs, {
-      names, active: i,
-      onPick: n => {
-        const c = cols()[n];
-        if (c) c.scrollIntoView({ inline:'start', block:'nearest', behavior:'smooth' });
-        light(n);
-      }
-    }));
-    const on = strip.querySelector('.coltab.on');
-    if (on) on.scrollIntoView({ inline:'nearest', block:'nearest' });
-  };
-  /* One listener, replaced on every render rather than added to — renderBoard
-     runs on every edit and addEventListener would stack them up. */
-  main.onscroll = () => light(current());
-  light(current());
 }
 
 function hasAnyTask(){
@@ -1133,7 +1079,6 @@ function renderBoard(){
     }
   }));
 
-  renderColTabs(columns);
 }
 
 /* The filter chips beside the bucket strip. The "need scoring" chip is gone
