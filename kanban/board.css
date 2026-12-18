@@ -21,6 +21,7 @@
     margin:0; color:var(--tenon-text-default);
     font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
     -webkit-font-smoothing:antialiased;
+    touch-action:manipulation;
   }
   button,input,select,textarea{font:inherit;color:inherit}
   button{cursor:pointer}
