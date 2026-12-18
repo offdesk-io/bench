@@ -110,7 +110,7 @@ export function FocusPrompt(p: FocusPromptProps) {
       <div className="focus-prompt focus-prompt--collapsed" data-focus-keep="">
         <button type="button" className="focus-prompt__open" onClick={p.onOpen}>
           <Hexagon />
-          <span>Ask the PA</span>
+          <span>Ask Julia</span>
         </button>
       </div>
     )
@@ -131,7 +131,7 @@ export function FocusPrompt(p: FocusPromptProps) {
           <textarea
             ref={box}
             className="focus-prompt__input"
-            aria-label={'Ask the PA about ' + about}
+            aria-label={'Ask Julia about ' + about}
             placeholder={p.placeholder}
             rows={1}
             value={text}
@@ -147,7 +147,7 @@ export function FocusPrompt(p: FocusPromptProps) {
         >
           <span className="focus-prompt__avatar">{p.phase === 'done' ? <Check /> : <Hexagon />}</span>
           <div className="focus-prompt__lines">
-            <div className="focus-prompt__who"><span className="focus-prompt__name">PA Agent</span> {p.time}</div>
+            <div className="focus-prompt__who"><span className="focus-prompt__name">Julia</span> {p.time}</div>
             <div className="focus-prompt__line">{p.line}</div>
           </div>
         </div>

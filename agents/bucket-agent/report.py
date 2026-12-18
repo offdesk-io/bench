@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.join(ROOT, "core"))
 sys.path.insert(0, HERE)
 
 import aggregate  # noqa: E402
+import owner_profile  # noqa: E402
 import paths  # noqa: E402
 import plans  # noqa: E402
 
@@ -52,12 +53,18 @@ RULES = """Rules for writing this, from README.md's "Rules for writing a report"
   moved, say so plainly and say what it is waiting on.
 - Prose by default, bullets when being specific earns it — naming particular
   things, numbers, decisions, open questions.
-- The owner's voice: contractions, British English, short sentences and short
+- The owner's voice: contractions, short sentences and short
   paragraphs, no em dashes. Simple and short beats thorough.
 - Under 400 words unless there is a real reason to go longer."""
 
 FRONT_RE = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 FIELD_RE = re.compile(r"^(\w+):\s*(.*)$")
+
+
+def rules():
+    """RULES, with the spelling the owner's profile sets and nothing when it sets none."""
+    spell = owner_profile.spelling()
+    return RULES + ("\n- Spelling: %s." % spell if spell else "")
 
 
 def log(line):
@@ -164,7 +171,7 @@ def build_prompt(defn, period, today):
         "---\ntopic: <a short topic label>\n"
         "summary: <one line — the actual finding, not \"see below\">\n---\n\n"
         "# %s\n\n<the report body>\n"
-        % (RULES, defn["body"], covers,
+        % (rules(), defn["body"], covers,
            ", ".join(defn["buckets"]) if defn["buckets"] else "every bucket",
            facts, defn["title"])
     )

@@ -71,10 +71,10 @@ function agentFactsHTML(card){
    the spend and schedule cards, sit in nodes made here, so they are never replaced
    by a redraw of the fields around them. */
 function agentsSections(){
-  const pa = AGENT_CARDS.find(c => c.name === 'PA'), bucket = AGENT_CARDS.find(c => c.name === 'Bucket agents');
+  const pa = AGENT_CARDS.find(c => c.name === 'Julia'), bucket = AGENT_CARDS.find(c => c.name === 'Bucket agents');
   return [
     { id: 'models', title: 'Models', description: 'What each job runs on.', html: '<div id="agentModels"></div>' },
-    { id: 'pa', title: 'PA', description: pa.does, html: agentFactsHTML(pa) },
+    { id: 'pa', title: 'Julia', description: pa.does, html: agentFactsHTML(pa) },
     { id: 'buckets', title: 'Bucket agents', description: bucket.does, wide: true,
       html: agentFactsHTML(bucket) + '<div id="agentBoardSwitch"></div><div id="agentsPlanners"></div>' },
     { id: 'schedules', title: 'Schedules', description: 'When the bucket agents run, and what else runs on a clock.', wide: true,

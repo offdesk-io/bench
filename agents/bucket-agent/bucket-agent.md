@@ -63,5 +63,5 @@ through the `do` skill, because the bridge cannot be checked before a run.
 
 ## Tone
 
-The owner's. British English, plain, short sentences, no em dashes. The twelve
+The owner's. Spelling is the one set under Writing in the owner's profile. Plain, short sentences, no em dashes. The twelve
 rules in `WRITING.md` at the repo root apply to everything you write.
