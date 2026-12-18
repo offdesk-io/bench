@@ -1180,7 +1180,7 @@ function mountSubRows(t, id, subs, ro){
         const msg = blockedMessage(allItems(), (step ? step.blockedBy : []).concat(t.blockedBy || []));
         if (msg) { showToast(msg, 'blocked'); openDrawer(id); return; }
       }
-      toggleSub(t, lineIdx); refreshView(); openDrawer(id);
+      toggleSub(t, lineIdx); refreshView(); retickSubRows(t, id);
     },
     onDelete: lineIdx => {
       const m = SUB_RE.exec(t.body[lineIdx]);
@@ -1207,6 +1207,19 @@ function mountSubRows(t, id, subs, ro){
        rather than read it as a card. */
     onDragState: live => { subDrag = live ? 0 : null; }
   }));
+}
+
+/* After a tick in the panel: the rows drawn again and Complete all shown or
+   hidden, and nothing else, so the panel keeps its scroll and whatever is open
+   in it. A panel drawn with every step done has no Complete all to show, and
+   only then is it drawn again whole. */
+function retickSubRows(t, id){
+  const subs = subSteps(t);
+  const open = !state.locked && subs.some(s => !s.done);
+  const allBtn = $('#f-completeall');
+  if (open && !allBtn) { openDrawer(id); return; }
+  if (allBtn) allBtn.hidden = !open;
+  mountSubRows(t, id, subs, state.locked);
 }
 
 /* The left half of the panel's head and the body below it are React roots
