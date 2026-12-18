@@ -59,7 +59,11 @@ function undo(){
   undoTimer = null;
   const text = undoStack.pop();
   closeDrawer();
+  /* Queue entries applied since are still dealt with: undone, they go out
+     with the next save and are cleared, the owner's word on them. */
+  const queued = state.doc && state.doc.queued;
   state.doc = parseDoc(text);
+  if (queued) state.doc.queued = queued;
   undoBaseline = text;
   applyDirty('undone');
   refreshView();

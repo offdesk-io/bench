@@ -308,7 +308,9 @@ try {
   check('a tick from an agent for a sub-task that is not its own is refused', /\[ \] Review the plan/.test(await line('r00001')))
   check('a tick for one still waiting on a blocker is refused too', /\[ \] Implement/.test(await line('i00001')))
   check('a ticked Plan leaves the card in Doing', await evalJS(`locate(state.doc.buckets[0].tiers.flatMap(x => x.tasks).find(t => t.title === 'Handed over').id).tier.name`) === 'Doing')
-  check('what was dealt with is taken out of the queue by id, and the one it could not find stays', await evalJS(`window.__posted.filter(p => p.startsWith('POST /tick-queue.json')).map(p => p.split(' ')[2]).join()`) === '{"done":["q1","q2","q3"]}')
+  check('what was refused is taken out of the queue by id at once, and the one it could not find stays', await evalJS(`window.__posted.filter(p => p.startsWith('POST /tick-queue.json')).map(p => p.split(' ')[2]).join()`) === '{"done":[],"refused":["q2","q3"]}',
+    await evalJS(`window.__posted.join(' | ')`))
+  check('and the tick it applied waits for the save that writes it', await evalJS(`JSON.stringify(state.doc.queued.tick)`) === '["q1"]', await evalJS(`JSON.stringify(state.doc.queued)`))
   check('and the tab has something to save', await evalJS(`state.dirty === true`))
 
   await evalJS(`(() => {

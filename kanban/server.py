@@ -824,6 +824,78 @@ def credit_core(ds, entries):
             got[tid] = {"who": str(e.get("as") or by).strip().lower(), "name": by, "at": now}
 
 
+# ---- What the board drained from the two queues --------------------------------
+#
+# An entry leaves add-queue.json or tick-queue.json only once a save holding it
+# has landed. The board sends the ids it applied with that save (`queued` in
+# the PUT body, {"tick": [ids], "add": [ids]}), and the server takes them out
+# after writing todo.md, under the save lock, so writing the list and clearing
+# the queue cannot come apart. A tab lost before it saved, or whose document
+# the watcher replaced, leaves them waiting, and the next drain applies them
+# again. What the board refused, or found already in a list it has nothing of
+# its own to save, it clears at once through POST /tick-queue.json and
+# /add-queue.json, as before.
+
+def queue_kind(e):
+    """What an entry asks for, by name alone, for the log."""
+    if e.get("op"):
+        return str(e["op"])
+    if e.get("handover"):
+        return "handover"
+    if e.get("move"):
+        return "move"
+    return "tick" if e.get("sub") else "add"
+
+
+def log_queue(ds, queue, what, entries):
+    """A line per entry applied or refused: its id, what it asked for and the
+    board, never its text, so the service log can say which tab dealt with
+    which request."""
+    for e in entries:
+        sys.stdout.write("%s-queue: %s %s (%s) on %s\n" % (queue, what, e.get("id"), queue_kind(e), ds))
+    if entries:
+        sys.stdout.flush()
+
+
+def queued_ids(sent):
+    """The ids a save says it holds, as {"tick": [...], "add": [...]}. Raises
+    ValueError when `queued` is there and not that shape."""
+    if sent is None:
+        return {"tick": [], "add": []}
+    if not isinstance(sent, dict):
+        raise ValueError("queued")
+    out = {}
+    for q in ("tick", "add"):
+        ids = sent.get(q, [])
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            raise ValueError("queued")
+        out[q] = sorted(set(ids))
+    return out
+
+
+def queued_entries(ds, ids):
+    """The entries still waiting in `ds`'s two queues under these ids. An id no
+    longer there was cleared by somebody else's save, and is not looked for."""
+    import add_queue
+    import tick_queue
+    tick, add = set(ids.get("tick") or []), set(ids.get("add") or [])
+    return {"tick": [e for e in tick_queue.read(tick_queue_path(ds)) if str(e.get("id")) in tick] if tick else [],
+            "add": [e for e in add_queue.read(add_queue_path(ds))
+                    if str(e.get("id")) in add and not e.get("refused")] if add else []}
+
+
+def clear_queued(ds, held):
+    """Takes what a save held out of its queues, once that save has landed."""
+    import add_queue
+    import tick_queue
+    if held["tick"]:
+        tick_queue.remove([e["id"] for e in held["tick"]], tick_queue_path(ds))
+        log_queue(ds, "tick", "applied", held["tick"])
+    if held["add"]:
+        add_queue.remove([e["id"] for e in held["add"]], add_queue_path(ds))
+        log_queue(ds, "add", "applied", held["add"])
+
+
 def take_credits(ds):
     """The agents' cards still waiting for their save, without the stale ones."""
     now = time.time()
@@ -4138,22 +4210,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except (UnicodeDecodeError, ValueError):
                 return self._json(400, {"error": "body was not valid JSON"})
             ids = payload.get("done") if isinstance(payload, dict) else None
-            if not isinstance(ids, list):
-                return self._json(400, {"error": "expected {\"done\": [ids]}"})
+            no = payload.get("refused", []) if isinstance(payload, dict) else None
+            if not isinstance(ids, list) or not isinstance(no, list):
+                return self._json(400, {"error": "expected {\"done\": [ids], \"refused\": [ids]}"})
             import tick_queue
-            # What the board dealt with is about to be saved as the board's
-            # change, so the cards it touches are credited to the agents that
-            # asked first, against the list as it stands now.
+            # What the board dealt with in a list it has nothing else to save
+            # (a board from before the save carried its ids sends everything
+            # here), and what it refused. The cards a request changes are
+            # credited to the agent that asked, against the list as it stands.
             with _save_lock:
                 ds = current_dataset()
                 wanted = set(str(i) for i in ids)
-                dealt = [e for e in tick_queue.read(tick_queue_path()) if str(e.get("id")) in wanted]
+                refused = set(str(i) for i in no) - wanted
+                items = tick_queue.read(tick_queue_path())
+                dealt = [e for e in items if str(e.get("id")) in wanted]
                 try:
                     with open(todo_path(ds), encoding="utf-8") as fh:
                         credit_agents(ds, dealt, fh.read())
                 except OSError:
                     pass
-                return self._json(200, {"removed": tick_queue.remove(sorted(wanted), tick_queue_path())})
+                log_queue(ds, "tick", "applied", dealt)
+                log_queue(ds, "tick", "refused", [e for e in items if str(e.get("id")) in refused])
+                return self._json(200, {"removed": tick_queue.remove(sorted(wanted | refused), tick_queue_path())})
         if path == "/add-queue.json":
             # The board says which new tasks it added and which it could not,
             # with why. Added ones come out; refused ones stay, marked.
@@ -4171,8 +4249,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             with _save_lock:
                 ds = current_dataset()
                 wanted = set(str(i) for i in ids)
-                dealt = [e for e in add_queue.read(add_queue_path()) if str(e.get("id")) in wanted]
+                items = add_queue.read(add_queue_path())
+                dealt = [e for e in items if str(e.get("id")) in wanted]
                 credit_core(ds, dealt)
+                log_queue(ds, "add", "applied", dealt)
+                log_queue(ds, "add", "refused", [e for e in items if str(e.get("id")) in why and not e.get("refused")])
                 refused = add_queue.refuse(why, add_queue_path())
                 return self._json(200, {"removed": add_queue.remove(sorted(wanted), add_queue_path()),
                                         "refused": refused})
@@ -4505,11 +4586,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         except UnicodeDecodeError:
             return self._json(400, {"error": "body was not valid UTF-8"})
         base = board = None
+        queued = queued_ids(None)
         if as_json:
             try:
                 sent = json.loads(text)
                 text, base, board = sent["text"], sent.get("base"), sent.get("board")
-            except (ValueError, KeyError, TypeError):
+                # The queue entries this document holds applied, cleared once it is written.
+                queued = queued_ids(sent.get("queued"))
+            except (ValueError, KeyError, TypeError, AttributeError):
                 return self._json(400, {"error": "body was not {text, base}"})
             if not isinstance(text, str) or not (base is None or isinstance(base, str)) \
                     or not (board is None or isinstance(board, str)):
@@ -4523,9 +4607,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # reads the file, works, and writes, and a second save landing in
         # between would be written over unseen.
         with _save_lock:
-            return self._write_list(text, base, len(data), board)
+            return self._write_list(text, base, len(data), board, queued)
 
-    def _write_list(self, text, base, size, board=None):
+    def _write_list(self, text, base, size, board=None, queued=None):
         ds = current_dataset()
         path = todo_path(ds)
 
@@ -4677,6 +4761,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         "could be %s" % " or ".join(u["candidates"]) if u["candidates"] else "is nobody")
                     for u in unknown), "assignees": unknown})
 
+        # The queue entries this save holds: the cards they change are credited
+        # to whoever asked, the way the drain routes credit them, and they come
+        # out of their queues only once the file below is written.
+        held = queued_entries(ds, queued or queued_ids(None))
+        credit_agents(ds, held["tick"], current_text or "")
+        credit_core(ds, held["add"])
+
         changes = []
         if todo is not None:
             who = requester()
@@ -4719,6 +4810,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             os.fsync(fh.fileno())
         os.replace(tmp, path)
         remember(ds, text)
+        clear_queued(ds, held)
 
         # The stamp and hash of what was just written, both taken inside the
         # save lock, so they describe this write and no later one. A tab that

@@ -1839,6 +1839,29 @@ function drainMove(it){
   return linked ? 'linked' : 'cleared';
 }
 
+/* What a drain applied leaves its queue only with the save that writes it.
+   The ids ride on the document, by queue, and go out with its next save
+   (saveFile()), and the server takes them out of the queue once that save has
+   landed (clear_queued() in kanban/server.py). Kept on the document rather
+   than the tab, so whatever replaces the document from the file (a reload,
+   the watcher, a tab closed before it saved) forgets them with it, and they
+   wait to be applied again. What was refused, or was already done in a list
+   with nothing of this tab's to save, is cleared at once. */
+function queuedOn(doc){
+  if (!doc.queued) doc.queued = { tick: [], add: [] };
+  return doc.queued;
+}
+function holdQueued(kind, ids){
+  if (!ids.length) return;
+  const held = queuedOn(state.doc)[kind];
+  ids.forEach(id => { if (held.indexOf(id) < 0) held.push(id); });
+}
+/* After a save that held them has landed. */
+function unqueue(doc, sent){
+  if (!doc || !doc.queued) return;
+  ['tick', 'add'].forEach(k => { doc.queued[k] = doc.queued[k].filter(id => sent[k].indexOf(id) < 0); });
+}
+
 /* New tasks the Offdesk core asked for (the PA or one of its agents, through
    bench_mcp), left in data/<dataset>/add-queue.json by core/add_queue.py and
    applied here through the board's own edit path, since nothing else writes
@@ -1846,7 +1869,8 @@ function drainMove(it){
    task already carrying that id means it was added before and only the entry
    is cleared. One the board cannot add (its bucket has gone, a column only the
    owner fills) is sent back as refused with why, and stays in the file
-   unapplied. Who asked goes in the log through the server (credit_core()). */
+   unapplied. What was added is cleared by the save that writes it (queuedOn()).
+   Who asked goes in the log through the server (credit_core()). */
 let addDraining = false;
 async function drainAddQueue(){
   if (addDraining) return;
@@ -2036,7 +2060,10 @@ async function drainAddQueueOnce(){
   }
   if (!done.length && !Object.keys(refused).length) return;
   if (added || changed) { markDirty(); refreshView(); }
-  await postJSON('/add-queue.json', { done, refused }).catch(() => {});
+  const hold = hasOwnChanges();
+  if (hold) holdQueued('add', done);
+  if (!hold || Object.keys(refused).length)
+    await postJSON('/add-queue.json', { done: hold ? [] : done, refused }).catch(() => {});
   if (added || changed) {
     const was = /save to apply|refused/.test($('#status').textContent) ? $('#status').textContent + '; ' : '';
     const said = [added ? added + ' task' + (added === 1 ? '' : 's') + ' added' : '',
@@ -2068,7 +2095,7 @@ async function drainTickQueueOnce(){
   /* A bucket agent's name is only an agent's once the list's buckets are known. */
   await bucketAgentsLoaded();
 
-  const dealt = [];
+  const dealt = [], no = [];
   let ticked = 0, refused = 0, moved = 0, handed = 0, drafts = 0;
   for (const it of items) {
     if (!it || !it.id) continue;
@@ -2082,9 +2109,9 @@ async function drainTickQueueOnce(){
     if (it.move) {
       const r = drainMove(it);
       if (r === 'wait') continue;
+      if (r === 'refused') { no.push(it.id); refused++; continue; }
       dealt.push(it.id);
       if (r === 'moved' || r === 'linked') drafts++;
-      if (r === 'refused') refused++;
       continue;
     }
     const found = locateSub(String(it.sub || '').trim().toLowerCase());
@@ -2104,7 +2131,7 @@ async function drainTickQueueOnce(){
       : !!who && agentOf(f.to) === who;
     if (!mine ||
         blockedMessage(allItems(), (f.blockedBy || []).concat(t.blockedBy || []))) {
-      dealt.push(it.id); refused++; continue;
+      no.push(it.id); refused++; continue;
     }
     f.done = true; f.doneOn = ymd(today()); f.doing = false;
     writeSub(t, step.line, f);
@@ -2129,9 +2156,12 @@ async function drainTickQueueOnce(){
       }
     }
   }
-  if (!dealt.length) return;
+  if (!dealt.length && !no.length) return;
   if (ticked || handed || drafts) { markDirty(); refreshView(); }
-  await postJSON('/tick-queue.json', { done: dealt }).catch(() => {});
+  const hold = hasOwnChanges();
+  if (hold) holdQueued('tick', dealt);
+  if (!hold || no.length)
+    await postJSON('/tick-queue.json', { done: hold ? [] : dealt, refused: no }).catch(() => {});
   if (ticked || refused) {
     $('#status').textContent = (ticked
       ? 'agents ticked ' + ticked + ' sub-task' + (ticked === 1 ? '' : 's') +

@@ -35,8 +35,12 @@ A person's own PA, or their key, may also change a task already there (append_ch
 which the board applies through the same drain, and credits to `as` like a new task.
 
 The file is appended to and changed under the same lock tick_queue.py uses,
-and the board takes out only the ids it dealt with, so a request that lands
-while the board is draining is not written over.
+and only the ids dealt with are taken out, so a request that lands while the
+board is draining is not written over. An entry the board applied leaves only
+with the save that writes it: the save carries its id, and the server removes
+it once todo.md is written (clear_queued() in kanban/server.py), so a tab lost
+before it saved leaves the entry here to be applied again. Refused entries are
+marked at once.
 """
 
 import datetime as dt
