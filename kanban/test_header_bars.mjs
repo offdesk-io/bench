@@ -186,17 +186,6 @@ try {
   await evalJS(`state.view = 'board'; renderView()`)
   await wait(200)
 
-  /* ---- the phone's column strip ---- */
-
-  check('the column strip names every column and lights the first', await evalJS(`(() => {
-    const t = [...document.querySelectorAll('#colTabs .coltab')];
-    return t.length === boardColumns().length && t[0].classList.contains('on') && t.filter(b => b.classList.contains('on')).length === 1;
-  })()`))
-  await evalJS(`document.querySelectorAll('#colTabs .coltab')[1].click()`)
-  await wait(500)
-  check('clicking a name lights it', await evalJS(`
-    [...document.querySelectorAll('#colTabs .coltab')].findIndex(b => b.classList.contains('on')) === 1`))
-
   await evalJS(`state.locked = true`)
   /* Setting a headline autosaves, so some writes are expected; every one was
      torn out of fetch, and the only place they aim at is the fixture's own file. */

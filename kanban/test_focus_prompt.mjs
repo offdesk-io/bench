@@ -161,7 +161,7 @@ const runs = () => evalJS(`__runs.length`)
 
 /* ---- collapsed ---- */
 check('with nothing held, the prompt sits collapsed as one "Ask the PA" button', await until(
-  `!!${C} && !${P} && ${C}.querySelector('button').textContent.trim() === 'Ask the PA' && !${C}.querySelector('textarea, .focus-prompt__chip')`),
+  `!!${C} && !${P} && ${C}.querySelector('button').textContent.trim() === 'Ask Julia' && !${C}.querySelector('textarea, .focus-prompt__chip')`),
   await evalJS(`document.querySelector('#focusPrompt') ? document.querySelector('#focusPrompt').innerHTML.slice(0, 200) : 'no node'`))
 check('  at the bottom centre, 36px up, and not dimmed', await evalJS(`(() => {
   const r = ${C}.getBoundingClientRect();
@@ -198,8 +198,8 @@ await evalJS(`${C}.querySelector('button').click()`)
 check('pressing "Ask the PA" opens the prompt on the whole list, with no chip', await until(
   `!!${P} && !${C} && !${P}.querySelector('.focus-prompt__chip') && !!${P}.querySelector('textarea')`))
 check('  the box has keyboard focus, and a suggestion for the list', await until(
-  `document.activeElement === ${P}.querySelector('textarea') && ${P}.querySelector('textarea').placeholder === 'What should the PA do?' &&
-   ${P}.querySelector('textarea').getAttribute('aria-label') === 'Ask the PA about the whole list'`),
+  `document.activeElement === ${P}.querySelector('textarea') && ${P}.querySelector('textarea').placeholder === 'What should Julia do?' &&
+   ${P}.querySelector('textarea').getAttribute('aria-label') === 'Ask Julia about the whole list'`),
   await evalJS(`${P} && ${P}.querySelector('textarea').placeholder`))
 check('  it is 300px wide, where a held card’s prompt is', await evalJS(`Math.abs(${P}.getBoundingClientRect().width - 300) < 1`))
 await key('Escape')
@@ -295,7 +295,7 @@ check('  with the preface asking for the doing: and done: lines', sent.prompt.in
 check('Working replaces the box, and the chip stays', await until(
   `!${P}.querySelector('textarea') && ${P}.querySelector('.focus-prompt__status--working .focus-prompt__line').textContent === 'Working on it…' && !!${P}.querySelector('.focus-prompt__chip')`))
 check('  with the PA’s name and the time', await evalJS(
-  `/^PA Agent \\d{1,2}:\\d{2} (AM|PM)$/.test(${P}.querySelector('.focus-prompt__who').textContent)`), await evalJS(`${P}.querySelector('.focus-prompt__who').textContent`))
+  `/^Julia \\d{1,2}:\\d{2} (AM|PM)$/.test(${P}.querySelector('.focus-prompt__who').textContent)`), await evalJS(`${P}.querySelector('.focus-prompt__who').textContent`))
 await evalJS(`__runs[0].push({ type: 'system', subtype: 'init', session_id: 'aaaaaaaa-0000-0000-0000-000000000001' });
   __runs[0].push({ type: 'assistant', message: { id: 'm1', content: [{ type: 'text', text: 'doing: Moving Beta into Doing' }] } })`)
 check('Working shows the doing: line as soon as it arrives', await until(
@@ -453,7 +453,7 @@ await evalJS(`(() => {
 check('  and the PA can write the first task from it', await until(
   `state.doc.buckets.some(b => b.tiers.some(t => t.tasks.some(k => k.title === 'Book the offsite venue')))`))
 check('  after which, back at Idle, the suggestion is the one for a list with tasks', await until(
-  `!!${P} && !!${P}.querySelector('textarea') && ${P}.querySelector('textarea').placeholder === 'What should the PA do?'`, 6000),
+  `!!${P} && !!${P}.querySelector('textarea') && ${P}.querySelector('textarea').placeholder === 'What should Julia do?'`, 6000),
   await evalJS(`${P} ? ${P}.innerHTML.slice(0, 200) : 'gone'`))
 await key('Escape')
 await until(`!${P} && !!${C}`)

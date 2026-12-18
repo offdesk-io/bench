@@ -83,9 +83,8 @@ export { ColumnFilter } from './ColumnFilter'
 /* The top bar, Tenon's AppHeader with the view tabs as links, since 19 Nov 2026. */
 export { ViewTabs } from './ViewTabs'
 export type { ViewTabsProps, ViewTabDef } from './ViewTabs'
-/* The headline, bucket and theme strips, filter chips and the phone's column
-   strip, drawn by React since 1 Oct 2026. */
-export { HeadlineBar, FilterTabs, FilterChips, ColTabs, PhoneChrome } from './HeaderBars'
+/* The headline, bucket and theme strips, filter chips, drawn by React since 1 Oct 2026. */
+export { HeadlineBar, FilterTabs, FilterChips, PhoneChrome } from './HeaderBars'
 export type {
   HeadlineModel, HeadlineChip, FilterTab, FilterChip,
   PhoneChromeProps, PhoneAction, PhoneBoard, PhoneView, PhoneBucket, PhoneToggle,

@@ -988,7 +988,7 @@ function openChatWin(ownerId, ownerKey, sessionId, seed, o){
 }
 
 function chatOwnerLabel(taskId){
-  if (taskId === PA_KEY) return 'The board · PA';
+  if (taskId === PA_KEY) return 'The board · Julia';
   const loc = state.doc && locate(taskId);
   return loc ? loc.task.title : '';
 }
@@ -1224,7 +1224,7 @@ async function paAfterReply(inst, sent, reply){
     const quiet = !hasOwnChanges();
     if (quiet) closeDrawer();                      // ids are rebuilt by the parse
     await reload();
-    if (quiet) autoStatus('reloaded — the PA changed todo.md');
+    if (quiet) autoStatus('reloaded — Julia changed todo.md');
   }
   if (reply === undefined) {
     if (!inst) return;
@@ -1673,8 +1673,8 @@ function paShowOutcome(inst, out){
   const line = (n ? n + ' change' + (n === 1 ? '' : 's') + ' applied' : 'nothing applied') +
     (r ? ' · ' + r + ' refused: ' + out.refused.join('; ') : '');
   if (inst && inst.setHeader) inst.setHeader({ subtitle: line });
-  $('#status').textContent = 'the PA: ' + (n ? out.applied.join('; ') : 'nothing applied') + (r ? ' — ' + r + ' refused' : '');
-  if (r) showToast('PA change refused: ' + out.refused.join('; '), 'blocked');
+  $('#status').textContent = 'Julia: ' + (n ? out.applied.join('; ') : 'nothing applied') + (r ? ' — ' + r + ' refused' : '');
+  if (r) showToast('Julia\'s change refused: ' + out.refused.join('; '), 'blocked');
 }
 
 /* Changes the shared board's check held: listed, with why, and applied only
@@ -1682,7 +1682,7 @@ function paShowOutcome(inst, out){
 function paHoldChanges(inst, block, why){
   const items = paChangesFromReply(block).items;
   const rows = items.map(it => '<li>' + esc(paDescribe(it)) + '</li>').join('');
-  showModal('Apply the PA\'s changes?',
+  showModal('Apply Julia\'s changes?',
     esc('They wait for you because ' + why + '.'),
     '<ul class="pa-held">' + rows + '</ul>',
     [{ label: 'Not now' },

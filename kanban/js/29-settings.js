@@ -74,8 +74,8 @@ const settingsAccountFields = draft => draft.signedIn ? SETTINGS_ACCOUNT.map(k =
 const SETTINGS_SECTIONS = [
   ['setup', 'Setup', 'Where this repo is, and the folders the agents may read beyond it.'],
   ['writing', 'Writing', 'Your spelling, how a message to a person opens, and your writing rules or a path to them.'],
-  ['recorder', 'Meeting recorder', 'The recorder the PA reads action items from, and the name it uses for you.'],
-  ['habits', 'Working habits', 'How you work, so the PA can weigh tasks against it. One bullet each.'],
+  ['recorder', 'Meeting recorder', 'The recorder Julia reads action items from, and the name it uses for you.'],
+  ['habits', 'Working habits', 'How you work, so Julia can weigh tasks against it. One bullet each.'],
 ];
 
 const settingsCap = m => m.charAt(0).toUpperCase() + m.slice(1);
@@ -151,7 +151,7 @@ function boardGroupHTML(draft, first){
 
 function settingsNameFields(draft){
   return tenonFieldHTML({ label: 'Name', attrs: 'data-name', value: draft.name, placeholder: 'First name',
-    hint: draft.signedIn ? 'What the PA calls you.' : 'Who the review sub-tasks are assigned to.', err: 'data-err="name"' });
+    hint: draft.signedIn ? 'What Julia calls you.' : 'Who the review sub-tasks are assigned to.', err: 'data-err="name"' });
 }
 
 function settingsPlaceFields(draft, first){
