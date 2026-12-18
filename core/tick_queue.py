@@ -64,9 +64,13 @@ board applies it only on the `content` list, only from that agent and only to
 Reviewing: it is a way to say "this draft is ready", not a general way for an
 agent to rearrange a board.
 
-The file is appended to and removed from under a lock, and the board removes
-only the ids it dealt with rather than rewriting the list, so a request that
-lands while the board is draining is not written over.
+The file is appended to and removed from under a lock, and only the ids dealt
+with are removed rather than the list rewritten, so a request that lands while
+the board is draining is not written over. A request the board applied leaves
+only with the save that writes it: the save carries its id, and the server
+removes it once todo.md is written (clear_queued() in kanban/server.py), so a
+tab lost before it saved leaves it here to be applied again. A refused one is
+removed at once.
 
     python3 core/tick_queue.py tick aa0001 --by "Personal family agent" --note "plan written"
     python3 core/tick_queue.py move 0q3ym0 --by "Content strategist agent" --draft <path> --dataset content

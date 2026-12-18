@@ -234,6 +234,41 @@ try {
   check('a step written before ids is given one on the click, and opens', await evalJS(`
     /\`id:[a-z0-9]{6}\`$/.test(__parent.body[__parent.body.length - 1]) && document.querySelector('#s-title').value === 'An old step with no id'`),
     await evalJS(`__parent.body[__parent.body.length - 1]`))
+
+  /* ---- a tick redraws its row, not the panel ----
+     The panel's body is a new element on every openDrawer() (a new key), so
+     the same element afterwards means it was not drawn again, and the scroll
+     is the reader's place in it. */
+  await evalJS(`(() => {
+    closeDrawer(); openDrawer(__parent.id);
+    const b = $('#dbody'); b.style.flex = 'none'; b.style.height = '240px'; b.scrollTop = 120;
+    window.__tickBody = b.firstElementChild;
+    window.__tickRow = id => [...document.querySelectorAll('#f-subs .sub')]
+      .find(r => r.textContent.includes(id === 'aa0002' ? 'Review the plan' : id));
+  })()`)
+  const tickState = () => evalJS(`({ same: $('#dbody').firstElementChild === __tickBody, scroll: $('#dbody').scrollTop,
+    open: $('#drawer').classList.contains('open'), line: __parent.body.find(l => l.includes('aa0002')),
+    row: __tickRow('aa0002').classList.contains('checked'),
+    all: $('#f-completeall') ? ($('#f-completeall').hidden ? 'hidden' : 'shown') : 'absent' })`)
+  check('the panel is scrolled before the tick', await evalJS(`$('#dbody').scrollTop`) === 120)
+  await evalJS(`__tickRow('aa0002').querySelector('input[type=checkbox]').click()`)
+  let ticked = await tickState()
+  check('ticking a sub-task in the panel ticks its line and its row',
+    /^  - \[x\] Review the plan .*\[done:: \d{4}-\d\d-\d\d\]$/.test(ticked.line) && ticked.row, JSON.stringify(ticked))
+  check('and leaves the panel open, not redrawn, and where it was scrolled',
+    ticked.open && ticked.same && ticked.scroll === 120, JSON.stringify(ticked))
+  /* Every step done, so the panel is drawn without Complete all. Unticking
+     one has to bring it back, and ticking it again takes it away. */
+  await evalJS(`(() => { subSteps(__parent).forEach(s => { if (!s.done) toggleSub(__parent, s.line); });
+    closeDrawer(); openDrawer(__parent.id); $('#dbody').scrollTop = 0; })()`)
+  check('with every step done there is no Complete all', (await tickState()).all === 'absent')
+  await evalJS(`__tickRow('aa0002').querySelector('input[type=checkbox]').click()`)
+  ticked = await tickState()
+  check('unticking one offers Complete all again', ticked.all === 'shown' && !ticked.row && ticked.open, JSON.stringify(ticked))
+  await evalJS(`(() => { const b = $('#dbody'); b.style.flex = 'none'; b.style.height = '240px'; b.scrollTop = 80;
+    window.__tickBody = b.firstElementChild; __tickRow('aa0002').querySelector('input[type=checkbox]').click(); })()`)
+  ticked = await tickState()
+  check('and ticking it back hides it, in place', ticked.all === 'hidden' && ticked.row && ticked.same && ticked.scroll === 80, JSON.stringify(ticked))
   await evalJS(`closeDrawer(); state.locked = true`)
 
   /* ---- the agents' queue ---- */
@@ -273,7 +308,9 @@ try {
   check('a tick from an agent for a sub-task that is not its own is refused', /\[ \] Review the plan/.test(await line('r00001')))
   check('a tick for one still waiting on a blocker is refused too', /\[ \] Implement/.test(await line('i00001')))
   check('a ticked Plan leaves the card in Doing', await evalJS(`locate(state.doc.buckets[0].tiers.flatMap(x => x.tasks).find(t => t.title === 'Handed over').id).tier.name`) === 'Doing')
-  check('what was dealt with is taken out of the queue by id, and the one it could not find stays', await evalJS(`window.__posted.filter(p => p.startsWith('POST /tick-queue.json')).map(p => p.split(' ')[2]).join()`) === '{"done":["q1","q2","q3"]}')
+  check('what was refused is taken out of the queue by id at once, and the one it could not find stays', await evalJS(`window.__posted.filter(p => p.startsWith('POST /tick-queue.json')).map(p => p.split(' ')[2]).join()`) === '{"done":[],"refused":["q2","q3"]}',
+    await evalJS(`window.__posted.join(' | ')`))
+  check('and the tick it applied waits for the save that writes it', await evalJS(`JSON.stringify(state.doc.queued.tick)`) === '["q1"]', await evalJS(`JSON.stringify(state.doc.queued)`))
   check('and the tab has something to save', await evalJS(`state.dirty === true`))
 
   await evalJS(`(() => {

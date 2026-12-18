@@ -116,7 +116,7 @@ try {
 
   await drain('personal', [{ id: 'm0', move: 'aa0001', column: 'Reviewing', by: 'Content strategist agent', draft: DRAFT }])
   check('on a list other than content the request is refused', await column('UI got cheap') === 'To do')
-  check('and cleared, since waiting would not change the answer', await lastPost() === '{"done":["m0"]}', await lastPost())
+  check('and cleared at once, since waiting would not change the answer', await lastPost() === '{"done":[],"refused":["m0"]}', await lastPost())
   check('and nothing on the card changed', !/Draft:/.test(await body('UI got cheap')))
 
   /* ---- on content ---- */
@@ -133,7 +133,8 @@ try {
     await body('UI got cheap'))
   check('a request from any other agent is refused', await column('The design bonanza is over') === 'To do')
   check('a request for any column but Reviewing is refused', await column('I didn\'t change a comma') === 'To do')
-  check('what was dealt with is taken out by id, and the card it could not find stays', await lastPost() === '{"done":["m1","m2","m3"]}', await lastPost())
+  check('what was refused is taken out by id at once, and the card it could not find stays', await lastPost() === '{"done":[],"refused":["m2","m3"]}', await lastPost())
+  check('and the move it made waits for the save that writes it', await evalJS(`JSON.stringify(state.doc.queued.tick)`) === '["m1"]', await evalJS(`JSON.stringify(state.doc.queued)`))
   check('the tab has something to save', await evalJS(`state.dirty === true`))
   check('and says what arrived', /1 draft ready, moved into Reviewing/.test(await evalJS(`$('#status').textContent`)), await evalJS(`$('#status').textContent`))
 

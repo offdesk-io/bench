@@ -9,9 +9,13 @@
  * Written 26 Nov 2026. Both queues are served from a stub, every write is torn
  * out of `fetch`, and the tab is unlocked only for the drain itself, so the run
  * cannot reach todo.md. The runner's settings name a core (core_url), so the
- * chip is a link.
+ * chip is a link. The last part reads and saves the runner's throwaway list for
+ * real, and reads its queue files (BOARD_DATA_ROOT), to follow a drained
+ * request through to the saved file.
  */
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
 import { CHROME_BIN } from './test_browser.mjs'
 
 const PORT = Number(process.env.CDP_PORT) || 9495
@@ -21,10 +25,21 @@ if (!process.env.BOARD_PORT) {
   process.exit(2)
 }
 const BOARD = process.env.BOARD_PORT
+/* The runner's throwaway data folder, for the checks that read what reached the files. */
+const DATA = process.env.BOARD_DATA_ROOT || ''
 const checks = []
 const check = (name, pass, detail = '') => {
   checks.push(pass)
   console.log(`${pass ? '  ok  ' : ' FAIL '} ${name}${detail ? ` — ${detail}` : ''}`)
+}
+
+const until = async (fn, ms = 8000) => {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    try { if (await fn()) return true } catch {}
+    await new Promise(r => setTimeout(r, 150))
+  }
+  return false
 }
 
 const chrome = spawn(CHROME_BIN, [
@@ -120,6 +135,106 @@ async function drain (adds, ticks) {
   await evalJS(`state.locked = true`)
 }
 
+const LIST = path.join(DATA || '', '_test')
+const SAVED = [
+  '# To-do', '', '## 1. Work', '',
+  '### To do', '',
+  '- [ ] **Other task** `id:ot0001`',
+  '',
+  '- [ ] **Queue target** `id:qq0001`',
+  '  - [ ] First step `id:q00001`',
+  '  - [ ] Second step `id:q00002`',
+  '',
+  '### Done', '',
+  ''
+].join('\n')
+const disk = () => fs.readFileSync(path.join(LIST, 'todo.md'), 'utf8')
+const queue = name => { try { return JSON.parse(fs.readFileSync(path.join(LIST, name), 'utf8')) } catch { return [] } }
+const putQueue = (name, items) => fs.writeFileSync(path.join(LIST, name), JSON.stringify(items, null, 2))
+const at = new Date().toISOString().slice(0, 19)
+const addEntry = (id, title) => ({ id, by: 'ana@example.com', as: 'ana@example.com', at, title, bucket: 'Work', column: 'To do', due: '', refs: [] })
+const tickEntry = (id, sub) => ({ id, sub, by: 'owner@example.com', as: 'owner@example.com', owner: true, at, note: '' })
+/* Kept or landed: the request is in todo.md, or it still waits in its queue. */
+const kept = (file, name, qid, landed) => landed.test(disk()) || queue(file).some(e => e.id === qid && !e.refused)
+const tickedLine = sub => new RegExp('- \\[x\\] .*`id:' + sub + '`')
+
+async function freshTab () {
+  await evalJS(`(() => {
+    state.locked = true;
+    if (window.__realFetch) window.fetch = window.__realFetch;
+    watchBusy = true;                           // the test drives the watcher itself
+    lastSaveAt = Date.now() + 1e9;              // and every save
+  })()`)
+  await evalJS(`(async () => { state.locked = false; state.dirty = false; await loadFile(); })()`)
+  await until(() => evalJS(`!!state.doc && !tickDraining && !addDraining`))
+}
+
+async function savedFileChecks () {
+  if (!DATA) { check('the runner says where its throwaway list is (BOARD_DATA_ROOT)', false); return }
+
+  /* Drained, then the tab is gone before it saved. */
+  fs.writeFileSync(path.join(LIST, 'todo.md'), SAVED)
+  putQueue('add-queue.json', [addEntry('sv0001', 'Kept through a lost tab')])
+  putQueue('tick-queue.json', [tickEntry('st0001', 'q00001')])
+  await freshTab()
+  check('the tab drained both queues and has them unsaved',
+    await until(() => evalJS(`state.dirty && !!taskByStableId('sv0001') && !!locateSub('q00001') && locateSub('q00001').step.done`)),
+    await evalJS(`state.dirty + ' ' + !!taskByStableId('sv0001')`))
+  await evalJS(`state.locked = true`)            // the tab is gone: nothing of it is ever saved
+  await new Promise(r => setTimeout(r, 300))
+  check('a task drained by a tab that never saved is in todo.md or still queued',
+    kept('add-queue.json', 'add', 'sv0001', /Kept through a lost tab/), JSON.stringify(queue('add-queue.json')))
+  check('and so is a tick',
+    kept('tick-queue.json', 'tick', 'st0001', tickedLine('q00001')), JSON.stringify(queue('tick-queue.json')))
+
+  /* The next tab applies them again, and its save clears them. */
+  await freshTab()
+  await until(() => evalJS(`state.dirty && !!taskByStableId('sv0001')`))
+  await evalJS(`saveFile(false)`)
+  check('the next tab\'s save writes them',
+    /Kept through a lost tab/.test(disk()) && tickedLine('q00001').test(disk()), disk())
+  check('and only then do they leave their queues',
+    !queue('add-queue.json').length && !queue('tick-queue.json').length,
+    JSON.stringify([queue('add-queue.json'), queue('tick-queue.json')]))
+
+  /* Drained while the watcher was reading the file that somebody else moved. */
+  fs.writeFileSync(path.join(LIST, 'todo.md'), SAVED)
+  putQueue('add-queue.json', [])
+  putQueue('tick-queue.json', [])
+  await freshTab()
+  putQueue('add-queue.json', [addEntry('sv0002', 'Kept through a watcher reload')])
+  putQueue('tick-queue.json', [tickEntry('st0002', 'q00002')])
+  fs.writeFileSync(path.join(LIST, 'todo.md'), SAVED.replace('**Other task**', '**Other task, renamed elsewhere**'))
+  await evalJS(`(() => {
+    const real = window.fetch;
+    window.__held = null;
+    let release;
+    const gate = new Promise(r => (release = r));
+    window.__release = release;
+    window.fetch = (u, o) => {
+      if (String(u).startsWith(FILE_URL + '?') && !(o && o.method && o.method !== 'GET')) {
+        window.__held = true;
+        return gate.then(() => real(u, o));
+      }
+      return real(u, o);
+    };
+    window.__watch = watchOnce();
+  })()`)
+  check('the watcher is reading the moved file', await until(() => evalJS(`window.__held === true`)))
+  await evalJS(`drainTickQueue()`)
+  check('a drain lands while it reads',
+    await until(() => evalJS(`state.dirty && !!taskByStableId('sv0002') && !tickDraining && !addDraining`)))
+  await evalJS(`(async () => { window.__release(); await window.__watch; })()`)
+  await evalJS(`(async () => { if (hasOwnChanges()) await saveFile(false); state.locked = true; })()`)
+  check('a task drained during a watcher reload is in todo.md or still queued',
+    kept('add-queue.json', 'add', 'sv0002', /Kept through a watcher reload/), JSON.stringify(queue('add-queue.json')) + '\n' + disk())
+  check('and so is a tick',
+    kept('tick-queue.json', 'tick', 'st0002', tickedLine('q00002')), JSON.stringify(queue('tick-queue.json')) + '\n' + disk())
+  check('and the watcher saved the tab\'s drain rather than reading the file over it',
+    /Kept through a watcher reload/.test(disk()) && tickedLine('q00002').test(disk()) && !queue('add-queue.json').length, disk())
+  check('and the other side\'s change is kept', /Other task, renamed elsewhere/.test(disk()), disk())
+}
+
 const all = `state.doc.buckets.flatMap(b => b.tiers.flatMap(x => x.tasks.map(t => ({ t, b: b.name, c: x.name }))))`
 const posted = route => evalJS(`(window.__posted.filter(p => p.startsWith('POST ${route}')).pop() || '').split(' ').slice(2).join(' ')`)
 const lineOf = sid => evalJS(`(() => { const f = ${all}.find(x => x.t.stableId === ${JSON.stringify(sid)}); return f ? [f.b, f.c, serializeTask(f.t)[0]] : null })()`)
@@ -148,8 +263,10 @@ try {
   check('a task the list already carries the id of is not added again',
     await evalJS(`${all}.filter(x => x.t.stableId === 'bb0001').length`) === 1)
   const addPost = JSON.parse(await posted('/add-queue.json') || '{}')
-  check('what was added, or was there already, is cleared by id',
-    JSON.stringify(addPost.done) === JSON.stringify(['nw0001', 'nw0002', 'bb0001']), JSON.stringify(addPost))
+  const held = kind => evalJS(`(state.doc.queued || {})[${JSON.stringify(kind)}] || []`)
+  check('what was added, or was there already, waits by id for the save that writes it',
+    JSON.stringify(await held('add')) === JSON.stringify(['nw0001', 'nw0002', 'bb0001']) && addPost.done?.length === 0,
+    JSON.stringify(await held('add')) + ' ' + JSON.stringify(addPost))
   check('what could not be added is sent back refused, with why',
     /no bucket called Gone/.test(addPost.refused?.nw0003) && /only the owner/.test(addPost.refused?.nw0004),
     JSON.stringify(addPost.refused))
@@ -174,9 +291,10 @@ try {
   const subs = await evalJS(`(() => { const t = ${all}.find(x => x.t.stableId === 'aa0001').t; return splitBody(t).steps.map(s => s.done) })()`)
   check('a tick acting for the assignee is applied, by email or as agent:<name>, and the owner\'s through the PA on a sub-task with no assignee',
     JSON.stringify(subs) === '[true,false,true,true,false]', JSON.stringify(subs))
-  check('one for someone else\'s sub-task, or for no one\'s without the owner\'s mark, is refused, and all cleared',
-    (await posted('/tick-queue.json')) === '{"done":["t1","t2","t3","t4","t5"]}' && /2 requests refused/.test(await evalJS(`$('#status').textContent`)),
+  check('one for someone else\'s sub-task, or for no one\'s without the owner\'s mark, is refused and cleared at once',
+    (await posted('/tick-queue.json')) === '{"done":[],"refused":["t2","t5"]}' && /2 requests refused/.test(await evalJS(`$('#status').textContent`)),
     (await posted('/tick-queue.json')) + ' / ' + await evalJS(`$('#status').textContent`))
+  check('and the applied ones wait for the save', JSON.stringify(await held('tick')) === '["t1","t3","t4"]', JSON.stringify(await held('tick')))
 
   /* ---- changes to a task already there, from a person's own PA or key ---- */
 
@@ -209,8 +327,10 @@ try {
   check('moved into Done is ticked', shelf && shelf[1] === 'Done' && /^- \[x\]/.test(shelf[2]), JSON.stringify(shelf))
   check('a deleted task is gone', (await lineOf('nw0002')) === null)
   const changePost = JSON.parse(await posted('/add-queue.json') || '{}')
-  check('every change is cleared, and one for a task not there is refused with why',
-    changePost.done?.length === 8 && /no task with id zz9999/.test(changePost.refused?.ch0008 || ''), JSON.stringify(changePost))
+  const heldChanges = (await held('add')).filter(i => changes.some(c => c.id === i))
+  check('every change waits for the save, and one for a task not there is refused with why',
+    heldChanges.length === 8 && changePost.done?.length === 0 && /no task with id zz9999/.test(changePost.refused?.ch0008 || ''),
+    JSON.stringify(heldChanges) + ' ' + JSON.stringify(changePost))
   check('the tab says what it made', /8 changes made through Offdesk/.test(await evalJS(`$('#status').textContent`)),
     await evalJS(`$('#status').textContent`))
   await drain(changes.slice(0, 4), [])
@@ -232,6 +352,14 @@ try {
     JSON.stringify(chips))
 
   check('nothing reached todo.md', await evalJS(`window.__posted.every(p => /^POST \\/(add|tick)-queue\\.json/.test(p))`), await evalJS(`window.__posted.join(' | ')`))
+
+  /* ---- through to the saved file ----
+     The runner's own throwaway list, read and saved for real. An entry may
+     leave a queue only once a save holding it has landed, so however the tab
+     loses its document first, each request ends in todo.md or still in its
+     queue. */
+
+  await savedFileChecks()
 } finally {
   ws.close()
   chrome.kill()
