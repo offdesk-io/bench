@@ -823,7 +823,11 @@ async function saveFile(auto, forceBackup){
     const headers = { 'Content-Type':'application/json' };
     if (state.diskStamp) headers['If-Unmodified-Since'] = state.diskStamp;
     if (state.diskHash) headers['If-Match'] = state.diskHash;
-    const res = await fetch(benchUrl(FILE_URL) + (forceBackup ? '?backup=force' : ''), {
+    /* The first save of a document that moved tasks off the retired
+       `cancelled:` tag asks for a backup of its own, so the list as it was
+       before that rewrite is kept whatever this run has already backed up. */
+    const backup = forceBackup || !!doc.cancelTags;
+    const res = await fetch(benchUrl(FILE_URL) + (backup ? '?backup=force' : ''), {
       method: 'PUT', headers,
       /* The list this was read from, so it cannot land on another one. */
       body: JSON.stringify(Object.assign({ text, base }, state.docBoard ? { board: state.docBoard } : {},
@@ -872,6 +876,7 @@ async function saveFile(auto, forceBackup){
     }
     if (!res.ok) throw new Error(info.error || ('the server answered ' + res.status));
     if (held) unqueue(doc, held);
+    doc.cancelTags = 0;
     lastSaveAt = Date.now();
     const note = (auto ? 'auto-saved' : 'saved ' + new Date().toLocaleTimeString()) +
       (info.merged ? ' with changes made elsewhere' : '') +

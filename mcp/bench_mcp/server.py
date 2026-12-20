@@ -109,10 +109,12 @@ TOOLS = [
         "to": TO,
         "bucket": {"type": "string", "minLength": 1, "description": "Move it to this bucket."},
         "column": {"type": "string", "minLength": 1,
-                   "description": "Move it to this column: Backlog, To do, Doing, Reviewing or Done."}},
+                   "description": "Move it to this column: Backlog, To do, Doing, Reviewing, Done, or Cancelled "
+                                  "for one decided against."}},
         ["board", "id"]),
         description="Change a task as the person you act for could on the board: its title, dates, scores, who it "
-                    "is with, or move it to another column or bucket (Done ticks it). Give only what changes. "
+                    "is with, or move it to another column or bucket (Done and Cancelled tick it). Give only "
+                    "what changes. "
                     "Queued, applied when the board next loads."),
     types.Tool(name="note", annotations=WRITE, input_schema=_obj({
         "board": BOARD, "id": TASK_ID,

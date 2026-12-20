@@ -51,6 +51,15 @@ const TIER_RENAMED = { 'Waiting review': 'Reviewing', 'Waiting for review': 'Rev
    the same name. */
 const DONE_HEADING = 'Done';
 
+/* The heading a task decided against lives under: ticked, like a finished one,
+   and kept out of every count of finished work by where it sits rather than by
+   a tag (countsAsFinished() below). First in a bucket, ahead of Done, so the
+   board draws it to Done's right. Until 20 Dec 2026 a cancellation was a tick
+   plus `cancelled:YYYY-MM-DD`; gatherDone() reads a task still carrying that
+   tag as sitting here, and the next save writes it without the tag. core/todo.py
+   holds the same name. */
+const CANCELLED_HEADING = 'Cancelled';
+
 let uidCounter = 0;
 const uid = () => 't' + (++uidCounter);
 
@@ -155,9 +164,11 @@ function readTags(rest){
     /* Why a ticked task was ticked, when the answer is "it wasn't done".
        First-class rather than left in `extra` because every count of finished
        work has to be able to leave these out — see CONVENTIONS.md, Cancelling
-       a task. `cancelled` is decided against; `archived` is no longer
-       relevant. Both carry the date the decision was made, which is not
-       necessarily `done:`. */
+       a task. `archived` is no longer relevant, and carries the date that was
+       decided, which is not necessarily `done:`. `cancelled` is retired: the
+       Cancelled heading says it now, and it is read only so that gatherDone()
+       can move a task still carrying it there, and so the done-archive's older
+       lines still read as cancelled. */
     else if (key === 'cancelled') cancelled = v.trim();
     else if (key === 'archived') archived = v.trim();
     /* Who wrote the task and who last changed it, by the email they signed in
@@ -227,12 +238,14 @@ function parseTask(rawLines){
 }
 
 /* Whether a ticked task counts as work that was done. A cancellation is a tick
-   plus `cancelled:` or `archived:` (CONVENTIONS.md, Cancelling a task), so the
-   box being ticked no longer means "finished" on its own — and every count of
-   completed work has to ask this rather than asking `t.done`. Undated finished
-   work is not counted either: `done:` is what puts it in a window. */
-function countsAsFinished(t){
-  return !!(t.done && t.doneOn && !t.cancelled && !t.archived);
+   under the Cancelled heading, and `archived:` is a tick plus the tag
+   (CONVENTIONS.md, Cancelling a task), so the box being ticked no longer means
+   "finished" on its own — and every count of completed work has to ask this
+   rather than asking `t.done`. `column` is the heading the task sits under,
+   which the task itself does not carry. Undated finished work is not counted
+   either: `done:` is what puts it in a window. */
+function countsAsFinished(t, column){
+  return !!(t.done && t.doneOn && column !== CANCELLED_HEADING && !t.archived);
 }
 
 /* A reference to a record in another module: `<module>:<kind>/<id>`, as
@@ -325,7 +338,9 @@ function serializeTask(t){
        unticked one carrying either is what check_todo.py reports as a FIX —
        most likely a tick that was forgotten — and dropping the tag on the next
        autosave would throw that away rather than let the owner fix it. Unlike
-       `done:`, which is meaningless on an open task, these carry a decision. */
+       `done:`, which is meaningless on an open task, these carry a decision.
+       A task never reaches here with `cancelled` set, since gatherDone() moves
+       it to the Cancelled heading on read; a sub-task still can. */
     if (t.cancelled) tags.push('`cancelled:' + t.cancelled + '`');
     if (t.archived)  tags.push('`archived:' + t.archived + '`');
     if (t.urgent) tags.push('`urgent`');
@@ -443,25 +458,42 @@ function parseDoc(text){
   return doc;
 }
 
-/* A ticked task belongs under its bucket's Done heading. A file written before
-   that was true has them under whichever heading they were ticked in, so they
-   are gathered here, on every read: an old backup lands the same way as a list
-   not yet rewritten, and the next save writes them where they now live, the way
-   a renamed heading is (TIER_RENAMED). The order is the file's own, appended
-   after what Done already held; when a bucket has no Done heading yet one is
-   made, first, and only if something ticked needs it. core/todo.py's parse_doc
-   gathers in the same order, which is what the fixtures compare.
+/* A ticked task belongs under its bucket's Done heading, or under Cancelled
+   when it was decided against. A file written before that was true has them
+   under whichever heading they were ticked in, so they are gathered here, on
+   every read: an old backup lands the same way as a list not yet rewritten, and
+   the next save writes them where they now live, the way a renamed heading is
+   (TIER_RENAMED). The order is the file's own, appended after what the heading
+   already held; when a bucket has no Done heading yet one is made, first (after
+   a Cancelled heading that is first), and only if something ticked needs it,
+   and then the same for Cancelled, ahead of it. core/todo.py's parse_doc gathers in the same order, which is what the
+   fixtures compare.
 
-   The tick still means finished and the heading means where it is. A task in
-   Done that is not ticked is left alone. */
+   A task still carrying the retired `cancelled:` tag, wherever it is, goes to
+   Cancelled, ticked, dated the day the tag says, and loses the tag: marked
+   dirty, so the next save writes it the new way, and counted in
+   `doc.cancelTags` so the board can say so and back the list up first. The
+   tick still means ticked and the heading means why. A task in Done or
+   Cancelled that is not ticked is left alone. */
 function gatherDone(doc){
+  doc.cancelTags = 0;
   doc.buckets.forEach(b => {
-    const stray = [];
+    const stray = [], dropped = [], cancelling = new Set();
+    b.tiers.forEach(tier => tier.tasks.forEach(t => {
+      if (!t.cancelled) return;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(t.cancelled)) t.doneOn = t.cancelled;
+      t.done = true;
+      t.cancelled = '';
+      t.dirty = true;
+      doc.cancelTags++;
+      if (tier.name !== CANCELLED_HEADING) cancelling.add(t);
+    }));
     b.tiers.forEach(tier => {
-      if (tier.name === DONE_HEADING) return;
-      const keep = tier.tasks.filter(t => !t.done);
+      const leaves = t => cancelling.has(t) ||
+        (t.done && tier.name !== DONE_HEADING && tier.name !== CANCELLED_HEADING);
+      const keep = tier.tasks.filter(t => !leaves(t));
       if (keep.length === tier.tasks.length) return;
-      tier.tasks.forEach(t => { if (t.done) stray.push(t); });
+      tier.tasks.forEach(t => { if (leaves(t)) (cancelling.has(t) ? dropped : stray).push(t); });
       tier.tasks = keep;
       if (!keep.length) {
         /* Emptied: what is left is a heading with the blank line under it, the
@@ -471,13 +503,18 @@ function gatherDone(doc){
         tier.tail = tier.tail.some(l => l.trim() !== '') ? tier.tail : [];
       }
     });
-    if (!stray.length) return;
-    let done = b.tiers.find(t => t.name === DONE_HEADING);
-    if (!done) {
-      done = { name: DONE_HEADING, raw: null, lead: [''], tasks: [], tail: [''] };
-      b.tiers.unshift(done);
-    }
-    stray.forEach(t => { done.tasks.push(t); });
+    [[DONE_HEADING, stray], [CANCELLED_HEADING, dropped]].forEach(([name, moving]) => {
+      if (!moving.length) return;
+      let to = b.tiers.find(t => t.name === name);
+      if (!to) {
+        /* First in the bucket, except that Done goes after a Cancelled already
+           there, so the file reads Cancelled, Done whichever was made first. */
+        to = { name, raw: null, lead: [''], tasks: [], tail: [''] };
+        const after = name === DONE_HEADING && b.tiers.length && b.tiers[0].name === CANCELLED_HEADING;
+        b.tiers.splice(after ? 1 : 0, 0, to);
+      }
+      moving.forEach(t => { to.tasks.push(t); });
+    });
   });
 }
 

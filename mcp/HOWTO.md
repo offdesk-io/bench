@@ -20,7 +20,8 @@ work stands, or to add or change something on the list.
 - **Changing a task, when you are a person's own PA or their agent.** You act as them and may do what they
   could on the board. Find the task's id with `bench.tasks` or `bench.task` first, then:
   - `bench.edit`: its title, `due`, `start`, `impact`, `effort`, who it is with (`to`), or move it with
-    `column` (Backlog, To do, Doing, Reviewing, Done; Done ticks it) or `bucket`. Give only what changes;
+    `column` (Backlog, To do, Doing, Reviewing, Done, Cancelled; Done and Cancelled tick it, Cancelled for
+    one decided against) or `bucket`. Give only what changes;
     an empty `due` or `to` clears it.
   - `bench.note`: add a line of notes.
   - `bench.agenda`: add a topic (and a line of context) to a meeting's agenda, or `remove` one. "Add X to

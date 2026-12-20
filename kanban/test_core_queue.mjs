@@ -337,6 +337,39 @@ try {
   const again = await body('mm0001')
   check('the same changes drained again write nothing twice', JSON.stringify(again) === JSON.stringify(weekly), JSON.stringify(again))
 
+  /* ---- Cancelled: an edit into it ticks the task dated today, out of it unticks ---- */
+
+  const todayIs = await evalJS(`ymd(today())`)
+  await evalJS(`(() => { const f = taskByStableId('cc0001'); f.task.doneOn = '2026-11-01'; })()`)
+  await drain([
+    { id: 'cx0001', op: 'edit', task: 'mm0001', column: 'Cancelled', by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'cx0002', op: 'edit', task: 'cc0001', column: 'cancelled', bucket: 'Home', by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 'nw0009', by: 'ana@example.com', title: 'Straight into Cancelled', bucket: 'Work', column: 'Cancelled' }
+  ], [])
+  const dropped = await lineOf('mm0001')
+  check('an edit into Cancelled ticks the task, dated today, under a Cancelled heading the bucket did not have',
+    dropped && dropped[0] === 'Work' && dropped[1] === 'Cancelled' && /^- \[x\]/.test(dropped[2]) &&
+      dropped[2].includes('`done:' + todayIs + '`'), JSON.stringify(dropped))
+  check('the heading is the first in the bucket, so the board draws it right of Done',
+    await evalJS(`state.doc.buckets[0].tiers[0].name`) === 'Cancelled' &&
+      JSON.stringify((await evalJS(`boardColumns()`)).slice(-2)) === '["Done","Cancelled"]',
+    JSON.stringify(await evalJS(`boardColumns()`)))
+  check('and its open sub-task is ticked with it',
+    await evalJS(`splitBody(taskByStableId('mm0001').task).steps.every(s => s.done)`))
+  const fromDone = await lineOf('cc0001')
+  check('one already ticked in Done moves into Cancelled and is dated today, the day it was decided against',
+    fromDone && fromDone[1] === 'Cancelled' && fromDone[2].includes('`done:' + todayIs + '`'), JSON.stringify(fromDone))
+  const cancelPost = JSON.parse(await posted('/add-queue.json') || '{}')
+  check('a new task cannot go straight into Cancelled',
+    /only the owner puts a task in Cancelled/.test(cancelPost.refused?.nw0009 || ''), JSON.stringify(cancelPost))
+  check('Cancelled tasks do not count as finished work',
+    await evalJS(`${all}.filter(x => x.t.done && countsAsFinished(x.t, x.c)).every(x => x.c !== 'Cancelled')`) &&
+      await evalJS(`${all}.filter(x => x.c === 'Cancelled').length`) === 2)
+  await drain([{ id: 'cx0003', op: 'edit', task: 'mm0001', column: 'To do', by: 'ana@example.com', as: 'ana@example.com' }], [])
+  const back = await lineOf('mm0001')
+  check('an edit out of Cancelled unticks it, the same as dragging it out',
+    back && back[1] === 'To do' && /^- \[ \]/.test(back[2]) && !back[2].includes('`done:'), JSON.stringify(back))
+
   /* ---- the chips ---- */
 
   const chips = await evalJS(`(() => {

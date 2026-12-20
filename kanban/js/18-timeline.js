@@ -917,7 +917,7 @@ function renderHeadline(){
   BoardUI.mountFlushed(bar, BoardUI.h(BoardUI.HeadlineBar, {
     model: {
       title: t.title,
-      where: hl.bucket.name + ' · ' + (t.done ? DONE_COL : hl.tier.name),
+      where: hl.bucket.name + ' · ' + columnOf(t, hl.tier.name),
       chips,
       age: age === null ? null : (age <= 0 ? 'set today' : 'set ' + age + ' day' + (age > 1 ? 's' : '') + ' ago'),
       solved: !!t.done
@@ -965,7 +965,7 @@ function renderBoard(){
   const columns = boardColumns();
   board.style.setProperty('--cols', columns.length);
   const data = columns.map((name, i) => {
-    const isDone = name === DONE_COL;
+    const isDone = isTickedCol(name);
     const mode = sortMode(name);
     let entries = [];
     shown.forEach(bucket => {
@@ -974,10 +974,11 @@ function renderBoard(){
       if (isDone) {
         /* Its own heading now, so this reads the tier like any other. What the
            tick moves there is setDone()'s job, and gatherDone() in core/todo.js
-           does the same for a file written before that was true. */
-        const tier = bucket.tiers.find(t => t.name === DONE_COL);
+           does the same for a file written before that was true. Cancelled is
+           read the same way. */
+        const tier = bucket.tiers.find(t => t.name === name);
         if (tier) tier.tasks.forEach(t => {
-          if (matches(t, DONE_COL)) entries.push({ t, color, label });
+          if (matches(t, name)) entries.push({ t, color, label });
         });
       } else {
         const tier = bucket.tiers.find(t => t.name === name);
@@ -1216,13 +1217,14 @@ function dropTask(id, tierName, zone, clientY){
   if (tierName === DONE_COL) {
     const msg = blockedMessage(allItems(), loc.task.blockedBy);
     if (msg) { showToast(msg, 'blocked'); return; }
-    if (setDone(loc.task, true)) { markDirty(); refreshView(); }
+    if (finishTask(loc.task)) { markDirty(); refreshView(); }
     if (state.openTask === id) openDrawer(id);
     return;
   }
   // A column says where the card is, never who has it, so a drop leaves
-  // `[to::]` alone.
-  setDone(loc.task, false, { stay: true });       // dragged back out of Done
+  // `[to::]` alone. Into Cancelled ticks it, dated today; anywhere else
+  // unticks it, dragged back out of Done or Cancelled.
+  tickForColumn(loc.task, tierName);
 
   const targetTier = ensureTier(loc.bucket, tierName);
 

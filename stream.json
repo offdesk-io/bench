@@ -15,18 +15,22 @@
     "review":  "Reviewing",
     "done":    "Done"
   },
-  "reserved": ["Backlog", "To do", "Doing", "Reviewing", "Done"],
+  "reserved": ["Backlog", "To do", "Doing", "Reviewing", "Done", "Cancelled"],
   "hints": {
     "Backlog":        "no time pressure yet",
     "To do":          "two to four weeks out",
     "Doing":          "current focus, next two weeks",
     "Reviewing":      "done, waiting for a look",
-    "Done":           "ticked off"
+    "Done":           "ticked off",
+    "Cancelled":      "decided against"
   },
   "synthetic": [
     { "lane": "Done", "state": "done", "draggable": true,
       "when": { "field": "done", "is": true },
-      "note": "an item is ticked where it sits; there is no Done heading" }
+      "note": "an item is ticked where it sits; there is no Done heading" },
+    { "lane": "Cancelled", "draggable": true, "resolution": "dropped",
+      "when": { "field": "done", "is": true },
+      "note": "a ticked item under the Cancelled heading, decided against; after Done" }
   ],
 
   "fields": [

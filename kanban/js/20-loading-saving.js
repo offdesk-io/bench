@@ -62,6 +62,15 @@ function load(text, name, opts){
   if (renamed) { markDirty(); $('#status').textContent = 'renamed “Parked” to “Backlog” — save to apply'; }
   if (minted) { markDirty(); $('#status').textContent = 'gave ' + minted + ' task' + (minted === 1 ? '' : 's') +
     ' an id — save to apply'; }
+  /* A task still carrying the retired `cancelled:` tag was read under
+     Cancelled (gatherDone() in core/todo.js). Saved like the fixups above, and
+     saveFile() takes a backup of the list first, the first time. */
+  const retagged = doc.cancelTags || 0;
+  if (retagged) {
+    markDirty();
+    $('#status').textContent = 'moved ' + retagged + ' cancelled task' + (retagged === 1 ? '' : 's') +
+      ' into Cancelled — save to apply';
+  }
   if (stamped) {
     markDirty();
     $('#status').textContent = 'dated ' + stamped + ' finished task' + (stamped === 1 ? '' : 's') +
@@ -105,7 +114,7 @@ function load(text, name, opts){
   // document is what "nothing to undo yet" means.
   resetUndo();
   // Set last: markDirty clears it, and both migrations go through markDirty.
-  state.migratedOnly = !!(renamed || stamped || rolled.n || rolled.moved);
+  state.migratedOnly = !!(renamed || stamped || retagged || rolled.n || rolled.moved);
 }
 
 /* A link naming a task arrives before there is a document to find it in, so it

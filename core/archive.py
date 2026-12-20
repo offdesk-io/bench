@@ -45,6 +45,9 @@ def read_archive(path):
         t = todo.parse_task([line])
         if not (t.done and t.done_on):
             continue
-        t.bucket, t.column = bucket, tier
+        # A line archived before 20 Dec 2026 says it was cancelled with the
+        # tag rather than the heading. Read as Cancelled, the way parse_doc()
+        # reads the live file, without rewriting the archive.
+        t.bucket, t.column = bucket, todo.CANCELLED_HEADING if t.cancelled else tier
         out.append(t)
     return out

@@ -396,6 +396,17 @@ function bucketColor(name, index){
    and where a ticked task lives. The name comes from core/todo.js, which reads
    and writes it too. */
 const DONE_COL = DONE_HEADING;
+/* The other heading a ticked task lives under, for one decided against. Drawn
+   to the right of Done on every bucket, and like Done it is a place: moving a
+   card in ticks it, moving it out unticks it (tickForColumn() in
+   04-tier-two-the-one-thing.js). The name comes from core/todo.js. */
+const CANCELLED_COL = CANCELLED_HEADING;
+/* The two headings a ticked task sits under. */
+function isTickedCol(name){ return name === DONE_COL || name === CANCELLED_COL; }
+/* The column a task is in, as the board names it: a ticked task is in Done
+   unless it sits in Cancelled. Anything with `done` will do, an item or a
+   sub-step as well as a task. */
+function columnOf(t, tierName){ return t.done && !isTickedCol(tierName) ? DONE_COL : tierName; }
 /* Who the two review sub-tasks of a handover are assigned to, and so whose move
    it is when one of them opens. The name as people.md and `[to::]` spell it. */
 /* Set by /owner.js from data/profile.md; "Me" where there is no server. */
@@ -418,16 +429,16 @@ const BACKLOG_TIER = 'Backlog';
    site. */
 const TODO_TIER = 'To do';
 const DOING_TIER = 'Doing';
-/* These five are matched by string all through the board, unlike an ordinary
+/* These six are matched by string all through the board, unlike an ordinary
    tier a bucket adds — a real per-column identity that survives a rename
    would mean a marker stored in the file itself, changing the format both
    todo.js and todo.py read, which is a bigger job than this is. So instead
-   the Edit Columns editor simply refuses to rename any of the five away from
+   the Edit Columns editor simply refuses to rename any of the six away from
    this exact text (see tierNameTaken() in 09-columns.js) — the same
-   protection every other load-bearing name here gets, extended to Done now
-   that it is a heading too. Any other tier a bucket adds
+   protection every other load-bearing name here gets, extended to Done and
+   Cancelled now that they are headings too. Any other tier a bucket adds
    stays freely renamable. */
-const RESERVED_TIERS = [BACKLOG_TIER, TODO_TIER, DOING_TIER, WAIT_COL, DONE_COL];
+const RESERVED_TIERS = [BACKLOG_TIER, TODO_TIER, DOING_TIER, WAIT_COL, DONE_COL, CANCELLED_COL];
 /* The first bucket tab shows every bucket at once. Not a real bucket, so it
    needs a name no heading in the file could ever produce. */
 const ALL_BUCKETS = '__all__';
@@ -512,12 +523,14 @@ const TIER_HINT = {
   'Next':    'after that',
   'Doing':   'current focus, next two weeks',
   'Now':     'current focus',
-  'Done':    'ticked off'
+  'Done':    'ticked off',
+  'Cancelled': 'decided against'
 };
 
-/* The file lists tiers Done → Backlog. The board shows them the other way
-   round, so Done is on the far right. allTiers() keeps Done first whatever
-   order the buckets happen to hold their headings in. Who is doing a task is
+/* The file lists tiers Cancelled, Done → Backlog. The board shows them the
+   other way round, so Cancelled is on the far right with Done beside it.
+   allTiers() keeps those two first whatever order the buckets happen to hold
+   their headings in. Who is doing a task is
    its assignee (`[to::]`), never a column of its own: Handed to AI went on 21
    Sep 2026, and a task an agent has stays in To do or Doing like any other. */
 function boardColumns(){

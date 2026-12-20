@@ -66,7 +66,8 @@ async def test_boards(server, board):
     r = await call(server, "boards", {})
     out = text(r)
     assert not r.is_error
-    assert "work" in out and "Work (Backlog, To do, Doing, Reviewing, Done)" in out and "Home (To do)" in out
+    assert "work" in out and "Work (Backlog, To do, Doing, Reviewing, Done, Cancelled)" in out
+    assert "Home (To do, Cancelled)" in out
     nothing = await call(server, "boards", {}, sub="rui@example.com")
     assert not nothing.is_error and "No boards" in text(nothing)
 

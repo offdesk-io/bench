@@ -181,6 +181,42 @@ def test_a_tag_with_no_handover_says_who_hands_it_over():
           "The board gives it an id" in text.get(16, ""), True)
 
 
+CANCELS = """# To-do
+
+## 1. Home
+
+### Cancelled
+
+- [x] **Decided against** `done:2026-12-01` `id:ca0001`
+- [ ] **Under Cancelled, not ticked** `id:ca0002`
+  - [ ] An open step under it
+
+### Done
+
+- [x] **Still has the old tag** `done:2026-12-02` `cancelled:2026-12-02` `id:ca0003`
+- [x] **No longer relevant** `done:2026-12-03` `archived:2026-12-03` `id:ca0004`
+
+### To do
+
+- [ ] **Archived but open** `archived:2026-12-04` `id:ca0005`
+- [ ] **A step carries the old tag**
+  - [x] Dropped step `done:2026-12-05` `cancelled:2026-12-05`
+"""
+
+
+def test_cancelling_is_the_heading_not_the_tag():
+    lines = CANCELS.splitlines()
+    found = check_todo.check_cancelled(check_todo.parse_tasks(lines))
+    got = sorted((f.line_no, f.severity) for f in found)
+    check("the old tag on a task and on a step, an open task under Cancelled and an open archived: are FIXes",
+          got, [(8, "FIX"), (13, "FIX"), (18, "FIX"), (20, "FIX")])
+    text = {f.line_no: f.message for f in found}
+    check("the old tag says to move it under Cancelled", "### Cancelled" in text.get(13, ""), True)
+    check("an open task under Cancelled says to tick it", "not ticked" in text.get(8, ""), True)
+    check("a ticked task under Cancelled and a ticked archived: one are left alone",
+          (7 in text, 14 in text), (False, False))
+
+
 def test_the_calendar_is_the_checked_lists():
     """A list with no memory folder of its own reads its own profile's
     holidays, never the owner's; an inheriting list keeps the owner's."""
@@ -293,6 +329,7 @@ def test_a_message_to_someone_with_no_language_is_flagged():
 
 
 def main():
+    test_cancelling_is_the_heading_not_the_tag()
     test_a_message_to_someone_with_no_language_is_flagged()
     test_pushing_code_is_not_contacting_anyone()
     test_the_calendar_is_the_checked_lists()

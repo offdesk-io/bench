@@ -1272,14 +1272,15 @@ function openDrawer(id, focusTitle){
   // column there, so the panel says the same thing rather than hiding it in a
   // tick box that has nothing to do with the other columns.
   const cols = boardColumns();
-  const nowIn = t.done ? DONE_COL : loc.tier.name;
+  const nowIn = columnOf(t, loc.tier.name);
   // Neutral rather than a per-column palette — the columns themselves vary by
   // board and carry no fixed meaning beyond "further along", except the last
-  // one, which always means done.
+  // two, which always mean done and decided against.
   // Labelled the way the board labels them, valued by the heading the document
   // carries: this stepper is what moves a card on a phone, where there is no
   // drag, so the two must read as the same column.
-  const tierStops = cols.map(n => ({ value: n, label: tierLabel(n), color: n === DONE_COL ? 'var(--tenon-text-success)' : 'var(--tenon-text-accent)' }));
+  const tierStops = cols.map(n => ({ value: n, label: tierLabel(n),
+    color: n === DONE_COL ? 'var(--tenon-text-success)' : n === CANCELLED_COL ? 'var(--tenon-text-warning)' : 'var(--tenon-text-accent)' }));
   const subs = subSteps(t);
   const sugg = suggestions(t);
   const proj = taskProject(t);
@@ -1531,17 +1532,17 @@ function openDrawer(id, focusTitle){
   };
 
   /* Picking Done here ticks the task off, which moves it under the Done heading,
-     and picking anything else unticks it into that column — exactly what
-     dragging a card in or out of the Done column does. */
+     picking Cancelled ticks it into Cancelled, and picking anything else
+     unticks it into that column — exactly what dragging a card does. */
   wireStepPicker('f-tier', tierStops, pick => {
     if (pick === DONE_COL) {
       const msg = blockedMessage(allItems(), t.blockedBy);
       if (msg) { showToast(msg, 'blocked'); openDrawer(id); return; }
-      setDone(t, true);
+      finishTask(t);
       markDirty(); refreshView(); openDrawer(id);
       return;
     }
-    setDone(t, false, { stay: true });
+    tickForColumn(t, pick);
     const target = ensureTier(loc.bucket, pick);
     if (target !== loc.tier) {
       loc.tier.tasks.splice(loc.index, 1);
@@ -2510,13 +2511,14 @@ function renderBulkBar(){
 
 /* Same sheet shape as confirmDeleteHeading (08-buckets.js): a <select> read as
    it changes, since showModal takes the sheet down before Move runs and the
-   select is gone by then. Every column is offered, Done included — a bulk
-   move is a plain relocation, not a tick, so it carries none of moveCardTo()'s
-   (04-tier-two-the-one-thing.js) guard against landing on or leaving Done. */
+   select is gone by then. Every column is offered, Done and Cancelled
+   included — a bulk move is a plain relocation, not a tick, so it carries none
+   of moveCardTo()'s (04-tier-two-the-one-thing.js) guard against landing on or
+   leaving them. */
 function openBulkColumnPicker(){
   const locs = selectedLocations();
   if (!locs.length) return;
-  const options = tierOrder().concat([DONE_COL]);
+  const options = tierOrder().concat([DONE_COL, CANCELLED_COL]);
   let dest = options[0];
   showModal('Move ' + locs.length + ' card' + (locs.length === 1 ? '' : 's') + ' to a column',
     'Each keeps its bucket and lands at the top of the column you pick, whatever column it is in now.',
@@ -2552,12 +2554,11 @@ function bulkMoveToColumn(tierName){
   state.selectedIds.forEach(id => {
     const loc = locate(id);
     if (!loc || loc.tier.name === tierName) return;
+    // Into Done or Cancelled ticks the card, out of them unticks it, the same
+    // as ticking it by hand; before the move, which it leaves to this.
+    tickForColumn(loc.task, tierName);
     loc.tier.tasks.splice(loc.index, 1);
     ensureTier(loc.bucket, tierName).tasks.unshift(loc.task);
-    // Into Done ticks the card, out of Done unticks it, the same as ticking
-    // it by hand; `stay` because the card has already been placed.
-    const inDone = tierName === DONE_COL;
-    if (loc.task.done !== inDone) setDone(loc.task, inDone, { stay: true });
     moved++;
   });
   state.selectedIds.clear();

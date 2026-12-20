@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(TODOS, "core"))
 import todo  # noqa: E402
 
 DATA = os.path.join(TODOS, "data")
-COLUMNS = ["Backlog", "To do", "Doing", "Reviewing", "Done"]
+COLUMNS = ["Backlog", "To do", "Doing", "Reviewing", "Done", "Cancelled"]
 
 
 def boards():
@@ -59,7 +59,7 @@ def show(t):
             ("Urgent", "yes" if t.urgent else ""), ("This week", "yes" if t.week else ""),
             ("Repeats", t.repeat), ("Blocked by", ", ".join(t.blocked_by)),
             ("Slug", t.slug), ("Headline", t.headline), ("Chat", t.chat),
-            ("Done on", t.done_on), ("Cancelled", t.cancelled), ("Archived", t.archived),
+            ("Done on", t.done_on), ("Archived", t.archived),
             ("Other tags", " ".join(t.extra))]
     for k, v in rows:
         if v:

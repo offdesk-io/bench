@@ -235,7 +235,17 @@ const NEW_DOCS = [
         + '- [ ] **Send the deck** [impact:: med]  [lead:: Acme-Studio] `id:rr0001`\n'
         + '- [ ] **Old form** `lead:acme-studio`\n'
         + '- [ ] **Both** [lead:: beta-co] [ref:: binder:org/beta-co] [ref:: calls:call/x-1]\n'
-        + '  - [ ] A step [ref:: binder:org/gamma]\n' }
+        + '  - [ ] A step [ref:: binder:org/gamma]\n' },
+  { why: 'a task carrying the retired cancelled: tag is read under its bucket\'s Cancelled heading '
+       + 'wherever it is, ticked and dated the day the tag says, without the tag, appended after what '
+       + 'Cancelled already held; a bucket with none gets one, first, ahead of Done. A ticked task '
+       + 'already under Cancelled stays, and so does an unticked one. It does not round-trip.',
+    text: '## 1. People\n\n### Done\n\n- [x] Finished `done:2026-09-10`\n'
+        + '- [x] Decided against while in Done `done:2026-09-15` `cancelled:2026-09-14`\n\n### To do\n\n'
+        + '- [ ] Open\n- [ ] Unticked with the old tag `cancelled:2026-09-16`\n- [x] Ticked in To do\n\n'
+        + '## 2. BAU\n\n### Cancelled\n\n- [x] Already cancelled `done:2026-09-01`\n- [ ] Unticked under Cancelled\n\n'
+        + '### Doing\n\n- [x] Ticked in Doing\n- [x] Old tag in Doing [cancelled:: 2026-09-02]\n'
+        + '- [ ] Old tag with no date `cancelled:`\n' }
 ]
 
 const docText = d => d.file
@@ -247,7 +257,8 @@ const docText = d => d.file
 const tasksOf = doc => {
   const got = []
   doc.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t =>
-    got.push({ title: t.title, bucket: b.name, column: tier.name, body: t.body }))))
+    got.push({ title: t.title, bucket: b.name, column: tier.name, body: t.body,
+               done: t.done, doneOn: t.doneOn, cancelled: t.cancelled }))))
   return got
 }
 
