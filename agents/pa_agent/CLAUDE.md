@@ -88,7 +88,7 @@ second copy that goes stale the moment the folder is edited. Add a skill by link
 ln -s <bench repo>/agents/pa_agent/skills/<name> ~/.claude/skills/<name>
 ```
 
-To link them all at once: `for s in "${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/*; do ln -sfn "$s" ~/.claude/skills/; done; ln -sfn "${BENCH_ROOT:-$HOME/Code/bench}"/agents/bucket-agent/skills/do ~/.claude/skills/do`. `BENCH_ROOT` is how every skill finds the checkout, and it defaults to `~/Code/bench` when unset.
+To link them all at once: `for s in "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/*; do ln -sfn "$s" ~/.claude/skills/; done; ln -sfn "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/bucket-agent/skills/do ~/.claude/skills/do`. `BENCH_ROOT` is how every skill finds the checkout, and it defaults to `~/Code/OFFDESK/offdesk-io/bench` when unset.
 
 The folder is the source, so an edit takes effect the next time the skill fires.
 
