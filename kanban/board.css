@@ -21,6 +21,7 @@
     margin:0; color:var(--tenon-text-default);
     font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
     -webkit-font-smoothing:antialiased;
+    touch-action:manipulation;
   }
   button,input,select,textarea{font:inherit;color:inherit}
   button{cursor:pointer}
@@ -412,11 +413,12 @@
   label.toggle{font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-subtle); display:inline-flex; gap:6px; align-items:center}
 
   /* ---------- the one thing ----------
-     A single bar above the board. Set, it is the loudest thing on the page,
+     A single bar above the board, outside <main> so it stays put while the
+     columns swipe. Set, it is the loudest thing on the page,
      because that is the point of picking one. Empty, it is a thin dashed strip
      that says what it is for and otherwise stays out of the way. */
   .headline{
-    display:flex; align-items:center; gap:14px; margin:0 0 12px; padding:11px 14px;
+    display:flex; align-items:center; gap:14px; margin:14px 16px 0; padding:11px 14px;
     border:1.5px dashed var(--tenon-stroke-default); border-radius:var(--tenon-radius-lg); background:transparent;
   }
   .headline.set{
@@ -1008,28 +1010,21 @@
     header, header#hdr, .bucketbar{position:static}
   }
 
-  /* Which column is on screen, and how many there are. Only ever drawn at
-     phone width — above it the columns are all on screen at once and the strip
-     would say what the board already shows. It scrolls itself, since six names
-     do not fit across 400px, and the lit one is brought into view with the
-     column it names. */
-  .coltabs{display:none}
+  /* The one thing, on a phone: the label on a line of its own, the title across
+     the full width, then the chips and the age with Remove on one line below.
+     .hlmain steps out of the way so the title and the chips can sit in the grid
+     beside the other two. */
   @media (max-width:640px){
-    .coltabs{
-      display:flex; gap:6px; overflow-x:auto; scrollbar-width:none;
-      padding:0 16px 8px; background:var(--tenon-background-default);
-      /* Under the phone's sticky filter row (.phfilters: 44px target, 6px above and below, 1px rule). */
-      position:sticky; top:57px; z-index:3;
+    .headline{
+      display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 10px;
+      grid-template-areas:"label label" "title title" "meta right";
     }
-    .coltabs::-webkit-scrollbar{display:none}
-    .coltabs.hidden{display:none}
-    .coltab{
-      flex:none; border:1px solid var(--tenon-stroke-default); background:var(--tenon-background-raised);
-      border-radius:var(--tenon-radius-full); padding:5px 11px; font-size: var(--tenon-typography-size-sm); font-weight:600;
-      color:var(--tenon-text-faint); white-space:nowrap; cursor:pointer;
-    }
-    .coltab.on{color:var(--tenon-text-default); border-color:var(--tenon-stroke-accent);
-      background:color-mix(in srgb, var(--tenon-background-accent) 10%, var(--tenon-background-raised))}
+    .hllabel{grid-area:label}
+    .hlempty{grid-column:1 / -1}
+    .hlmain{display:contents}
+    .hltitle{grid-area:title; min-width:0; overflow-wrap:anywhere}
+    .hlmeta{grid-area:meta; margin-top:0; min-width:0}
+    .hlright{grid-area:right}
   }
   @media (max-width:640px){
     .board, .lists.mview, .lists.pview{

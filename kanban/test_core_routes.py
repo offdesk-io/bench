@@ -26,7 +26,11 @@ What it holds to:
     refs), and never writes todo.md;
   * a tick is queued in tick-queue.json, only for a sub-task assigned to
     whoever the token acts for, and never writes todo.md;
-  * the board's own drain routes for the add queue read and clear it.
+  * the board's own drain routes for both queues read and clear what was
+    refused, or found already done;
+  * a save holding queue entries (`queued`) clears them only once it is
+    written, credits them to whoever they acted for, and logs each by id,
+    kind and board, never its text.
 """
 
 import base64
@@ -53,6 +57,10 @@ BOARD = {"X-Board": "1", "Content-Type": "application/json"}
 TODO = """# To-do
 
 ## 1. Work
+
+### Cancelled
+
+- [x] **Dropped idea** `done:2026-11-10` `id:gggggg`
 
 ### Done
 
@@ -83,6 +91,7 @@ TODO = """# To-do
 ### To do
 
 - [ ] **Fix the shelf** [due:: 2026-12-20] `id:dddddd`
+- [x] **Paint the hall** `done:2026-11-12` `cancelled:2026-11-11` `id:hhhhhh`
 """
 
 
@@ -152,6 +161,9 @@ def read_checks(srv, data):
     ok("with its buckets and their columns",
        [b["name"] for b in work.get("buckets", [])] == ["Work", "Home"]
        and "To do" in work["buckets"][0]["columns"], work)
+    ok("Cancelled last on every bucket, whether or not the file has the heading yet",
+       [b["columns"] for b in work.get("buckets", [])]
+       == [["Backlog", "To do", "Doing", "Reviewing", "Done", "Cancelled"], ["To do", "Cancelled"]], work)
     board_access.remember_person(data, "rui@example.com", "Rui", ["offdesk"])
     code, body, _ = srv.ask("GET", "/offdesk/boards.json", bearer("rui@example.com"))
     ok("the teams Rui last signed in with count for nothing", (as_json(body) or {}).get("boards") == [], body)
@@ -201,6 +213,18 @@ def read_checks(srv, data):
        [(s["id"], s["to"], s["done"]) for s in subs] == [
            ("s00001", "ana@example.com", False), ("s00002", "rui@example.com", False),
            ("s00003", "ana@example.com", True), ("s00004", "agent:digest", False), ("s00005", "", False)], subs)
+    ok("an open task is not cancelled", t.get("cancelled") == "" and t.get("done_on") == "", t)
+    code, body, _ = srv.ask("GET", "/offdesk/tasks.json?board=work&column=cancelled&done=1", bearer())
+    ok("by column, Cancelled: the task under the heading and the one still carrying the old tag",
+       [t["id"] for t in (as_json(body) or {}).get("tasks", [])] == ["gggggg", "hhhhhh"], body)
+    code, body, _ = srv.ask("GET", "/offdesk/task.json?board=work&id=gggggg", bearer())
+    t = as_json(body) or {}
+    ok("a task under Cancelled reports its done date as the day it was cancelled",
+       t.get("column") == "Cancelled" and t.get("cancelled") == "2026-11-10" and t.get("done_on") == "2026-11-10", t)
+    code, body, _ = srv.ask("GET", "/offdesk/task.json?board=work&id=hhhhhh", bearer())
+    t = as_json(body) or {}
+    ok("one with the old tag reads as Cancelled, dated the day the tag says",
+       t.get("column") == "Cancelled" and t.get("cancelled") == "2026-11-11" and t.get("done") is True, t)
     code, _, _ = srv.ask("GET", "/offdesk/task.json?board=work&id=zzzzzz", bearer())
     ok("a task that is not there is 404", code == 404, "got %d" % code)
     code, _, _ = srv.ask("GET", "/offdesk/task.json?board=private&id=eeeeee", bearer())
@@ -234,6 +258,7 @@ def add_checks(srv, data):
             ("no bucket on a board with two", {"bucket": None}, 400),
             ("Doing, which only the owner sets", {"column": "Doing"}, 400),
             ("Reviewing", {"column": "Reviewing"}, 400), ("Done", {"column": "Done"}, 400),
+            ("Cancelled", {"column": "Cancelled"}, 400),
             ("a column the bucket does not have", {"column": "Later"}, 400),
             ("a due date that is not one", {"due": "2026-02-30"}, 400),
             ("a ref that is not one", {"refs": ["acme"]}, 400),
@@ -327,6 +352,9 @@ def change_checks(srv, data):
        and e["to"] == "ana@example.com", got)
     code, got, e = ask({"op": "edit", "task": "dddddd", "column": "Done"})
     ok("or into Done", code == 202 and e["column"] == "Done" and e["bucket"] == "Home", got)
+    code, got, e = ask({"op": "edit", "task": "dddddd", "column": "cancelled"})
+    ok("or into Cancelled, which Home has no heading for yet",
+       code == 202 and e["column"] == "Cancelled" and e["bucket"] == "Home", got)
     code, got, e = ask({"op": "sub", "task": "aaaaaa", "title": "Book the van", "to": "owner@example.com",
                         "due": "2026-12-02"})
     ok("a sub-task is queued with an id of its own",
@@ -341,7 +369,7 @@ def change_checks(srv, data):
        code == 202 and e["op"] == "delete" and e["by"] == "ana@example.com via local:laptop", got)
     ok("todo.md is not written", read(os.path.join(data, "work", "todo.md")) == before)
     queued = len(json.load(open(queue)))
-    ok("each one was queued", queued == start + 7, queued)
+    ok("each one was queued", queued == start + 8, queued)
     for why, body, who, want in (
             ("from a routine", {"op": "note", "task": "aaaaaa", "text": "x"}, bearer("ana@example.com", "routine:r1"), 403),
             ("from an agent of the team", {"op": "note", "task": "aaaaaa", "text": "x"}, bearer("agent:digest", "digest"), 403),
@@ -387,6 +415,74 @@ def board_drain_checks(srv, data):
     ok("and the board is not offered it again", [x["id"] for x in as_json(got) or []] == [c["id"]], got)
     code, got, _ = srv.ask("POST", "/add-queue.json", BOARD, {"done": "x"})
     ok("a body that is not {done, refused} is 400", code == 400, "got %d" % code)
+    import tick_queue
+    tq = os.path.join(data, "_test", "tick-queue.json")
+    t1 = tick_queue.append("s00001", "ana@example.com", path=tq)
+    t2 = tick_queue.append("s00002", "ana@example.com", path=tq)
+    t3 = tick_queue.append("s00003", "ana@example.com", path=tq)
+    code, got, _ = srv.ask("POST", "/tick-queue.json", BOARD, {"done": [t1["id"]], "refused": [t2["id"]]})
+    ok("the tick queue's drain route clears what was dealt with and what was refused",
+       code == 200 and [e["id"] for e in tick_queue.read(tq)] == [t3["id"]], got)
+    code, got, _ = srv.ask("POST", "/tick-queue.json", BOARD, {"done": [], "refused": "x"})
+    ok("and a refused that is not a list is 400", code == 400, "got %d" % code)
+
+
+def queued_save_checks(root):
+    """A save holding queue entries clears them once it is written, credits what
+    they changed to whoever they acted for, and logs each by id, kind and board;
+    a save refused clears nothing."""
+    import add_queue
+    import tick_queue
+    data = os.path.join(root, "queued-save")
+    seed(data, "work", TODO)
+    board_access.write(os.path.join(data, "work"), {"owner": "owner@example.com", "teams": [], "agents": [],
+                                                    "people": ["ana@example.com", "rui@example.com"]})
+    with open(os.path.join(data, ".current"), "w") as fh:
+        fh.write("work")
+    folder = os.path.join(data, "work")
+    todo_md, aq, tq = (os.path.join(folder, n) for n in ("todo.md", "add-queue.json", "tick-queue.json"))
+    new = add_queue.append({"title": "Queued badge order", "column": "To do", "bucket": "Work"},
+                           "ana@example.com via routine:r1", path=aq, acting_for="ana@example.com")
+    other = add_queue.append({"title": "Not in this save", "column": "To do", "bucket": "Work"}, "ana@example.com", path=aq)
+    gone = add_queue.append({"title": "Into a gone bucket", "column": "To do", "bucket": "Gone"}, "ana@example.com", path=aq)
+    tick = tick_queue.append("s00002", "rui@example.com via routine:r2", path=tq, assignee="rui@example.com")
+    owner = {"X-Offdesk-Email": "owner@example.com", "X-Offdesk-Name": "Owner", "Content-Type": "application/json"}
+    srv = Server(data, "header", HERE_ROOT)
+    ok("a signed-in server for the queued save starts", srv.wait())
+    try:
+        base = open(todo_md, encoding="utf-8").read()
+        mine = (base.replace("  - [ ] Check it [to:: rui@example.com] `id:s00002`",
+                             "  - [x] Check it [to:: rui@example.com] `done:2026-12-18` `id:s00002`")
+                    .replace("\n### Backlog", "- [ ] **Queued badge order** `id:%s`\n\n### Backlog" % new["id"]))
+        queued = {"tick": [tick["id"]], "add": [new["id"]]}
+        code, _, _ = srv.ask("PUT", "/data/todo.md", owner,
+                             {"text": mine, "base": base, "board": "elsewhere", "queued": queued})
+        ok("a save refused whole clears nothing from either queue",
+           code == 409 and len(add_queue.read(aq)) == 3 and len(tick_queue.read(tq)) == 1, "got %d" % code)
+        code, _, _ = srv.ask("PUT", "/data/todo.md", owner, {"text": mine, "base": base, "queued": {"tick": "x"}})
+        ok("a save whose queued is not lists of ids is 400", code == 400, "got %d" % code)
+        code, body, _ = srv.ask("PUT", "/data/todo.md", owner,
+                                {"text": mine, "base": base, "board": "work", "queued": queued})
+        ok("the save holding them writes", code == 200, "%d %s" % (code, body[:200]))
+        ok("what it held leaves its queue, and nothing else does",
+           [e["id"] for e in add_queue.read(aq)] == [other["id"], gone["id"]] and tick_queue.read(tq) == [],
+           json.dumps([add_queue.read(aq), tick_queue.read(tq)]))
+        now = open(todo_md, encoding="utf-8").read()
+        added = next((l for l in now.split("\n") if "Queued badge order" in l), "")
+        ok("the task it added is created by whoever the request acted for (credit_core)",
+           "`created-by:ana@example.com`" in added and "owner@example.com" not in added, added)
+        card = next((l for l in now.split("\n") if "Send the deck" in l), "")
+        ok("the card the tick changed is edited by whoever the tick acted for", "`edited-by:rui@example.com`" in card, card)
+        code, _, _ = srv.ask("POST", "/add-queue.json", dict(owner, **{"X-Board": "1"}),
+                             {"done": [], "refused": {gone["id"]: "no bucket called Gone"}})
+        ok("a refusal is still cleared at once", code == 200 and add_queue.read(aq)[-1].get("refused"), "got %d" % code)
+    finally:
+        out = srv.stop()
+    ok("the log names each entry applied or refused, by id, kind and board",
+       "add-queue: applied %s (add) on work" % new["id"] in out
+       and "tick-queue: applied %s (tick) on work" % tick["id"] in out
+       and "add-queue: refused %s (add) on work" % gone["id"] in out, out[-800:])
+    ok("and never what it said", "Queued badge order" not in out and "Into a gone bucket" not in out, out[-800:])
 
 
 def main():
@@ -409,6 +505,8 @@ def main():
             ok("and a bad one beside sign-in headers changes nothing", code == 200, "got %d" % code)
         finally:
             srv.stop()
+
+        queued_save_checks(root)
 
         mac = os.path.join(root, "mac")
         setup(mac)

@@ -429,7 +429,7 @@ check('a PA conversation opens as a free-floating window', paOpen.found && paOpe
   await until(`document.querySelectorAll('.tenon-window.aic-box').length === 1 && !document.querySelector('.aic-docked')`), JSON.stringify(paOpen))
 check('  owned by the board, not a task', await until(`(() => {
   const el = document.querySelector('.aic-box .aic-for');
-  return !!el && el.textContent === 'The board · PA';
+  return !!el && el.textContent === 'The board · Julia';
 })()`) && paOpen.noTaskKeyed && paOpen.dirtyUnchanged)
 
 const paTurn = await evalJS(`(async () => {

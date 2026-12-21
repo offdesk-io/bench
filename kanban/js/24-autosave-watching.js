@@ -34,14 +34,18 @@ function editingNow(){
    now stands on; the two differ when this tab still has changes of its own
    on top, which then wait to be saved. The open task stays open, found again
    by its id, since every card gets a fresh one from the parse. `quiet` skips
-   the glow on what changed. */
+   the glow on what changed. Queue entries applied and not yet saved stay
+   with the changes on top; redrawn from the file alone, they are forgotten
+   and wait in their queue (queuedOn()). */
 function reloadInPlace(text, disk, named, quiet){
   const open = state.openTask != null ? locate(state.openTask) : null;
   const key = open ? taskKey(open.task) : null;
   const changes = describeChanges(state.originalText, disk);
   const before = cardPlaces();
+  const queued = state.doc && state.doc.queued;
   closeDrawer();
   load(text, 'todo.md');
+  if (queued && text !== disk) state.doc.queued = queued;
   state.originalText = disk;
   if (!quiet) settleChanges(before, changes, named || null);
   if (key) { const t = findTaskByKey(key); if (t) openDrawer(t.id); }
@@ -163,6 +167,9 @@ async function watchOnce(){
     const res = await fetchList();
     if (!res.ok) return;
     const text = await res.text();
+    /* Asked again: a drain, or a change, may have landed while the file was
+       being read, and the reload below would put the file over it. */
+    if (hasOwnChanges()) { await saveFile(true); return; }
     if (text === state.originalText) { state.diskStamp = stamp; state.diskHash = hash; return; }
     const changes = reloadInPlace(text, text, named);
     state.diskStamp = stamp;

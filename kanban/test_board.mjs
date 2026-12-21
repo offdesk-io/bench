@@ -120,7 +120,7 @@ await evalJS(`(() => {
 /* ---- the columns ---- */
 
 const tiers = await evalJS(`[...document.querySelector('#board').children].map(c => c.dataset.tier).join('|')`)
-check('the board draws its columns straight into #board, Done last', /(^|\|)To do\|/.test(tiers) && tiers.endsWith('|Done'), tiers)
+check('the board draws its columns straight into #board, Done then Cancelled last', /(^|\|)To do\|/.test(tiers) && tiers.endsWith('|Done|Cancelled'), tiers)
 check('a column says how many cards it holds', await evalJS(`
   document.querySelector('#board .tenon-column[data-tier="To do"] .tenon-column__count').textContent
 `) === '3')
@@ -128,7 +128,7 @@ check('its cards are in the file order', await evalJS(`__titles('To do')`) === '
 check('an empty column says so', await evalJS(`
   !!document.querySelector('#board .tenon-column[data-tier="Reviewing"] .tenon-column-empty')
 `))
-check('there is no column for an agent, only the states', tiers === 'Doing|To do|Reviewing|Done', tiers)
+check('there is no column for an agent, only the states', tiers === 'Doing|To do|Reviewing|Done|Cancelled', tiers)
 check('a task an agent holds stays in its own column', await evalJS(`__titles('Doing')`) === 'Delta')
 check('each column is a drop target and says which tier it is', await evalJS(`
   [...document.querySelectorAll('#board > .tenon-column')].every(c =>
@@ -258,6 +258,30 @@ check('unticking a card in Done sends it to the top of To do', await evalJS(`(()
   return __order('To do') + ' / done=' + __order('Done');
 })()`) === 'Beta,Gamma,Alpha,Delta / done=', await evalJS(`__order('To do') + ' / done=' + __order('Done')`))
 await evalJS(`setDone(locate('bd0002').task, true); refreshView()`)
+
+/* Cancelled is a place as well: a drop ticks the card, dated today, and
+   dragging it out unticks it, the same as Done. */
+const dragTo = async (id, tier) => {
+  await evalJS(`(() => {
+    __drag('dragstart', document.querySelector('#board .tenon-card[data-id="${id}"]'), 0);
+    const col = document.querySelector('#board .tenon-column[data-tier="${tier}"] .tenon-column__body');
+    __drag('dragover', col, 0);
+    __drag('drop', col, 0);
+    __drag('dragend', document.querySelector('#board .tenon-card[data-id="${id}"]'), 0);
+  })()`)
+  await wait(150)
+  return evalJS(`(() => { const l = locate('${id}'); return l.tier.name + ' ' + l.task.done + ' ' + (l.task.doneOn === ymd(today())); })()`)
+}
+check('a card dropped on Cancelled is ticked and dated today', await dragTo('bd0003', 'Cancelled') === 'Cancelled true true')
+check('Cancelled is the first heading in the bucket, ahead of Done',
+  await evalJS(`state.doc.buckets[0].tiers.slice(0, 2).map(t => t.name).join('|')`) === 'Cancelled|Done',
+  await evalJS(`state.doc.buckets[0].tiers.map(t => t.name).join('|')`))
+check('and the card is drawn there, done', await evalJS(`
+  !!document.querySelector('#board .tenon-column[data-tier="Cancelled"] .tenon-card.done[data-id="bd0003"]')
+`))
+check('dropped on Done from Cancelled, it moves and stays ticked', await dragTo('bd0003', 'Done') === 'Done true true')
+await dragTo('bd0003', 'Cancelled')
+check('dragged out of Cancelled, it is unticked', (await dragTo('bd0003', 'To do')).startsWith('To do false'))
 
 /* ---- sorting ---- */
 

@@ -8,7 +8,8 @@
 # It makes a temp folder holding one dataset, `_test`, seeded from
 # kanban/demo.md, starts kanban/server.py over it on a free port
 # (TODOS_DATA_ROOT, TODOS_PORT, TODOS_NO_BROWSER), and runs each suite with
-# BOARD_PORT pointing there and its headless Chrome on a free debugging port
+# BOARD_PORT pointing there (and BOARD_DATA_ROOT at the temp folder, for a
+# suite that checks what reached the files) and its headless Chrome on a free debugging port
 # and a profile of its own (CDP_PORT, CHROME_PROFILE). The dataset is reseeded
 # The browser is CHROME_BIN if set, else the first of Google Chrome, Brave Browser
 # or Chromium found in /Applications (see kanban/test_browser.mjs).
@@ -160,7 +161,7 @@ run_suite() {
   CDP="$(free_port)"
   start=$(date +%s)
   case "$s" in
-    *.mjs) BOARD_PORT="$PORT" CDP_PORT="$CDP" CHROME_PROFILE="$TMP/chrome-${name%.mjs}-" \
+    *.mjs) BOARD_PORT="$PORT" BOARD_DATA_ROOT="$RESOLVED" CDP_PORT="$CDP" CHROME_PROFILE="$TMP/chrome-${name%.mjs}-" \
              node "$s" > "$log" 2>&1 & ;;
     # A Python suite here (kanban/test_bucket_brief.py) starts its own
     # in-process server over a temp folder, so it runs exactly as it would

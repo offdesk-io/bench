@@ -46,7 +46,7 @@ import tick_queue
 import todo
 
 # Columns nothing but the owner moves a task into (CONVENTIONS.md, States).
-OWNER_ONLY = ("Doing", "Reviewing", "Done")
+OWNER_ONLY = ("Doing", "Reviewing", "Done", todo.CANCELLED_HEADING)
 # Columns the board makes when a bucket lacks them (ensureTier()).
 ALWAYS = ("To do", "Backlog")
 NO_BOARD = "no such board that you can see; bench.boards lists them"
@@ -88,7 +88,9 @@ def _read(path):
 
 def buckets_of(text):
     """[{name, columns}] in file order, each bucket's columns as the board draws
-    them (the file holds them the other way round, Done first)."""
+    them (the file holds them the other way round, Done first). Cancelled is on
+    every bucket, last, whether or not the file has the heading yet, since the
+    board draws it on every bucket and makes the heading when a task goes in."""
     out = []
     in_buckets = False
     for line in re.sub(r"\r\n?", "\n", text or "").split("\n"):
@@ -106,6 +108,9 @@ def buckets_of(text):
                 out[-1]["columns"].append(name)
     for b in out:
         b["columns"].reverse()
+        if todo.CANCELLED_HEADING in b["columns"]:
+            b["columns"].remove(todo.CANCELLED_HEADING)
+        b["columns"].append(todo.CANCELLED_HEADING)
     return out
 
 
@@ -147,7 +152,11 @@ def _detail(t):
     out = _summary(t)
     out["notes"] = [n.strip()[2:].strip() if n.strip().startswith("- ") else n.strip()
                     for n in notes if n.strip()][:MAX_NOTES]
-    out["cancelled"], out["archived"], out["done_on"] = t.cancelled, t.archived, t.done_on
+    # `cancelled` is the day a task under Cancelled was ticked, which is the day
+    # it was decided against, so the field means what it did when it came from
+    # the retired `cancelled:` tag (parse_doc() reads that tag as Cancelled).
+    cancelled = t.done_on if t.done and t.column == todo.CANCELLED_HEADING else ""
+    out["cancelled"], out["archived"], out["done_on"] = cancelled, t.archived, t.done_on
     out["subtasks"] = [{"id": s["task"].stable_id, "title": s["task"].title, "done": s["task"].done,
                         "to": s["task"].to, "due": s["task"].due, "doing": s["task"].doing,
                         "refs": list(s["task"].refs)} for s in steps]

@@ -418,8 +418,9 @@ def check_parse():
 
     for doc in PARSE["docs"]:
         tasks = todo.parse_doc(doc_text(doc))
-        got = [(t.title, t.bucket, t.column) for t in tasks]
-        want = [(t["title"], t["bucket"], t["column"]) for t in doc["tasks"]]
+        got = [(t.title, t.bucket, t.column, t.done, t.done_on, t.cancelled) for t in tasks]
+        want = [(t["title"], t["bucket"], t["column"], t["done"], t["doneOn"], t["cancelled"])
+                for t in doc["tasks"]]
         if got != want:
             print("FAIL parse_doc — %s\n     got  %r\n     want %r"
                   % (doc["why"], got, want))

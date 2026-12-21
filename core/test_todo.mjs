@@ -180,7 +180,8 @@ function checkParse() {
     const doc = board.parseDoc(text);
     const got = [];
     doc.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t =>
-      got.push({ title: t.title, bucket: b.name, column: tier.name, body: t.body }))));
+      got.push({ title: t.title, bucket: b.name, column: tier.name, body: t.body,
+                 done: t.done, doneOn: t.doneOn, cancelled: t.cancelled }))));
     if (!same(got, d.tasks)) {
       fail(`parseDoc — ${d.why}\n     got  ${JSON.stringify(got)}\n     want ${JSON.stringify(d.tasks)}`);
       continue;

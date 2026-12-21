@@ -252,8 +252,9 @@ try {
   check('one tagged to a free-rein agent gets the last two', await evalJS(`
     (() => { const t = __task('Eta'); return subSteps(t).map(s => s.slug.replace(t.stableId, 'ID')).join(','); })()`) === 'ID-implement,ID-work-review')
   check('a request for an agent the tag no longer names does nothing', await evalJS(`subSteps(__task('Theta')).length`) === 0)
-  check('what was dealt with is cleared, and a task not in this list waits', await evalJS(`window.__cleared[0]`) === '{"done":["h1","h2","h3"]}',
-    await evalJS(`String(window.__cleared[0])`))
+  check('what was dealt with waits for the save that writes it, and a task not in this list waits in the queue',
+    await evalJS(`JSON.stringify(state.doc.queued.tick.filter(i => /^h/.test(i)))`) === '["h1","h2","h3"]' && await evalJS(`window.__cleared.length`) === 0,
+    await evalJS(`JSON.stringify(state.doc.queued) + ' ' + window.__cleared.join(' | ')`))
   await evalJS(`drainTickQueue()`)
   await new Promise(r => setTimeout(r, 300))
   check('asking again does not lay the sub-tasks out twice', await evalJS(`subSteps(__task('Zeta')).length`) === 4)

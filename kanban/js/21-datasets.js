@@ -810,6 +810,11 @@ async function saveFile(auto, forceBackup){
      somebody else's is merged with theirs on the server (do_PUT), and the
      version is what it merges from. */
   const base = state.originalText;
+  /* The queue entries this document holds applied, cleared by the server once
+     this save has landed (queuedOn() in 10-reference-sections.js). */
+  const doc = state.doc;
+  const held = doc.queued && (doc.queued.tick.length || doc.queued.add.length)
+    ? { tick: doc.queued.tick.slice(), add: doc.queued.add.slice() } : null;
   try {
     /* The stamp and hash this tab last agreed with still travel, for a server
        from before merging, which refuses a write built on a version that has
@@ -818,10 +823,15 @@ async function saveFile(auto, forceBackup){
     const headers = { 'Content-Type':'application/json' };
     if (state.diskStamp) headers['If-Unmodified-Since'] = state.diskStamp;
     if (state.diskHash) headers['If-Match'] = state.diskHash;
-    const res = await fetch(benchUrl(FILE_URL) + (forceBackup ? '?backup=force' : ''), {
+    /* The first save of a document that moved tasks off the retired
+       `cancelled:` tag asks for a backup of its own, so the list as it was
+       before that rewrite is kept whatever this run has already backed up. */
+    const backup = forceBackup || !!doc.cancelTags;
+    const res = await fetch(benchUrl(FILE_URL) + (backup ? '?backup=force' : ''), {
       method: 'PUT', headers,
       /* The list this was read from, so it cannot land on another one. */
-      body: JSON.stringify(state.docBoard ? { text, base, board: state.docBoard } : { text, base })
+      body: JSON.stringify(Object.assign({ text, base }, state.docBoard ? { board: state.docBoard } : {},
+                                         held ? { queued: held } : {}))
     });
     const info = await res.json().catch(() => ({}));
     /* 409 is the same thing changed here and in the file, a migration holding
@@ -865,6 +875,8 @@ async function saveFile(auto, forceBackup){
       return;
     }
     if (!res.ok) throw new Error(info.error || ('the server answered ' + res.status));
+    if (held) unqueue(doc, held);
+    doc.cancelTags = 0;
     lastSaveAt = Date.now();
     const note = (auto ? 'auto-saved' : 'saved ' + new Date().toLocaleTimeString()) +
       (info.merged ? ' with changes made elsewhere' : '') +

@@ -185,17 +185,20 @@ check('and says nothing about having archived anything', await evalJS(`
 
 /* ---- a cancelled task is ticked, and is not finished work ----
 
-   A cancellation is a tick plus `cancelled:` or `archived:` (CONVENTIONS.md,
-   Cancelling a task), so it archives out with everything else and is
-   indistinguishable from real work once it is in `done-archive.md`. The tag is
-   what stops a count including it, and the card is what makes that visible
-   before it gets there. */
+   A cancellation is a tick under the Cancelled heading, and no longer relevant
+   is a tick plus `archived:` (CONVENTIONS.md, Cancelling a task), so both
+   archive out with everything else. The heading goes into the archive with
+   the task (`### People · Cancelled`), and is what stops a count including
+   it; a task still carrying the retired `cancelled:` tag is read as sitting
+   there. */
 await evalJS(`(() => {
   state.locked = true;
   load([
-    '# To-do', '', '## 1. People', '', '### To do', '',
+    '# To-do', '', '## 1. People', '', '### Cancelled', '',
+    '- [x] Decided against [impact:: med] [effort:: S] \u0060done:2026-09-16\u0060', '',
+    '### To do', '',
     '- [x] Really finished [impact:: high] [effort:: M] \u0060done:2026-09-15\u0060',
-    '- [x] Called off [impact:: high] [effort:: M] \u0060done:2026-09-15\u0060 \u0060cancelled:2026-09-15\u0060',
+    '- [x] Called off [impact:: high] [effort:: M] \u0060done:2026-09-15\u0060 \u0060cancelled:2026-09-14\u0060',
     '- [x] No longer relevant [impact:: low] [effort:: S] \u0060done:2026-09-15\u0060 \u0060archived:2026-09-14\u0060', ''
   ].join(String.fromCharCode(10)), 'demo.md', {});
   state.locked = true;
@@ -204,41 +207,64 @@ await evalJS(`(() => {
 })()`)
 await new Promise(r => setTimeout(r, 200))
 
-check('both tags parse off the line as fields of their own', await evalJS(`
-  (() => {
-    const all = [];
-    state.doc.buckets.forEach(b => b.tiers.forEach(t => t.tasks.forEach(x => all.push(x))));
-    return all.map(t => t.cancelled + '/' + t.archived).join('|');
-  })()
-`) === '/|2026-09-15/|/2026-09-14')
+const where = `(() => {
+  const all = [];
+  state.doc.buckets.forEach(b => b.tiers.forEach(t => t.tasks.forEach(x => all.push([t.name, x]))));
+  return all;
+})()`
+check('the old tag reads as the Cancelled heading, dated the day it says, and archived: stays a tag', await evalJS(`
+  ${where}.map(([c, t]) => c + ':' + t.title + ':' + t.doneOn + ':' + t.cancelled + '/' + t.archived).join('|')
+`) === 'Cancelled:Decided against:2026-09-16:/|Cancelled:Called off:2026-09-14:/|Done:Really finished:2026-09-15:/|Done:No longer relevant:2026-09-15:/2026-09-14',
+  await evalJS(`${where}.map(([c, t]) => c + ':' + t.title + ':' + t.doneOn + ':' + t.cancelled + '/' + t.archived).join('|')`))
 
-check('and countsAsFinished() is what tells the three apart', await evalJS(`
+check('and countsAsFinished() is what tells the four apart', await evalJS(`
   (() => {
-    const all = [];
-    state.doc.buckets.forEach(b => b.tiers.forEach(t => t.tasks.forEach(x => all.push(x))));
-    return all.filter(t => t.done).length === 3 && all.filter(countsAsFinished).length === 1;
+    const all = ${where};
+    return all.filter(([c, t]) => t.done).length === 4 &&
+      all.filter(([c, t]) => countsAsFinished(t, c)).map(([c, t]) => t.title).join('|') === 'Really finished';
   })()
 `))
 
-/* An ordinary done card wearing one more chip, rather than a state of its
-   own — the same shape every other tag on a card already renders as. */
-check('the cards carry a Cancelled and an Archived chip', await evalJS(`
-  [...document.querySelectorAll('#board .tenon-column[data-tier="Done"] .tenon-card .tenon-tag--warning')].filter(e => /^(cancelled|archived)$/.test(e.textContent.trim()))
+check('the cancelled cards sit in the Cancelled column, right of Done', await evalJS(`
+  (() => {
+    const cols = [...document.querySelectorAll('#board .tenon-column')].map(c => c.dataset.tier);
+    const cards = document.querySelectorAll('#board .tenon-column[data-tier="Cancelled"] .tenon-card.done').length;
+    return cols.slice(-2).join('|') + ' ' + cards;
+  })()
+`) === 'Done|Cancelled 2')
+check('with no cancelled chip, and the archived one keeps its own', await evalJS(`
+  [...document.querySelectorAll('#board .tenon-column .tenon-card .tenon-tag--warning')].filter(e => /^(cancelled|archived)$/.test(e.textContent.trim()))
     .map(e => e.textContent).join('|')
-`) === 'cancelled|archived')
-check('and all three are otherwise ordinary done cards', await evalJS(`
-  document.querySelectorAll('#board .tenon-column[data-tier="Done"] .tenon-card.done').length
-`) === 3)
+`) === 'archived')
+check('the next save writes the old-tag task under Cancelled without the tag, and says so first', await evalJS(`
+  (() => {
+    const text = serializeDoc(state.doc);
+    return /### Cancelled\\n\\n- \\[x\\] Decided against[^\\n]*\\n\\n?- \\[x\\] Called off [^\\n]*\u0060done:2026-09-14\u0060/.test(text) &&
+      !text.includes('cancelled:') && state.doc.cancelTags === 1;
+  })()
+`), await evalJS(`serializeDoc(state.doc)`))
 
 /* Written back on a save, ticked or not. An unticked one is what check_todo.py
    reports as a FIX — most likely a forgotten tick — and dropping the tag on the
    next autosave would throw that away rather than let the owner fix it. */
-check('both survive a serialise, and an unticked one is kept rather than dropped', await evalJS(`
+check('archived: survives a serialise, and an unticked one is kept rather than dropped', await evalJS(`
   (() => {
-    const t = parseTask(['- [ ] Cancelled but not ticked \u0060cancelled:2026-09-15\u0060']);
-    return serializeTask({ ...t, dirty: true })[0].includes('cancelled:2026-09-15');
+    const t = parseTask(['- [ ] Archived but not ticked \u0060archived:2026-09-15\u0060']);
+    return serializeTask({ ...t, dirty: true })[0].includes('archived:2026-09-15');
   })()
 `))
+
+/* The archive is read-side: an old line carrying the tag counts as Cancelled,
+   and so does one under a Cancelled section. */
+check('the archive reads the old tag and the Cancelled section alike, and counts neither', await evalJS(`
+  parseArchiveEntries([
+    '### People · Done', '',
+    '- [x] Finished, archived \u0060done:2026-08-01\u0060',
+    '- [x] Called off, archived with the tag \u0060done:2026-08-02\u0060 \u0060cancelled:2026-08-02\u0060', '',
+    '### People · Cancelled', '',
+    '- [x] Called off, archived under the heading \u0060done:2026-08-03\u0060', ''
+  ].join(String.fromCharCode(10))).map(e => e.title).join('|')
+`) === 'Finished, archived')
 
 /* ---- the button is still hidden, and that is deliberate ---- */
 await evalJS(`window.__archiveFails = false; state.locked = true`)

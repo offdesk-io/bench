@@ -8,9 +8,10 @@ A list is split into buckets, one `##` heading each, and the board reads their n
 
 ## States
 
-Inside each bucket, five states, Done first in the file because the board draws a bucket's headings the other way round. If a file still uses the old headings Now / Next / Later / Parked, rename them to Doing / To do / Backlog rather than adding new ones alongside. The readers still accept Waiting review and Waiting for review as Reviewing. There is no Blocked state: a column says the state of the card, and a blocked task sits in Reviewing or carries `blocked-by:`.
+Inside each bucket, six states, Cancelled and then Done first in the file because the board draws a bucket's headings the other way round. If a file still uses the old headings Now / Next / Later / Parked, rename them to Doing / To do / Backlog rather than adding new ones alongside. The readers still accept Waiting review and Waiting for review as Reviewing. There is no Blocked state: a column says the state of the card, and a blocked task sits in Reviewing or carries `blocked-by:`.
 
-- **Done** — where a ticked task lives, the first heading in every bucket and the far right of the board. The two go together: ticking a task moves it under Done (newest first), and unticking one there sends it back to To do. Every reader treats a ticked task under any other heading as if it were under Done, so a tick made in place is read correctly and the board writes it under Done on its next save. When you tick a task, move it there in the same edit.
+- **Cancelled** — where a task decided against lives, ticked. The first heading in a bucket, so it is the far right of the board, beside Done; the board shows it on every bucket and writes the heading the first time a task goes in. See Cancelling a task.
+- **Done** — where a ticked task lives, the heading after Cancelled in every bucket (the first, when a bucket has no Cancelled yet) and the column left of Cancelled on the board. The two go together: ticking a task moves it under Done (newest first), and unticking one there sends it back to To do. Every reader treats a ticked task under any other heading but Cancelled as if it were under Done, so a tick made in place is read correctly and the board writes it under Done on its next save. When you tick a task, move it there in the same edit.
 - **Reviewing** — finished as far as the owner is concerned, sitting with somebody else for sign-off. On the board it is the last column before Done, so in the file it is the heading right after Done. A task waiting on a person or an event gets a `Waiting on:` note here; a task waiting on another task uses `blocked-by:` instead, wherever it actually sits.
 - **Doing** — the current focus window, roughly the next two weeks
 - **To do** — two to four weeks out
@@ -385,31 +386,39 @@ Tick sub-steps, not parents. A parent closes only when all its sub-steps are tic
 
 ## Cancelling a task
 
-**A cancellation is a tick, plus a tag saying it was never done.** Tick the task the
-normal way, so it carries `done:YYYY-MM-DD` and gets archived out with everything
-else, and add one of these beside it:
+**A cancellation is a tick under the Cancelled heading.** Move the task's block under
+`### Cancelled` in its bucket, the first heading there (write it if the bucket has
+none yet), and tick it with today's date as `done:YYYY-MM-DD`, the day it was decided
+against. Write a note underneath saying why, in one line, because that is the part a
+reader in three months actually needs. On the board that is dragging the card into
+the Cancelled column, which ticks and dates it; dragging it out unticks it.
 
-- `` `cancelled:YYYY-MM-DD` `` — decided against. The work is not happening.
-- `` `archived:YYYY-MM-DD` `` — no longer relevant. The reason it existed has gone,
-  rather than the work being rejected.
-
-Both dates are the day the decision was made. Write a note underneath saying why,
-in one line, because that is the part a reader in three months actually needs.
+A task that is **no longer relevant**, because the reason it existed has gone rather
+than the work being rejected, is ticked where finished work goes and carries
+`` `archived:YYYY-MM-DD` `` beside the tick, the day that was decided.
 
 **Never delete the block.** A deleted task cannot be found again, cannot be counted,
 and leaves anybody it was delegated to holding something nobody is tracking. Ticking
-it keeps it in `done-archive.md` where it can be read back.
+it keeps it in `done-archive.md` where it can be read back, under
+`### <Bucket> · Cancelled`.
 
-The tag also stops the archive lying. Without it, a cancelled task and a finished one
-look identical once they are out of the file, so any count of what was completed
+The heading also stops the archive lying. Without it, a cancelled task and a finished
+one look identical once they are out of the file, so any count of what was completed
 quietly includes work nobody did.
 
-Both are real fields, in `core/todo.js` and `core/todo.py` alike,
-and `countsAsFinished()` / `counts_as_finished()` beside them is the one rule every
-count asks — the board's three counted reports, `core/aggregate.py`'s `completed`
-and `done_today`, and the archive as well as the live file. `check_todo.py` reports
-either tag on an unticked task as a FIX. The board draws a cancelled task as an
-ordinary done card wearing one more chip.
+`countsAsFinished()` / `counts_as_finished()` in `core/todo.js` and `core/todo.py`
+is the one rule every count asks: a ticked, dated task, not under Cancelled and not
+carrying `archived:`. The board's three counted reports ask it, and so do
+`core/aggregate.py`'s `completed` and `done_today`, over the archive as well as the
+live file.
+
+Until 20 Dec 2026 a cancellation was a tick plus `` `cancelled:YYYY-MM-DD` ``. Do not
+write that tag any more. Every reader takes a task still carrying it as sitting under
+Cancelled, ticked and dated the day the tag says, and the board writes it there
+without the tag on its next save. The archive is never rewritten: its older lines
+carrying the tag are read as Cancelled. `check_todo.py` reports the tag on a task as
+a FIX, an unticked task under Cancelled as a FIX, and `archived:` on an unticked task
+as a FIX.
 
 ## Named people
 

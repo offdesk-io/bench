@@ -2,7 +2,7 @@
 <html lang="en"><!-- data-theme="1984">-->
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Bench</title>
 <!-- The Bench mark, from offdesk/brand/bench. Absolute like the stylesheets
      below: /kanban/brand/ is where the file is here, and server.py and the
@@ -153,17 +153,11 @@
   <span id="themeFilters" style="display:contents"></span>
 </div>
 
-<!-- Which column is on screen, and how many there are. Phone only: at that
-     width every column is the screen's width and snaps, so the only clue that
-     five more sit to the right is a sliver of the next one's edge, and nothing
-     names the one you are on once its head has scrolled away. A sibling of
-     <main> rather than a child, because main is what scrolls horizontally and
-     anything inside it would scroll away with the columns. Built by
-     renderColTabs() in 18-timeline.js. -->
-<div class="coltabs hidden" id="colTabs"></div>
+<!-- The one thing. Above <main> rather than inside it: main is what scrolls
+     sideways on a phone, and a bar inside it would swipe away with the columns. -->
+<div class="headline hidden" id="headline"></div>
 
 <main id="main">
-  <div class="headline hidden" id="headline"></div>
   <div class="board hidden" id="board"></div>
   <!-- Move to column, Move to bucket, Delete — for whatever shift- or cmd/ctrl-
        clicking a card has put in state.selectedIds. Hidden until that holds

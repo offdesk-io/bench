@@ -107,10 +107,10 @@ SLUG = re.compile(r"`#([a-z0-9][a-z0-9-]*)`")
 WEEK = re.compile(r"`week`")
 BLOCKED_BY = re.compile(r"`blocked-by:([a-z0-9,\- ]+)`")
 RANK = re.compile(r"`rank:(\d+)`")
-# A cancellation is a tick plus one of these — see CONVENTIONS.md, Cancelling a
-# task. Either one on an unticked task is the error check_cancelled() reports:
-# the tag is what stops a count of finished work including work nobody did, and
-# it only means anything once the task has left the board.
+# A cancellation is a tick under the Cancelled heading, and a task no longer
+# relevant is a tick plus `archived:` — see CONVENTIONS.md, Cancelling a task.
+# `cancelled:` is the tag the heading replaced, and check_cancelled() reports it
+# wherever it is still written, along with `archived:` on an unticked task.
 CANCELLED = field_re("cancelled", r"[\d-]*")
 ARCHIVED = field_re("archived", r"[\d-]*")
 HEADLINE = re.compile(r"`headline:([^`]*)`")
@@ -758,27 +758,46 @@ def check_overdue(tasks, today):
 
 
 def check_cancelled(tasks):
-    """`cancelled:` and `archived:` only mean anything on a ticked task.
+    """A cancellation is a tick under Cancelled, so three things are wrong.
 
-    A cancellation is a tick plus the tag (CONVENTIONS.md, Cancelling a task).
-    On an unticked task the tag says nothing — the task is still on the board
-    and still being counted as open — so it is either a tick that was forgotten
-    or a tag written by mistake, and both are worth a FIX.
+    The retired `cancelled:` tag, on a task or a sub-task: the board reads the
+    task as sitting under Cancelled and drops the tag on its next save, but a
+    hand edit should write the heading (CONVENTIONS.md, Cancelling a task). An
+    unticked task under Cancelled: the heading says it was decided against and
+    the box says it is still open, and every reader goes by the box, so it is
+    either a tick that was forgotten or a task put there by mistake. And
+    `archived:` on an unticked task, which says nothing while the task is still
+    on the board and still counted as open.
     """
     findings = []
     for task in list(tasks) + [s for t in tasks for s in t["subs"]]:
-        if task["checked"]:
-            continue
-        for pat, name in ((CANCELLED, "cancelled"), (ARCHIVED, "archived")):
-            m = pat.search(task["body"])
-            if not m:
-                continue
+        if CANCELLED.search(task["body"]):
             findings.append(
                 Finding(
                     task["line"],
                     "FIX",
-                    f"\"{task['title']}\" carries `{name}:` but is not ticked. "
-                    f"A cancellation is a tick plus the tag — tick it, or drop the tag.",
+                    f"\"{task['title']}\" carries `cancelled:`, which is retired. Move it "
+                    f"under `### {todo.CANCELLED_HEADING}`, ticked, and drop the tag.",
+                )
+            )
+        if task["checked"]:
+            continue
+        if task["indent"] == 0 and task["tier"] == todo.CANCELLED_HEADING:
+            findings.append(
+                Finding(
+                    task["line"],
+                    "FIX",
+                    f"\"{task['title']}\" is under {todo.CANCELLED_HEADING} but not ticked. "
+                    f"Tick it, or move it back to a column.",
+                )
+            )
+        if ARCHIVED.search(task["body"]):
+            findings.append(
+                Finding(
+                    task["line"],
+                    "FIX",
+                    f"\"{task['title']}\" carries `archived:` but is not ticked. "
+                    f"No longer relevant is a tick plus the tag — tick it, or drop the tag.",
                 )
             )
     return findings

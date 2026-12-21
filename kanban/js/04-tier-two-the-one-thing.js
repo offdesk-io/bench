@@ -181,6 +181,8 @@ function rollRecurring(doc){
   doc.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t => {
     const rep = readRepeat(t.repeat);
     if (!rep) return;
+    /* A recurring task decided against has stopped coming round. */
+    if (tier.name === CANCELLED_COL) return;
 
     /* No date yet — a task the owner has just tagged, or one the skill wrote without
        one. Give it its next occurrence rather than flagging it: the tag already
@@ -407,13 +409,16 @@ function putJSON(url, data){ return sendJSON('PUT', url, data); }
 function allTiers(){
   const names = [];
   (state.doc ? state.doc.buckets : []).forEach(b => b.tiers.forEach(t => { if (names.indexOf(t.name) < 0) names.push(t.name); }));
-  if (!names.length) return [DONE_COL, 'Now','Next','Later','Parked'];
-  /* Done is always the first heading, so it is the far right of the board. A
-     bucket that has the heading somewhere else would otherwise decide where the
-     scan above finds it, and a bucket with none has no say at all. */
-  const at = names.indexOf(DONE_COL);
-  if (at > -1) names.splice(at, 1);
-  names.unshift(DONE_COL);
+  if (!names.length) return [CANCELLED_COL, DONE_COL, 'Now','Next','Later','Parked'];
+  /* Cancelled and Done are always the first two headings, so they are the far
+     right of the board, on every bucket. A bucket that has either heading
+     somewhere else would otherwise decide where the scan above finds it, and a
+     bucket with none has no say at all. */
+  [DONE_COL, CANCELLED_COL].forEach(name => {
+    const at = names.indexOf(name);
+    if (at > -1) names.splice(at, 1);
+    names.unshift(name);
+  });
   return names;
 }
 /* A bucket may not have every column heading yet (e.g. an empty "Now").
@@ -586,7 +591,7 @@ function layOutHandover(t, agent, kinds){
    back in Doing. A ticked Plan leaves it where it is. */
 function moveCardTo(t, tierName){
   const loc = locate(t.id);
-  if (!loc || loc.tier.name === tierName || loc.tier.name === DONE_COL) return;
+  if (!loc || loc.tier.name === tierName || isTickedCol(loc.tier.name)) return;
   loc.tier.tasks.splice(loc.index, 1);
   ensureTier(loc.bucket, tierName).tasks.unshift(t);
 }
@@ -670,14 +675,50 @@ function setDone(t, on, opts){
   return true;
 }
 
+/* Ticking a card in Cancelled leaves it there, and unticking it takes it to To
+   do, the same as one in Done. */
 function moveForTick(t, on){
   const loc = locate(t.id);
   if (!loc) return;
-  const inDone = loc.tier.name === DONE_COL;
+  const inDone = isTickedCol(loc.tier.name);
   if (on === inDone) return;
   const to = ensureTier(loc.bucket, on ? DONE_COL : TODO_TIER);
   loc.tier.tasks.splice(loc.index, 1);
   to.tasks.unshift(t);
+}
+
+/* The tick a card takes for the column it is being moved into, for every move
+   that places the card itself (a drop, the drawer's Column field, a bulk move,
+   Julia's move and the core's queued edit). Done and Cancelled tick it,
+   anything else unticks it. Into Cancelled from anywhere else also dates the
+   tick today, even on a card already ticked in Done, since `done:` on a
+   cancelled card is the day it was decided against; back into Done from
+   Cancelled does the same. Call it before the card leaves its old column.
+   Returns true if anything changed. */
+function tickForColumn(t, name){
+  if (state.locked) return false;
+  if (!isTickedCol(name)) return setDone(t, false, { stay: true });
+  const loc = locate(t.id);
+  const from = loc ? loc.tier.name : '';
+  if (setDone(t, true, { stay: true })) return true;
+  if (from === name || (name === DONE_COL && from !== CANCELLED_COL)) return false;
+  t.doneOn = ymd(today());
+  t.dirty = true;
+  return true;
+}
+
+/* Into Done from anywhere, Cancelled included: ticks the card, or re-dates one
+   already ticked in Cancelled, and puts it at the top of its bucket's Done, the
+   way a tick does. setDone() alone leaves a card in Cancelled where it is,
+   since it is ticked already. */
+function finishTask(t){
+  if (!tickForColumn(t, DONE_COL)) return false;
+  const loc = locate(t.id);
+  if (loc && loc.tier.name !== DONE_COL) {
+    loc.tier.tasks.splice(loc.index, 1);
+    ensureTier(loc.bucket, DONE_COL).tasks.unshift(t);
+  }
+  return true;
 }
 
 function markDirty(){

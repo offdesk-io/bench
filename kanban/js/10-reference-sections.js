@@ -290,7 +290,7 @@ function refModel(it, opts){
      what the board would otherwise say just by where the card sits — has to
      be spelled out here instead. Same "bucket · tier" order the matrix hover
      preview already uses, so the two read as the same fact. */
-  const where = [it.bucket, it.parent, it.done ? DONE_COL : it.tier].filter(Boolean).join(' · ');
+  const where = [it.bucket, it.parent, columnOf(it, it.tier)].filter(Boolean).join(' · ');
   let body = '';
   if (opts.message && it.message) {
     body += messageHTML(it.message, { draft: it.draft });
@@ -580,7 +580,7 @@ function chainSection(items){
 
   const ticket = it => ({
     id: it.id, color: it.color, title: it.title, done: !!it.done,
-    where: [it.bucket, it.done ? DONE_COL : it.tier].filter(Boolean).join(' \u00b7 ')
+    where: [it.bucket, columnOf(it, it.tier)].filter(Boolean).join(' \u00b7 ')
   });
   const entries = order.map(i => ({
     target: ticket(i),
@@ -884,7 +884,7 @@ function taskMentions(query){
     // Starts with it, then a word starts with it, then it sits inside a word;
     // open tasks ahead of Done ones, then board order.
     const rank = !q || at === 0 ? 0 : /\s/.test(text[at - 1]) ? 1 : 2;
-    hits.push({ rank, done: t.done ? 1 : 0, order: order++, t, bucket: b.name, st: t.done ? DONE_COL : ti.name });
+    hits.push({ rank, done: t.done ? 1 : 0, order: order++, t, bucket: b.name, st: columnOf(t, ti.name) });
   })));
   hits.sort((a, b) => a.rank - b.rank || a.done - b.done || a.order - b.order);
   return hits.slice(0, MENTION_CAP).map(h => taskMention(h.t, h.bucket, h.st));
@@ -988,7 +988,7 @@ function openChatWin(ownerId, ownerKey, sessionId, seed, o){
 }
 
 function chatOwnerLabel(taskId){
-  if (taskId === PA_KEY) return 'The board · PA';
+  if (taskId === PA_KEY) return 'The board · Julia';
   const loc = state.doc && locate(taskId);
   return loc ? loc.task.title : '';
 }
@@ -1224,7 +1224,7 @@ async function paAfterReply(inst, sent, reply){
     const quiet = !hasOwnChanges();
     if (quiet) closeDrawer();                      // ids are rebuilt by the parse
     await reload();
-    if (quiet) autoStatus('reloaded — the PA changed todo.md');
+    if (quiet) autoStatus('reloaded — Julia changed todo.md');
   }
   if (reply === undefined) {
     if (!inst) return;
@@ -1370,17 +1370,19 @@ function paFieldValue(field, value){
 }
 
 /* Moves a task to a column, ticking or unticking it the way a drop on the
-   board does. Returns an error, or ''. */
+   board does: into Cancelled ticks it, dated today, with no blocked check,
+   since a task can be decided against whatever it waits on. Returns an
+   error, or ''. */
 function paMoveTo(t, column, bucket){
   if (column === DONE_COL) {
     const msg = blockedMessage(allItems(), t.blockedBy || []);
     if (msg) return msg;
     if (bucket) paMoveTo(t, TODO_TIER, bucket);
-    setDone(t, true);
+    finishTask(t);
     t.dirty = true;
     return '';
   }
-  setDone(t, false, { stay: true });
+  tickForColumn(t, column);
   const loc = locate(t.id);
   const target = ensureTier(bucket || loc.bucket, column);
   if (target !== loc.tier) {
@@ -1568,7 +1570,7 @@ function paApplyOne(req){
     const bucket = req.bucket ? paBucket(req.bucket) : state.doc.buckets[0];
     if (!bucket) return { error: 'no bucket "' + req.bucket + '"' };
     const column = req.column ? paColumn(req.column) : TODO_TIER;
-    if (!column || column === DONE_COL) return { error: 'add cannot go into "' + (req.column || '') + '"' };
+    if (!column || isTickedCol(column)) return { error: 'add cannot go into "' + (req.column || '') + '"' };
     const t = { id: uid(), done: false, title: req.title.trim(), bold: true, impact: '', effort: '', due: '', start: '', to: '', theme: '', lead: '',
                 urgent: false, week: false, slug: '', blockedBy: [], rank: null, extra: [], body: [], raw: '', dirty: true };
     for (const f of PA_EDIT_FIELDS) {
@@ -1673,8 +1675,8 @@ function paShowOutcome(inst, out){
   const line = (n ? n + ' change' + (n === 1 ? '' : 's') + ' applied' : 'nothing applied') +
     (r ? ' · ' + r + ' refused: ' + out.refused.join('; ') : '');
   if (inst && inst.setHeader) inst.setHeader({ subtitle: line });
-  $('#status').textContent = 'the PA: ' + (n ? out.applied.join('; ') : 'nothing applied') + (r ? ' — ' + r + ' refused' : '');
-  if (r) showToast('PA change refused: ' + out.refused.join('; '), 'blocked');
+  $('#status').textContent = 'Julia: ' + (n ? out.applied.join('; ') : 'nothing applied') + (r ? ' — ' + r + ' refused' : '');
+  if (r) showToast('Julia\'s change refused: ' + out.refused.join('; '), 'blocked');
 }
 
 /* Changes the shared board's check held: listed, with why, and applied only
@@ -1682,7 +1684,7 @@ function paShowOutcome(inst, out){
 function paHoldChanges(inst, block, why){
   const items = paChangesFromReply(block).items;
   const rows = items.map(it => '<li>' + esc(paDescribe(it)) + '</li>').join('');
-  showModal('Apply the PA\'s changes?',
+  showModal('Apply Julia\'s changes?',
     esc('They wait for you because ' + why + '.'),
     '<ul class="pa-held">' + rows + '</ul>',
     [{ label: 'Not now' },
@@ -1831,12 +1833,35 @@ function drainMove(it){
     linked = true;
   }
   const cur = locate(t.id);
-  if (cur && cur.tier.name !== WAIT_COL && cur.tier.name !== DONE_COL) {
+  if (cur && cur.tier.name !== WAIT_COL && !isTickedCol(cur.tier.name)) {
     cur.tier.tasks.splice(cur.index, 1);
     ensureTier(cur.bucket, WAIT_COL).tasks.unshift(t);
     return 'moved';
   }
   return linked ? 'linked' : 'cleared';
+}
+
+/* What a drain applied leaves its queue only with the save that writes it.
+   The ids ride on the document, by queue, and go out with its next save
+   (saveFile()), and the server takes them out of the queue once that save has
+   landed (clear_queued() in kanban/server.py). Kept on the document rather
+   than the tab, so whatever replaces the document from the file (a reload,
+   the watcher, a tab closed before it saved) forgets them with it, and they
+   wait to be applied again. What was refused, or was already done in a list
+   with nothing of this tab's to save, is cleared at once. */
+function queuedOn(doc){
+  if (!doc.queued) doc.queued = { tick: [], add: [] };
+  return doc.queued;
+}
+function holdQueued(kind, ids){
+  if (!ids.length) return;
+  const held = queuedOn(state.doc)[kind];
+  ids.forEach(id => { if (held.indexOf(id) < 0) held.push(id); });
+}
+/* After a save that held them has landed. */
+function unqueue(doc, sent){
+  if (!doc || !doc.queued) return;
+  ['tick', 'add'].forEach(k => { doc.queued[k] = doc.queued[k].filter(id => sent[k].indexOf(id) < 0); });
 }
 
 /* New tasks the Offdesk core asked for (the PA or one of its agents, through
@@ -1846,7 +1871,8 @@ function drainMove(it){
    task already carrying that id means it was added before and only the entry
    is cleared. One the board cannot add (its bucket has gone, a column only the
    owner fills) is sent back as refused with why, and stays in the file
-   unapplied. Who asked goes in the log through the server (credit_core()). */
+   unapplied. What was added is cleared by the save that writes it (queuedOn()).
+   Who asked goes in the log through the server (credit_core()). */
 let addDraining = false;
 async function drainAddQueue(){
   if (addDraining) return;
@@ -1867,7 +1893,7 @@ function addFromQueue(it, taken){
   const tier = bucket.tiers.find(x => x.name.toLowerCase() === col.toLowerCase());
   const name = tier ? tier.name : [TODO_TIER, BACKLOG_TIER].find(x => x.toLowerCase() === col.toLowerCase());
   if (!name) return 'no column called ' + col.slice(0, 60) + ' in ' + bucket.name;
-  if (name === DOING_TIER || name === WAIT_COL || name === DONE_COL) return 'only the owner puts a task in ' + name;
+  if (name === DOING_TIER || name === WAIT_COL || isTickedCol(name)) return 'only the owner puts a task in ' + name;
   const t = parseTask(['- [ ] **' + title + '**']);
   t.due = /^\d{4}-\d{2}-\d{2}$/.test(String(it.due || '')) ? String(it.due) : '';
   t.refs = (Array.isArray(it.refs) ? it.refs : []).map(r => String(r).trim()).filter(r => readRef(r));
@@ -1892,7 +1918,7 @@ function taskByStableId(sid){
         if (tier.tasks[i].stableId === sid) return { bucket: b, tier, index: i, task: tier.tasks[i] };
   return null;
 }
-const QUEUE_COLUMNS = () => [TODO_TIER, BACKLOG_TIER, DOING_TIER, WAIT_COL, DONE_COL];
+const QUEUE_COLUMNS = () => [TODO_TIER, BACKLOG_TIER, DOING_TIER, WAIT_COL, DONE_COL, CANCELLED_COL];
 const AGENDA_HEAD_RE = /^(\s*)-\s+Agenda\s*:\s*$/i;
 function queuedText(v){ return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
 function queuedDate(v){ const s = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
@@ -1941,8 +1967,9 @@ function moveFromQueue(loc, it){
   const tier = bucket.tiers.find(x => x.name.toLowerCase() === col.toLowerCase());
   const name = tier ? tier.name : QUEUE_COLUMNS().find(x => x.toLowerCase() === col.toLowerCase());
   if (!name) return 'no column called ' + col.slice(0, 60) + ' in ' + bucket.name;
-  if (name === DONE_COL && !t.done) setDone(t, true, { stay: true });
-  if (name !== DONE_COL && t.done) setDone(t, false, { stay: true });
+  /* Done and Cancelled tick it, anything else unticks it, and into Cancelled
+     dates the tick today: what dragging it there does (tickForColumn()). */
+  tickForColumn(t, name);
   if (bucket !== loc.bucket || name !== loc.tier.name) {
     loc.tier.tasks.splice(loc.tier.tasks.indexOf(t), 1);
     ensureTier(bucket, name).tasks.unshift(t);
@@ -2036,7 +2063,10 @@ async function drainAddQueueOnce(){
   }
   if (!done.length && !Object.keys(refused).length) return;
   if (added || changed) { markDirty(); refreshView(); }
-  await postJSON('/add-queue.json', { done, refused }).catch(() => {});
+  const hold = hasOwnChanges();
+  if (hold) holdQueued('add', done);
+  if (!hold || Object.keys(refused).length)
+    await postJSON('/add-queue.json', { done: hold ? [] : done, refused }).catch(() => {});
   if (added || changed) {
     const was = /save to apply|refused/.test($('#status').textContent) ? $('#status').textContent + '; ' : '';
     const said = [added ? added + ' task' + (added === 1 ? '' : 's') + ' added' : '',
@@ -2068,7 +2098,7 @@ async function drainTickQueueOnce(){
   /* A bucket agent's name is only an agent's once the list's buckets are known. */
   await bucketAgentsLoaded();
 
-  const dealt = [];
+  const dealt = [], no = [];
   let ticked = 0, refused = 0, moved = 0, handed = 0, drafts = 0;
   for (const it of items) {
     if (!it || !it.id) continue;
@@ -2082,9 +2112,9 @@ async function drainTickQueueOnce(){
     if (it.move) {
       const r = drainMove(it);
       if (r === 'wait') continue;
+      if (r === 'refused') { no.push(it.id); refused++; continue; }
       dealt.push(it.id);
       if (r === 'moved' || r === 'linked') drafts++;
-      if (r === 'refused') refused++;
       continue;
     }
     const found = locateSub(String(it.sub || '').trim().toLowerCase());
@@ -2104,7 +2134,7 @@ async function drainTickQueueOnce(){
       : !!who && agentOf(f.to) === who;
     if (!mine ||
         blockedMessage(allItems(), (f.blockedBy || []).concat(t.blockedBy || []))) {
-      dealt.push(it.id); refused++; continue;
+      no.push(it.id); refused++; continue;
     }
     f.done = true; f.doneOn = ymd(today()); f.doing = false;
     writeSub(t, step.line, f);
@@ -2122,16 +2152,19 @@ async function drainTickQueueOnce(){
     dealt.push(it.id);
     if (/-implement$/.test(f.slug || '') && !t.done) {
       const cur = locate(t.id);
-      if (cur && cur.tier.name !== WAIT_COL && cur.tier.name !== DONE_COL) {
+      if (cur && cur.tier.name !== WAIT_COL && !isTickedCol(cur.tier.name)) {
         cur.tier.tasks.splice(cur.index, 1);
         ensureTier(cur.bucket, WAIT_COL).tasks.unshift(t);
         moved++;
       }
     }
   }
-  if (!dealt.length) return;
+  if (!dealt.length && !no.length) return;
   if (ticked || handed || drafts) { markDirty(); refreshView(); }
-  await postJSON('/tick-queue.json', { done: dealt }).catch(() => {});
+  const hold = hasOwnChanges();
+  if (hold) holdQueued('tick', dealt);
+  if (!hold || no.length)
+    await postJSON('/tick-queue.json', { done: hold ? [] : dealt, refused: no }).catch(() => {});
   if (ticked || refused) {
     $('#status').textContent = (ticked
       ? 'agents ticked ' + ticked + ' sub-task' + (ticked === 1 ? '' : 's') +
@@ -2349,7 +2382,7 @@ function newChatWithTask(taskId){
   const key = chatKeyFor(loc.task, true);
   state.pendingPromptRun = null;
   refreshView();
-  chat.openNew(taskId, key, '', { attach: [taskMention(loc.task, loc.bucket.name, loc.task.done ? DONE_COL : loc.tier.name)] });
+  chat.openNew(taskId, key, '', { attach: [taskMention(loc.task, loc.bucket.name, columnOf(loc.task, loc.tier.name))] });
 }
 
 /* The list on a task and the prompt's "Ask Claude" button both land here,

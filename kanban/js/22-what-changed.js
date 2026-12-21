@@ -57,12 +57,12 @@ function describeChanges(fromText, toText){
     const from = a.get(key);
     if (!from) {
       changes.push({ what:'added', title:to.title, bucket:to.bucket, tier:to.tier, body:to.body,
-                     where:to.bucket + ' · ' + (to.done ? DONE_COL : to.tier) });
+                     where:to.bucket + ' · ' + columnOf(to, to.tier) });
       return;
     }
     if (from.done !== to.done) {
       changes.push({ what: to.done ? 'ticked' : 'untick', title: to.title,
-                     where: to.done ? 'marked done' : 'put back to ' + to.tier });
+                     where: to.done ? (to.tier === CANCELLED_COL ? 'cancelled' : 'marked done') : 'put back to ' + to.tier });
       return;
     }
     if (from.tier !== to.tier || from.bucket !== to.bucket) {

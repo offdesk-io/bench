@@ -102,7 +102,7 @@ function showMatrixPreview(dot, pin){
   if (mPinned && !pin) return;
   const el = matrixPreview();
   const color = bucketColor(loc.bucket.name, state.doc.buckets.indexOf(loc.bucket));
-  const where = loc.bucket.name + ' · ' + (loc.task.done ? DONE_COL : loc.tier.name);
+  const where = loc.bucket.name + ' · ' + columnOf(loc.task, loc.tier.name);
   /* The board's own card, drawn by the component the board draws it with, and
      flushed because placeMatrixPreview() below measures it. */
   BoardUI.mountFlushed(el, BoardUI.h(BoardUI.Fragment, null,
