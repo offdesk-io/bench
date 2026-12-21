@@ -258,7 +258,7 @@ missing one reads as a plan that forgot rather than a plan that was brief.
 
 ## Tone
 
-The owner's, not yours. British English, and no em dashes, use commas.
+The owner's, not yours. Spelling is the one set under Writing in the owner's profile. No em dashes, use commas.
 
 How to write the sentences is [`WRITING.md`](../../WRITING.md) at the repo root,
 twelve rules, one line each. Read it. Rules 2 and 9 are the two that a plan breaks

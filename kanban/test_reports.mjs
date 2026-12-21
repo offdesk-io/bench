@@ -129,13 +129,16 @@ await evalJS(`(() => {
      effort points are not the same number as the count. Every task carries an
      id, or the board mints one and marks the document dirty. */
   load([
-    '# To-do', '', '## 1. People', '', '### Done', '',
+    '# To-do', '', '## 1. People', '',
+    /* A cancellation is a tick under Cancelled, and no longer relevant a tick
+       plus archived: (CONVENTIONS.md, Cancelling a task), so both of these
+       are ticked, dated and inside the window — and no count of finished work
+       may include either. They are what countsAsFinished() in core/todo.js
+       exists for. */
+    '### Cancelled', '',
+    '- [x] Called off \`id:rr0007\` [impact:: high] [effort:: L] \`done:' + iso(2) + '\`', '',
+    '### Done', '',
     '- [x] Recent small \`id:rr0001\` [impact:: high] [effort:: S] \`done:' + iso(2) + '\`',
-    /* A cancellation is a tick plus a tag (CONVENTIONS.md, Cancelling a task),
-       so both of these are ticked, dated and inside the window — and no count
-       of finished work may include either. They are what countsAsFinished()
-       in core/todo.js exists for. */
-    '- [x] Called off \`id:rr0007\` [impact:: high] [effort:: L] \`done:' + iso(2) + '\` \`cancelled:' + iso(2) + '\`',
     '- [x] No longer relevant \`id:rr0008\` [impact:: high] [effort:: L] \`done:' + iso(3) + '\` \`archived:' + iso(3) + '\`',
     '- [x] Recent large \`id:rr0002\` [impact:: high] [effort:: L] \`done:' + iso(3) + '\`',
     '- [x] Older one \`id:rr0003\` [impact:: low] [effort:: M] \`done:' + iso(45) + '\`',
@@ -307,13 +310,13 @@ await new Promise(r => setTimeout(r, 400))
 await evalJS(`state.view = 'overview'; renderView()`)
 await new Promise(r => setTimeout(r, 500))
 
-check('a cancelled and an archived task both parse their tag off the line', await evalJS(`
+check('a cancelled task sits under Cancelled and an archived one carries its tag', await evalJS(`
   (() => {
     const all = [];
-    state.doc.buckets.forEach(b => b.tiers.forEach(t => t.tasks.forEach(x => all.push(x))));
-    const c = all.find(t => t.title === 'Called off');
-    const a = all.find(t => t.title === 'No longer relevant');
-    return !!c.cancelled && !c.archived && !!a.archived && !a.cancelled;
+    state.doc.buckets.forEach(b => b.tiers.forEach(t => t.tasks.forEach(x => all.push([t.name, x]))));
+    const c = all.find(([n, t]) => t.title === 'Called off');
+    const a = all.find(([n, t]) => t.title === 'No longer relevant');
+    return c[0] === 'Cancelled' && !c[1].archived && !!a[1].archived && a[0] === 'Done';
   })()
 `))
 
@@ -323,9 +326,9 @@ check('a cancelled and an archived task both parse their tag off the line', awai
 check('and neither counts as finished, though both are ticked and dated', await evalJS(`
   (() => {
     const all = [];
-    state.doc.buckets.forEach(b => b.tiers.forEach(t => t.tasks.forEach(x => all.push(x))));
-    return all.filter(t => t.done && t.doneOn).length === 6 &&
-           all.filter(countsAsFinished).length === 4;
+    state.doc.buckets.forEach(b => b.tiers.forEach(t => t.tasks.forEach(x => all.push([t.name, x]))));
+    return all.filter(([n, t]) => t.done && t.doneOn).length === 6 &&
+           all.filter(([n, t]) => countsAsFinished(t, n)).length === 4;
   })()
 `))
 

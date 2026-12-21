@@ -36,7 +36,8 @@ Then run `buckets --board <board>` and ask the next two in one AskUserQuestion c
 
 2. **Which column?** In the order the board draws them, left to right: Backlog,
    To do, Doing, Reviewing. AskUserQuestion takes four options at most, so Done
-   is reached through Other, and the Reviewing option's description says so.
+   and Cancelled are reached through Other, and the Reviewing option's
+   description says so.
 3. **Which bucket?** "All buckets" first, then the board's buckets as options in
    board order. Four options at most, so a board with more than three buckets
    shows the first three and names the rest in the last bucket option's

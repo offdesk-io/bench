@@ -58,6 +58,10 @@ TODO = """# To-do
 
 ## 1. Work
 
+### Cancelled
+
+- [x] **Dropped idea** `done:2026-11-10` `id:gggggg`
+
 ### Done
 
 ### Reviewing
@@ -87,6 +91,7 @@ TODO = """# To-do
 ### To do
 
 - [ ] **Fix the shelf** [due:: 2026-12-20] `id:dddddd`
+- [x] **Paint the hall** `done:2026-11-12` `cancelled:2026-11-11` `id:hhhhhh`
 """
 
 
@@ -156,6 +161,9 @@ def read_checks(srv, data):
     ok("with its buckets and their columns",
        [b["name"] for b in work.get("buckets", [])] == ["Work", "Home"]
        and "To do" in work["buckets"][0]["columns"], work)
+    ok("Cancelled last on every bucket, whether or not the file has the heading yet",
+       [b["columns"] for b in work.get("buckets", [])]
+       == [["Backlog", "To do", "Doing", "Reviewing", "Done", "Cancelled"], ["To do", "Cancelled"]], work)
     board_access.remember_person(data, "rui@example.com", "Rui", ["offdesk"])
     code, body, _ = srv.ask("GET", "/offdesk/boards.json", bearer("rui@example.com"))
     ok("the teams Rui last signed in with count for nothing", (as_json(body) or {}).get("boards") == [], body)
@@ -205,6 +213,18 @@ def read_checks(srv, data):
        [(s["id"], s["to"], s["done"]) for s in subs] == [
            ("s00001", "ana@example.com", False), ("s00002", "rui@example.com", False),
            ("s00003", "ana@example.com", True), ("s00004", "agent:digest", False), ("s00005", "", False)], subs)
+    ok("an open task is not cancelled", t.get("cancelled") == "" and t.get("done_on") == "", t)
+    code, body, _ = srv.ask("GET", "/offdesk/tasks.json?board=work&column=cancelled&done=1", bearer())
+    ok("by column, Cancelled: the task under the heading and the one still carrying the old tag",
+       [t["id"] for t in (as_json(body) or {}).get("tasks", [])] == ["gggggg", "hhhhhh"], body)
+    code, body, _ = srv.ask("GET", "/offdesk/task.json?board=work&id=gggggg", bearer())
+    t = as_json(body) or {}
+    ok("a task under Cancelled reports its done date as the day it was cancelled",
+       t.get("column") == "Cancelled" and t.get("cancelled") == "2026-11-10" and t.get("done_on") == "2026-11-10", t)
+    code, body, _ = srv.ask("GET", "/offdesk/task.json?board=work&id=hhhhhh", bearer())
+    t = as_json(body) or {}
+    ok("one with the old tag reads as Cancelled, dated the day the tag says",
+       t.get("column") == "Cancelled" and t.get("cancelled") == "2026-11-11" and t.get("done") is True, t)
     code, _, _ = srv.ask("GET", "/offdesk/task.json?board=work&id=zzzzzz", bearer())
     ok("a task that is not there is 404", code == 404, "got %d" % code)
     code, _, _ = srv.ask("GET", "/offdesk/task.json?board=private&id=eeeeee", bearer())
@@ -238,6 +258,7 @@ def add_checks(srv, data):
             ("no bucket on a board with two", {"bucket": None}, 400),
             ("Doing, which only the owner sets", {"column": "Doing"}, 400),
             ("Reviewing", {"column": "Reviewing"}, 400), ("Done", {"column": "Done"}, 400),
+            ("Cancelled", {"column": "Cancelled"}, 400),
             ("a column the bucket does not have", {"column": "Later"}, 400),
             ("a due date that is not one", {"due": "2026-02-30"}, 400),
             ("a ref that is not one", {"refs": ["acme"]}, 400),
@@ -331,6 +352,9 @@ def change_checks(srv, data):
        and e["to"] == "ana@example.com", got)
     code, got, e = ask({"op": "edit", "task": "dddddd", "column": "Done"})
     ok("or into Done", code == 202 and e["column"] == "Done" and e["bucket"] == "Home", got)
+    code, got, e = ask({"op": "edit", "task": "dddddd", "column": "cancelled"})
+    ok("or into Cancelled, which Home has no heading for yet",
+       code == 202 and e["column"] == "Cancelled" and e["bucket"] == "Home", got)
     code, got, e = ask({"op": "sub", "task": "aaaaaa", "title": "Book the van", "to": "owner@example.com",
                         "due": "2026-12-02"})
     ok("a sub-task is queued with an id of its own",
@@ -345,7 +369,7 @@ def change_checks(srv, data):
        code == 202 and e["op"] == "delete" and e["by"] == "ana@example.com via local:laptop", got)
     ok("todo.md is not written", read(os.path.join(data, "work", "todo.md")) == before)
     queued = len(json.load(open(queue)))
-    ok("each one was queued", queued == start + 7, queued)
+    ok("each one was queued", queued == start + 8, queued)
     for why, body, who, want in (
             ("from a routine", {"op": "note", "task": "aaaaaa", "text": "x"}, bearer("ana@example.com", "routine:r1"), 403),
             ("from an agent of the team", {"op": "note", "task": "aaaaaa", "text": "x"}, bearer("agent:digest", "digest"), 403),

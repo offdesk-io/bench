@@ -139,7 +139,11 @@ function parseArchiveEntries(text){
     // countsAsFinished(), not t.done: a cancelled task is ticked and archived
     // out with everything else, and counting it says work was done that was
     // not. core/todo.js holds the rule, so both languages ask the same thing.
-    if (countsAsFinished(t)) out.push({ bucketName, tierName, title: t.title, doneOn: t.doneOn, effort: t.effort });
+    // A line archived before 20 Dec 2026 says it was cancelled with the tag
+    // rather than the heading, and reads as Cancelled without the file being
+    // rewritten (archive.read_archive() in core/archive.py does the same).
+    const column = t.cancelled ? CANCELLED_COL : tierName;
+    if (countsAsFinished(t, column)) out.push({ bucketName, tierName, title: t.title, doneOn: t.doneOn, effort: t.effort });
   });
   return out;
 }
@@ -175,7 +179,7 @@ function completedRecently(){
   const out = [];
   const days = reportDays();
   if (state.doc) state.doc.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t => {
-    if (!countsAsFinished(t)) return;
+    if (!countsAsFinished(t, tier.name)) return;
     const age = daysSince(t.doneOn);
     if (age == null || age < 0 || age > days) return;
     out.push({ bucketName:b.name, tierName:tier.name, title:t.title, doneOn:t.doneOn, taskId:t.id, effort:t.effort, age });
@@ -268,7 +272,7 @@ function buildCompletedByCategory(){
     // setDone/dropTask), so a ticked task keeps whatever tier it was last
     // dragged into and it.tierName would show that raw tier instead. Every
     // task in this report is done by construction, so the live board's own
-    // convention (t.done ? DONE_COL : tier.name) is what belongs here too.
+    // convention (columnOf(t, tier.name)) is what belongs here too.
     return {
       name: r.name, color: r.color, count: n, widthPct: width,
       pctLabel: total ? pct + '%' : '—', effort,
@@ -366,7 +370,7 @@ function trendEntries(){
   const from = weekBuckets(trendWeeks())[0].start;
   const out = [];
   if (state.doc) state.doc.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t => {
-    if (!countsAsFinished(t)) return;
+    if (!countsAsFinished(t, tier.name)) return;
     const d = parseDue(t.doneOn);
     if (d && d >= from) out.push({ date: d, bucketName: b.name });
   })));

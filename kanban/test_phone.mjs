@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* The phone. Three things the board does only at 400px, and nothing above it.
+/* The phone. The things the board does only at 400px, and nothing above it.
  *
  *   python3 kanban/server.py &          # or BOARD_PORT=... at one already up
  *   node kanban/test_phone.mjs
@@ -9,10 +9,10 @@
  * hovers, so a board that is only ever checked at desktop width quietly ships
  * controls a phone cannot reach:
  *
- *   1. Every column is the screen's width and snaps, so nothing says which one
- *      is on screen or how many there are. renderColTabs() (18-timeline.js)
- *      draws the strip; this asserts it names the columns the board drew, that
- *      it lights the one actually on screen, and that tapping one moves there.
+ *   1. The one thing sits above <main>, which is what swipes sideways, and on
+ *      a phone it stacks (label, title, then chips and Remove). This asserts
+ *      the bar stays put while the columns move and the page never scrolls
+ *      sideways.
  *   2. Moving a card means the drawer's Column field, and six .stepstop labels
  *      across 340px is not a target anyone can hit. It is a native <select>
  *      under 640px and the slider above it — both halves are asserted, at both
@@ -45,8 +45,7 @@ const check = (name, pass, detail = '') => {
 
 /* The fixture's tier is To do rather than Done: a bucket whose only tier is
    called Done gives the board two columns of that name, since Done is also one
-   of the fixed ones, and the strip would then name it twice for a reason that
-   has nothing to do with what is being tested. */
+   of the fixed ones, and the board would then draw two columns of that name. */
 const FIXTURE = [
   '# To-do', '', '## 1. People', '', '### To do', '',
   '- [ ] Alpha [impact:: high] [effort:: M]',
@@ -97,7 +96,7 @@ async function run (label, width, height) {
   // Poll for the page rather than sleeping: a fixed wait fails when the machine is busy.
   for (let i = 0; i < 120 && !(await evalJS(`document.readyState === 'complete' && typeof state !== 'undefined' && !!state.doc`).catch(() => false)); i++) await new Promise(r => setTimeout(r, 250))
   await new Promise(r => setTimeout(r, 400))
-  check(at('the board loaded'), await evalJS(`typeof renderColTabs === 'function'`))
+  check(at('the board loaded'), await evalJS(`typeof renderBoard === 'function'`))
 
   // LOCK FIRST, then the fixture. Nothing below can write anything.
   await evalJS(`(() => {
@@ -117,34 +116,41 @@ async function run (label, width, height) {
   await evalJS(`document.querySelector('#main').scrollLeft = 0; state.view = 'board'; renderView()`)
   await new Promise(r => setTimeout(r, 300))
 
-  /* ---- 1. the column strip ---- */
+  /* ---- 1. the one thing ----
 
-  const named = await evalJS(`[...document.querySelectorAll('#colTabs .coltab')].map(b => b.textContent).join('|')`)
-  const drawn = await evalJS(`[...document.querySelector('#board').children].map(c => c.dataset.tier).join('|')`)
-  check(at('the strip names exactly the columns the board drew, in that order'), named === drawn, named)
+     The bar sits above <main>, which is what swipes sideways, so it stays put
+     while the columns move. On a phone it stacks: the label, the title across
+     the full width, then the chips with the age and Remove below. A locked tab
+     hides the bar, so it is unlocked for these checks only: every non-GET is
+     torn out of fetch. */
 
-  check(at('and it is drawn at phone width only'),
-    await evalJS(`getComputedStyle(document.querySelector('#colTabs')).display`) === (phone ? 'flex' : 'none'))
-
+  await evalJS(`(() => {
+    const t = state.doc.buckets[0].tiers[0].tasks[0];
+    t.title = 'Book the January dates with the whole family and the venue';
+    state.locked = false; setHeadline(t.id); renderView();
+  })()`)
+  await new Promise(r => setTimeout(r, 300))
+  const hl = () => evalJS(`(() => {
+    const r = s => { const e = document.querySelector(s); const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width } };
+    return JSON.stringify({ bar: r('#headline'), label: r('#headline .hllabel'), title: r('#headline .hltitle'), meta: r('#headline .hlmeta'), right: r('#headline .hlright') });
+  })()`).then(JSON.parse)
+  const h = await hl()
+  check(at('the bar is not inside the scrolling <main>'), await evalJS(`!document.querySelector('#main').contains(document.querySelector('#headline'))`))
   if (phone) {
-    check(at('the lit tab is the column on screen'),
-      await evalJS(`document.querySelector('#colTabs .coltab').classList.contains('on')`))
-    /* Scrolling relights it with no render in between — the listener is what
-       keeps the strip honest while a swipe is happening. */
-    await evalJS(`(async () => {
-      document.querySelector('#main').scrollLeft = document.querySelector('#board').children[1].offsetLeft;
-      await new Promise(r => setTimeout(r, 150));
-    })()`)
-    check(at('scrolling to the next column lights its tab'),
-      await evalJS(`[...document.querySelectorAll('#colTabs .coltab')].findIndex(b => b.classList.contains('on'))`) === 1)
-    await evalJS(`document.querySelectorAll('#colTabs .coltab')[2].click()`)
-    check(at('and tapping a tab lights that one'),
-      await evalJS(`[...document.querySelectorAll('#colTabs .coltab')].findIndex(b => b.classList.contains('on'))`) === 2)
+    check(at('the label has a line to itself, the title below it'), h.title.t >= h.label.b - 1, JSON.stringify(h))
+    check(at('the title has the full width of the bar'), h.title.w > h.bar.w - 40, JSON.stringify(h))
+    check(at('the chips and the right-hand group share one line below the title'),
+      h.meta.t >= h.title.b - 1 && h.right.t >= h.title.b - 1 && Math.abs(h.meta.b - h.right.b) < 40, JSON.stringify(h))
+    await evalJS(`document.querySelector('#main').scrollLeft = document.querySelector('#board').children[1].offsetLeft`)
+    await new Promise(r => setTimeout(r, 200))
+    const h2 = await hl()
+    check(at('the bar stays put while the columns swipe'), h2.bar.l === h.bar.l && h2.bar.w === h.bar.w, JSON.stringify([h.bar, h2.bar]))
+    check(at('and the page itself does not scroll sideways'), await evalJS(`document.documentElement.scrollWidth <= innerWidth`))
+    await evalJS(`document.querySelector('#main').scrollLeft = 0`)
+  } else {
+    check(at('the title and the right-hand group sit on one row'), h.title.t < h.right.b && h.right.l > h.title.l, JSON.stringify(h))
   }
-
-  check(at('the strip is put away on every other view'),
-    await evalJS(`state.view = 'overview'; renderView(); document.querySelector('#colTabs').classList.contains('hidden')`))
-  await evalJS(`state.view = 'board'; renderView()`)
+  await evalJS(`clearHeadline(false); state.locked = true; renderView()`)
 
   /* ---- 2. the Column field ---- */
 
@@ -184,8 +190,7 @@ async function run (label, width, height) {
   check(at('the old header is pinned only where it costs nothing'),
     await pinned('header') === (phone ? 'static' : 'sticky'), await pinned('header'))
   if (phone) {
-    check(at('the column strip stays pinned, and the filter row too'),
-      await pinned('#colTabs') === 'sticky' && await pinned('#phFilters') === 'sticky')
+    check(at('the filter row stays pinned'), await pinned('#phFilters') === 'sticky')
   } else {
     check(at('the bucket strip is pinned where it costs nothing'), await pinned('.bucketbar') === 'sticky')
   }
@@ -214,19 +219,6 @@ async function run (label, width, height) {
     await evalJS(`document.querySelector('#phTabs [data-view="board"]').click()`)
     await new Promise(r => setTimeout(r, 300))
 
-    check(at('the column strip sticks directly under the filter row, not behind it'), await evalJS(`(() => {
-      const f = document.querySelector('#phFilters').getBoundingClientRect();
-      const c = document.querySelector('#colTabs').getBoundingClientRect();
-      return Math.abs(c.top - f.bottom) <= 1 && parseFloat(getComputedStyle(document.querySelector('#colTabs')).top) >= f.height - 1;
-    })()`), await evalJS(`JSON.stringify([document.querySelector('#phFilters').getBoundingClientRect().bottom, document.querySelector('#colTabs').getBoundingClientRect().top, getComputedStyle(document.querySelector('#colTabs')).top])`))
-    await evalJS(`window.scrollTo(0, 300)`)
-    await new Promise(r => setTimeout(r, 200))
-    check(at('and stays there once the page has scrolled'), await evalJS(`(() => {
-      const f = document.querySelector('#phFilters').getBoundingClientRect();
-      const c = document.querySelector('#colTabs').getBoundingClientRect();
-      return Math.abs(c.top - f.bottom) <= 1;
-    })()`))
-    await evalJS(`window.scrollTo(0, 0)`)
     check(at('every target is at least 44px tall'), await evalJS(`
       [...document.querySelectorAll('#phTop button, #phFilters button, #phTabs button')].every(b => b.getBoundingClientRect().height >= 44)`))
     check(at('the bars pad for the notch and the home bar'), await evalJS(`

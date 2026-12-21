@@ -160,7 +160,18 @@ const CASES = [
     theirs: [['[impact:: med] [lead:: acme-studio]', '[impact:: high] [lead:: acme-studio]']] },
   { why: 'different references set on each side is a conflict on the references', prefer: ['', 'mine', 'theirs'],
     mine: [['[impact:: med] `id:bbbbbb`', '[impact:: med] [ref:: binder:org/acme-studio] `id:bbbbbb`']],
-    theirs: [['[impact:: med] `id:bbbbbb`', '[impact:: med] [ref:: binder:org/beta-co] `id:bbbbbb`']] }
+    theirs: [['[impact:: med] `id:bbbbbb`', '[impact:: med] [ref:: binder:org/beta-co] `id:bbbbbb`']] },
+  /* 20 Dec 2026: a cancellation is the Cancelled heading, and a line still
+     carrying the retired `cancelled:` tag is read as sitting there. */
+  { why: 'the old cancelled: tag rewritten under Cancelled in the save, a rename in the file: both land',
+    base: [['`done:2026-10-01` `id:dddddd`', '`done:2026-10-01` `cancelled:2026-09-30` `id:dddddd`']],
+    mine: [['- [x] **Old thing** `done:2026-10-01` `cancelled:2026-09-30` `id:dddddd`\n', ''],
+           ['What the work bucket is for.\n\n### To do', 'What the work bucket is for.\n\n### Cancelled\n\n- [x] **Old thing** `done:2026-09-30` `id:dddddd`\n\n### To do']],
+    theirs: [['**Order badges**', '**Order name badges**']] },
+  { why: 'moved into Cancelled and ticked in the save, re-dated in the file',
+    mine: [['- [ ] **Order badges** `id:cccccc`\n', ''],
+           ['What the work bucket is for.\n\n### To do', 'What the work bucket is for.\n\n### Cancelled\n\n- [x] **Order badges** `done:2026-10-24` `id:cccccc`\n\n### To do']],
+    theirs: [['**Order badges** `id:cccccc`', '**Order badges** [due:: 2026-11-03] `id:cccccc`']] }
 ]
 
 const cases = []

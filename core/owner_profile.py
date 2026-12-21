@@ -236,6 +236,12 @@ def workspace_folder(root=None, board=None):
     return _folder("workspace folder", root, board)
 
 
+def spelling(root=None, board=None):
+    """The spelling the profile's Writing section sets, e.g. "US English", or
+    "" when it sets none."""
+    return read(root, board=board).get("spelling", "")
+
+
 def improve_agent_folder(root=None, board=None):
     """Where improve-agent lives, or None."""
     return _folder("improve agent folder", root, board)

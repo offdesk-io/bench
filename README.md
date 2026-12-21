@@ -44,7 +44,7 @@ Three sibling folders are optional. Each is looked up as `../PACKAGES/<name>` ne
 
 The bucket agents (`agents/bucket-agent`) need the `claude` command line tool and do nothing on a list until its buckets' briefs are filled in and the list is switched on in the Agents tab of the Settings page. The tests are in `docs/TESTING.md`: run them with `scripts/test-board.sh --all`.
 
-**Claude Code is optional.** Without it, the board works in full: lists, buckets, columns, editing, backups, reports, the archive and Settings. What needs it: the chat window and the PA, the bucket agents, and bucket briefs. With no `claude` on the path, the board hides all of those. The Agents tab says what to install, and the run buttons refuse rather than start something that cannot run. Install Claude Code and log in, then reload the board to turn them on.
+**Claude Code is optional.** Without it, the board works in full: lists, buckets, columns, editing, backups, reports, the archive and Settings. What needs it: the chat window and Julia (the board's assistant), the bucket agents, and bucket briefs. With no `claude` on the path, the board hides all of those. The Agents tab says what to install, and the run buttons refuse rather than start something that cannot run. Install Claude Code and log in, then reload the board to turn them on.
 
 ## Deploying to the agency server
 
@@ -1449,10 +1449,15 @@ Tags work on sub-steps as readily as on tasks, and usually belong there.
 
 The columns on the board are exactly the `###` headings in the file, so a new
 state is a heading rather than a code change. The board reads them in reverse
-file order, so Done is the first heading in a bucket and the far right of the
-board. Left to right that is Backlog, To do, Doing, Reviewing, Done. A ticked task lives
-under Done, and a file with a ticked task under another heading reads as if it
-were under Done, so nothing has to be converted by hand.
+file order, so Cancelled and Done are the first two headings in a bucket and the
+far right of the board. Left to right that is Backlog, To do, Doing, Reviewing,
+Done, Cancelled. A ticked task lives under Done, or under Cancelled when it was
+decided against, and a file with a ticked task under another heading reads as if
+it were under Done, so nothing has to be converted by hand. Cancelled shows on
+every bucket, and the heading is written the first time a task goes in. It
+replaced the `cancelled:` tag on 20 Dec 2026, because a tag on a card in Done
+said a decision the column could say itself: a task still carrying the tag reads
+as sitting under Cancelled, and the next save writes it there without the tag.
 
 `[to:: ]` is who does the work: a bucket's agent, by the name `core/bucket_agents.py`
 gives it (`Work people agent`), or a person's name from `people.md`. The two

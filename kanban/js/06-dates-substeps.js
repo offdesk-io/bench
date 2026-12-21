@@ -161,7 +161,7 @@ function projectTasks(name){
   const out = [];
   state.doc.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t => {
     if (taskProject(t) === name) {
-      out.push({ task: t, bucket: b.name, tier: t.done ? DONE_COL : tier.name });
+      out.push({ task: t, bucket: b.name, tier: columnOf(t, tier.name) });
     }
   })));
   return out;

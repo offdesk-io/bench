@@ -146,25 +146,35 @@ ARCHIVE = """### Design System · Done
 - [x] **Outside the window** [impact:: med] [effort:: S] `done:2026-01-01`
 """
 
-# A cancellation is a tick plus a tag (CONVENTIONS.md, Cancelling a task), and
-# it is indistinguishable from finished work once it has been archived out —
-# which is the whole reason counts_as_finished() exists. Both halves are
-# covered: one still in the live file and one in the archive.
+# A cancellation is a tick under the Cancelled heading (CONVENTIONS.md,
+# Cancelling a task), and it is indistinguishable from finished work once it has
+# been archived out unless the heading goes with it — which is the whole reason
+# counts_as_finished() exists. Both halves are covered: the live file and the
+# archive, each with a task written the new way and one still carrying the
+# retired `cancelled:` tag, which reads as Cancelled.
 CANCELLED_ARCHIVE = """### Design System · Done
 
 - [x] **Really finished, in the archive** [impact:: high] [effort:: M] `done:2026-08-01`
-- [x] **Cancelled, in the archive** [impact:: high] [effort:: M] `done:2026-08-02` `cancelled:2026-08-02`
+- [x] **Cancelled with the old tag, in the archive** [impact:: high] [effort:: M] `done:2026-08-02` `cancelled:2026-08-02`
 - [x] **Archived away, in the archive** [impact:: low] [effort:: S] `done:2026-08-03` `archived:2026-08-03`
+
+### Design System · Cancelled
+
+- [x] **Cancelled, in the archive** [impact:: high] [effort:: M] `done:2026-08-04`
 """
 
 CANCELLED_DOC = """# To-do
 
 ## 1. Design System
 
+### Cancelled
+
+- [x] **Cancelled, live** [impact:: high] [effort:: M] `done:2026-09-02`
+
 ### Done
 
 - [x] **Really finished, live** [impact:: high] [effort:: M] `done:2026-09-02`
-- [x] **Cancelled, live** [impact:: high] [effort:: M] `done:2026-09-02` `cancelled:2026-09-02`
+- [x] **Cancelled with the old tag, live** [impact:: high] [effort:: M] `done:2026-09-02` `cancelled:2026-09-02`
 - [x] **Archived away, live** [impact:: low] [effort:: S] `done:2026-09-02` `archived:2026-09-02`
 """
 
@@ -177,9 +187,18 @@ def test_cancelled_work_is_not_counted_as_finished():
             fh.write(CANCELLED_ARCHIVE)
         tasks = todo.parse_doc(CANCELLED_DOC)
 
-        check("the tags parse off a task line",
-              [(t.cancelled, t.archived) for t in tasks],
-              [("", ""), ("2026-09-02", ""), ("", "2026-09-02")])
+        check("the old tag reads as the Cancelled heading, and archived: stays a tag",
+              [(t.title, t.column, t.cancelled, t.archived) for t in tasks],
+              [("Cancelled, live", "Cancelled", "", ""),
+               ("Cancelled with the old tag, live", "Cancelled", "", ""),
+               ("Really finished, live", "Done", "", ""),
+               ("Archived away, live", "Done", "", "2026-09-02")])
+        check("the archive's old tag reads as Cancelled too",
+              [(e.title, e.column) for e in archive.read_archive(path)],
+              [("Really finished, in the archive", "Done"),
+               ("Cancelled with the old tag, in the archive", "Cancelled"),
+               ("Archived away, in the archive", "Done"),
+               ("Cancelled, in the archive", "Cancelled")])
 
         live = aggregate.period_view(tasks, path, dt.date(2026, 9, 1), dt.date(2026, 9, 14))
         check("a cancelled live task is left out of completed",

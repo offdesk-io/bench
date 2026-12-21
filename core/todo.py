@@ -61,6 +61,11 @@ TIER_RENAMED = {"Waiting review": "Reviewing", "Waiting for review": "Reviewing"
 # it, which is what the board does on load and writes on the next save.
 DONE_HEADING = "Done"
 
+# The heading a task decided against lives under, ticked, the same name as
+# CANCELLED_HEADING in core/todo.js. First in a bucket, ahead of Done. A task
+# still carrying the retired `cancelled:` tag is read as sitting under it.
+CANCELLED_HEADING = "Cancelled"
+
 
 def column_name(heading):
     """A column heading as the board names it, old names translated."""
@@ -123,10 +128,12 @@ class Task:
         # `id` in core/todo.js, which is where it is generated.
         self.stable_id = ""
         # Why a ticked task was ticked, when the answer is "it wasn't done".
-        # `cancelled` is decided against; `archived` is no longer relevant.
-        # Both carry the date the decision was made, which is not necessarily
-        # done_on. See CONVENTIONS.md, Cancelling a task — and every count of
-        # finished work has to leave both out.
+        # `archived` is no longer relevant, and carries the date that was
+        # decided, which is not necessarily done_on. See CONVENTIONS.md,
+        # Cancelling a task — and every count of finished work has to leave it
+        # out. `cancelled` is the retired tag, read so parse_doc() can move a
+        # task still carrying it under Cancelled, and so the archive's older
+        # lines still read as cancelled.
         self.cancelled = self.archived = ""
         # Who wrote the task and who last changed it, by sign-in email. Set by
         # stamp_authors() below on the shared board, and nowhere else.
@@ -150,13 +157,16 @@ class Task:
 def counts_as_finished(task):
     """Whether a ticked task counts as work that was done.
 
-    A cancellation is a tick plus `cancelled:` or `archived:` (CONVENTIONS.md,
-    Cancelling a task), so the box being ticked no longer means "finished" on
-    its own, and every count of completed work has to ask this rather than
-    asking `task.done`. Undated finished work is not counted either: `done:` is
-    what puts it in a window. The port of countsAsFinished() in core/todo.js.
+    A cancellation is a tick under the Cancelled heading, and `archived:` is a
+    tick plus the tag (CONVENTIONS.md, Cancelling a task), so the box being
+    ticked no longer means "finished" on its own, and every count of completed
+    work has to ask this rather than asking `task.done`. The heading is
+    `task.column`, which parse_doc() and archive.read_archive() both set.
+    Undated finished work is not counted either: `done:` is what puts it in a
+    window. The port of countsAsFinished() in core/todo.js.
     """
-    return bool(task.done and task.done_on and not task.cancelled and not task.archived)
+    return bool(task.done and task.done_on and task.column != CANCELLED_HEADING
+                and not task.archived)
 
 
 # A reference to a record in another module, `<module>:<kind>/<id>`. REF_RE in
@@ -376,23 +386,41 @@ def gather_done(tiers, out):
     The same rule as gatherDone() in core/todo.js, in the order the board ends
     up with: each heading's own open tasks, and every ticked one appended to
     Done after what it already held. A bucket with no Done heading gets one,
-    first, but only if something ticked needs it. A task in Done that is not
-    ticked stays put."""
-    stray, kept = [], []
+    first (after a Cancelled that is first), but only if something ticked
+    needs it. A task still carrying the
+    retired `cancelled:` tag goes to Cancelled the same way, ticked, dated the
+    day the tag says and without the tag, and Cancelled is made ahead of Done.
+    A task in Done or Cancelled that is not ticked stays put."""
+    cancelling = set()
     for name, ts in tiers:
-        if name == DONE_HEADING:
-            kept.append([name, list(ts)])
+        for t in ts:
+            if not t.cancelled:
+                continue
+            if DATE_RE.match(t.cancelled):
+                t.done_on = t.cancelled
+            t.done, t.cancelled = True, ""
+            if name != CANCELLED_HEADING:
+                cancelling.add(id(t))
+    stray, dropped, kept = [], [], []
+    for name, ts in tiers:
+        def leaves(t, name=name):
+            return id(t) in cancelling or (
+                t.done and name not in (DONE_HEADING, CANCELLED_HEADING))
+        for t in ts:
+            if leaves(t):
+                (dropped if id(t) in cancelling else stray).append(t)
+        kept.append([name, [t for t in ts if not leaves(t)]])
+    for heading, moving in ((DONE_HEADING, stray), (CANCELLED_HEADING, dropped)):
+        if not moving:
             continue
-        stray.extend(t for t in ts if t.done)
-        kept.append([name, [t for t in ts if not t.done]])
-    if stray:
-        target = next((k for k in kept if k[0] == DONE_HEADING), None)
+        target = next((k for k in kept if k[0] == heading), None)
         if target is None:
-            target = [DONE_HEADING, []]
-            kept.insert(0, target)
-        for t in stray:
-            t.column = DONE_HEADING
-        target[1].extend(stray)
+            target = [heading, []]
+            after = heading == DONE_HEADING and kept and kept[0][0] == CANCELLED_HEADING
+            kept.insert(1 if after else 0, target)
+        for t in moving:
+            t.column = heading
+        target[1].extend(moving)
     for _, ts in kept:
         out.extend(ts)
 
@@ -1215,7 +1243,8 @@ def _parse_tree(text):
                             continue
                         break
                     tier["tasks"].append({"raw": raw[0], "body": raw[1:], "sep": None,
-                                          "done": TASK_RE.match(raw[0]).group(1).lower() == "x"})
+                                          "done": TASK_RE.match(raw[0]).group(1).lower() == "x",
+                                          "cancelled": bool(parse_task([raw[0]]).cancelled)})
                 else:
                     gap.append(line)
                     i += 1
@@ -1244,27 +1273,35 @@ def _parse_tree(text):
 
 
 def _gather_tree(doc):
-    """gatherDone() in core/todo.js, on the whole document."""
+    """gatherDone() in core/todo.js, on the whole document. A task line is
+    never rewritten here, so one carrying the retired `cancelled:` tag moves to
+    Cancelled with its line as written; the merge reads its fields from that."""
     for b in doc["buckets"]:
-        stray = []
+        stray, dropped = [], []
         for tier in b["tiers"]:
-            if tier["name"] == DONE_HEADING:
-                continue
-            keep = [t for t in tier["tasks"] if not t["done"]]
+            def leaves(t, name=tier["name"]):
+                if t["cancelled"]:
+                    return name != CANCELLED_HEADING
+                return t["done"] and name not in (DONE_HEADING, CANCELLED_HEADING)
+            keep = [t for t in tier["tasks"] if not leaves(t)]
             if len(keep) == len(tier["tasks"]):
                 continue
-            stray.extend(t for t in tier["tasks"] if t["done"])
+            for t in tier["tasks"]:
+                if leaves(t):
+                    (dropped if t["cancelled"] else stray).append(t)
             tier["tasks"] = keep
             if not keep:
                 tier["lead"] = tier["lead"] if tier["lead"] else [""]
                 tier["tail"] = tier["tail"] if any(l.strip() != "" for l in tier["tail"]) else []
-        if not stray:
-            continue
-        done = next((t for t in b["tiers"] if t["name"] == DONE_HEADING), None)
-        if done is None:
-            done = {"name": DONE_HEADING, "raw": None, "lead": [""], "tasks": [], "tail": [""]}
-            b["tiers"].insert(0, done)
-        done["tasks"].extend(stray)
+        for heading, moving in ((DONE_HEADING, stray), (CANCELLED_HEADING, dropped)):
+            if not moving:
+                continue
+            to = next((t for t in b["tiers"] if t["name"] == heading), None)
+            if to is None:
+                to = {"name": heading, "raw": None, "lead": [""], "tasks": [], "tail": [""]}
+                after = heading == DONE_HEADING and b["tiers"] and b["tiers"][0]["name"] == CANCELLED_HEADING
+                b["tiers"].insert(1 if after else 0, to)
+            to["tasks"].extend(moving)
 
 
 def _serialize_tree(doc):

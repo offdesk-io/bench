@@ -1,9 +1,8 @@
 /* The bars around the board, drawn by React since 1 Oct 2026: the headline,
- * the bucket and theme tab strips, the two filter chips, and the phone's
- * column strip.
+ * the bucket and theme tab strips and the two filter chips.
  *
  * renderHeadline(), renderTabs(), renderThemeTabs(), renderScoreChip(),
- * renderAgentFilterChip() and renderColTabs() keep the orchestration: they work
+ * renderAgentFilterChip() keep the orchestration: they work
  * out what each bar says from state and hand it over as props, and what a click
  * does comes back as a callback. These only draw. Class names, ids and the
  * `.on` / `.hidden` hooks are the strings' own, so board.css and the suites
@@ -118,33 +117,10 @@ export function FilterChips({ chips }: { chips: FilterChip[] }) {
   )
 }
 
-/** The phone's strip of column names. `active` is the column nearest the left
- *  edge; the page works that out from the scroll position and calls again. */
-export function ColTabs({ names, active, onPick }: {
-  names: string[]
-  active: number
-  onPick: (i: number) => void
-}) {
-  return (
-    <>
-      {names.map((n, i) => (
-        <button
-          key={i}
-          type="button"
-          className={'coltab' + (i === active ? ' on' : '')}
-          data-coli={i}
-          onClick={() => onPick(i)}
-        >{n}</button>
-      ))}
-    </>
-  )
-}
-
 /* ---------------------------------------------------------------------------
  * The phone's chrome, below 640px: a one-row top bar, a sticky filter row and
  * a bottom tab bar, with the sheets they open. Drawn at every width and hidden
- * by board.css above 640px, as the column strip is, so there is no second
- * breakpoint in here.
+ * by board.css above 640px, so there is no second breakpoint in here.
  *
  * Nothing in this half owns a behaviour. Every action comes back as a callback,
  * and renderPhoneChrome() (kanban/js/30-phone-chrome.js) answers each by

@@ -19,10 +19,11 @@
    heading at all. See syncTierShapes for the rest of this.
    ========================================================================= */
 
-/* Left to right, the way the board actually draws them, with Done left off: it
-   is fixed at the far right and not one of the columns that can be renamed,
-   reordered or deleted, so every editor here works from this list. */
-function tierOrder(){ return boardColumns().filter(n => n !== DONE_COL); }
+/* Left to right, the way the board actually draws them, with Done and
+   Cancelled left off: they are fixed at the far right and not among the columns
+   that can be renamed, reordered or deleted, so every editor here works from
+   this list. */
+function tierOrder(){ return boardColumns().filter(n => !isTickedCol(n)); }
 
 function tierTaskCount(name){
   return state.doc.buckets.reduce((sum, b) => {
@@ -32,11 +33,12 @@ function tierTaskCount(name){
 }
 
 /* Returns the name already taken, so the complaint can quote it back rather
-   than just the one just typed. Done included: a real column with that name
-   would sit behind its synthetic namesake and never be reachable. */
+   than just the one just typed. Done and Cancelled included: a column with
+   either name would sit behind the fixed one and never be reachable. */
 function tierNameTaken(name, except){
   const k = name.toLowerCase();
-  if (k === DONE_COL.toLowerCase() && name !== except) return DONE_COL;
+  const fixed = [DONE_COL, CANCELLED_COL].find(n => n.toLowerCase() === k);
+  if (fixed && name !== except) return fixed;
   return tierOrder().find(n => n !== except && n.toLowerCase() === k) || null;
 }
 
@@ -66,7 +68,7 @@ function tierLabel(name){
 async function setTierLabel(name, label){
   const clean = cleanTierName(label);
   if (!clean) return 'A column needs a name.';
-  const clash = tierOrder().concat([DONE_COL])
+  const clash = tierOrder().concat([DONE_COL, CANCELLED_COL])
     .find(n => n !== name && tierLabel(n).toLowerCase() === clean.toLowerCase());
   if (clash) return 'There is already a column called “' + clean + '”.';
   if (!state.columnNames) state.columnNames = {};
@@ -107,8 +109,8 @@ async function loadColumnNames(){
    the blind spot, so reordering, adding and deleting all do this rather than
    only touching the buckets a column already happened to be in. */
 function syncTierShapes(order){
-  // boardColumns() reverses allTiers(), and Done is first in the file
-  const fileOrder = [DONE_COL].concat(order.slice().reverse());
+  // boardColumns() reverses allTiers(), and Cancelled then Done are first in the file
+  const fileOrder = [CANCELLED_COL, DONE_COL].concat(order.slice().reverse());
   state.doc.buckets.forEach(b => {
     const byName = {};
     b.tiers.forEach(t => { byName[t.name] = t; });
@@ -249,8 +251,8 @@ function openTierEditor(focusOn){
     showModal('Columns',
       'The states every task moves through inside a bucket, left to right on the board. Every bucket ' +
       'shows every column, whether or not its own section has tasks in it, so a rename, reorder, add ' +
-      'or delete here reaches every bucket the same way. Done sits fixed at the far right and is not ' +
-      'listed here: it is where a ticked task lands. Four of these names are ' +
+      'or delete here reaches every bucket the same way. Done and Cancelled sit fixed at the far right and ' +
+      'are not listed here: they are where a ticked task lands. Four of these names are ' +
       'matched by their exact text by everything else that reads the list, so renaming one of those changes ' +
       'what you see here and leaves its heading in the file alone — the grey word beside it is the heading ' +
       'it still has. Nothing reaches the file until you save.',
@@ -364,15 +366,13 @@ function cardModel(t, opts){
     const href = refHref(r);
     chips.push(Object.assign({ pill: 'neutral', text: refLabel(r), title: 'Linked: ' + r }, href ? { href } : {}));
   });
-  /* A cancellation is a tick plus a tag (CONVENTIONS.md, Cancelling a task), so
-     on the board it is an ordinary done card wearing one more chip rather than
-     a state of its own — the same shape every other tag already renders as. It
-     sits here rather than with the dates because it answers "was this done",
-     which is the first thing to know about a ticked card. Warning rather than
-     error — it is a normal answer, and red on a card in Done would read as a
-     mistake. */
-  if (t.done && t.cancelled) chips.push({ tone: 'warning', text: 'cancelled',
-    title: 'Decided against on ' + t.cancelled + ' — not counted as finished work' });
+  /* A task no longer relevant is a tick plus a tag (CONVENTIONS.md, Cancelling
+     a task), so on the board it is an ordinary done card wearing one more chip
+     rather than a state of its own. A cancelled one has the Cancelled column
+     to say so. It sits here rather than with the dates because it answers "was
+     this done", which is the first thing to know about a ticked card. Warning
+     rather than error — it is a normal answer, and red on a card in Done would
+     read as a mistake. */
   if (t.done && t.archived) chips.push({ tone: 'warning', text: 'archived',
     title: 'No longer relevant, ' + t.archived + ' — not counted as finished work' });
   if (t.impact) chips.push({ tone: 'neutral', text: IMPACT_EMOJI[t.impact] || t.impact,
