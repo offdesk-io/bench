@@ -5,7 +5,7 @@ description: Carry out a bucket agent's Implement sub-task with the owner in the
 
 # Carrying out a bucket agent's work, with the owner here
 
-`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/bench}"`. Paths in this skill are relative to the checkout.
+`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/OFFDESK/offdesk-io/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"`. Paths in this skill are relative to the checkout.
 
 **Read `agents/pa_agent/PA.md` first, then `CONVENTIONS.md`.** The
 first holds who the owner is, where the list lives, how the owner prioritises, the standing

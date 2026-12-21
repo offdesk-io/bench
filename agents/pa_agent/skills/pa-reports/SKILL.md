@@ -5,7 +5,7 @@ description: Produce a report off the owner's master to-do list, at data/<datase
 
 # PA reports
 
-`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/bench}"`. Paths in this skill are relative to the checkout.
+`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/OFFDESK/offdesk-io/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"`. Paths in this skill are relative to the checkout.
 
 Makes one report off the list and sends it with SendUserFile. Every report here only reads; nothing in this skill writes `todo.md` or any other file under `data/`.
 
@@ -24,7 +24,7 @@ When the owner asks for something not in this table, say so and ask whether to a
 Everything captured off the board goes through `scripts/board_shot.mjs`. It blocks every save before the board loads and locks the tab, so the real list is safe to read. Write the image into the session's scratchpad, never into the repo or `data/`.
 
 ```bash
-node "${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/pa-reports/scripts/board_shot.mjs \
+node "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/pa-reports/scripts/board_shot.mjs \
   --view reports --from .trendhead --to .trendkey --width 390 \
   --out <scratchpad>/weekly-pace-$(date +%F).png
 ```

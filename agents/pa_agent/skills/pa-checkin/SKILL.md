@@ -5,7 +5,7 @@ description: Run the daily check-in over the owner's master to-do list, at data/
 
 # The daily check-in
 
-`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/bench}"`. Paths in this skill are relative to the checkout.
+`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/OFFDESK/offdesk-io/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"`. Paths in this skill are relative to the checkout.
 
 The morning session over the list: what came in overnight, what today and this week look like, what has moved, and whether the one thing still holds.
 
@@ -32,7 +32,7 @@ Then read the confirmed dataset's `todo.md`, and its `context.md` through the me
 Then run the checker:
 
 ```bash
-python3 "${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/pa/scripts/check_todo.py "${BENCH_ROOT:-$HOME/Code/bench}"/data/<dataset>/todo.md
+python3 "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/pa/scripts/check_todo.py "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/data/<dataset>/todo.md
 ```
 
 **Do not ask whether the board is open.** Start straight away. The risk that question is aimed at is closed off by the Reload line `pa` gives the owner at the end.

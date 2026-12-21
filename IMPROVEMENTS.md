@@ -1390,7 +1390,7 @@ they settled is written up in the README rather than left here:
   Open: can the dots already on the grid be dragged to another cell too? Default: yes, through the same drop, since it is the same write. Does dropping a Backlog card on a cell also move it out of Backlog? Default: no, it only sets the scores and the card stays in the drawer, since Backlog is kept off the grid on purpose.
 
 - ~~**The app is still called "My To-Do list" and "To-Do Board" everywhere it
-  shows a name, though the product is Bench.**~~ **Done, 1 Oct 2026.** The folder is `~/Code/bench` and the repo `tiagopedras/bench` (GitHub redirects the old name), the launcher is `Bench.app`, the ten `todo-board-*` localStorage keys became `bench-*` with a copy-across on first load (`migrateStorageKeys()` in `02-state.js`, old keys left in place), `stream.json` and `package.json` say Bench. The IndexedDB name `todo-board-folder` was left alone. The UX reviews and personas
+  shows a name, though the product is Bench.**~~ **Done, 1 Oct 2026.** The folder is `~/Code/OFFDESK/offdesk-io/bench` and the repo `tiagopedras/bench` (GitHub redirects the old name), the launcher is `Bench.app`, the ten `todo-board-*` localStorage keys became `bench-*` with a copy-across on first load (`migrateStorageKeys()` in `02-state.js`, old keys left in place), `stream.json` and `package.json` say Bench. The IndexedDB name `todo-board-folder` was left alone. The UX reviews and personas
   under `AGENTS/ux_agent/clients/tiago/products/bench/` already call it Bench,
   but the tab title and header read `My To-Do list` (`kanban/index.html:6` and
   `:48`), the Dock launcher is `To-Do Board.app` (`CFBundleName` and
@@ -1403,7 +1403,7 @@ they settled is written up in the README rather than left here:
   renamed without a read-old-write-new step, and the `to-dos` folder and
   `tiagopedras/to-dos` repo are wired by path into `~/Code/CLAUDE.md`,
   `ai_canvas`, `agents-dashboard`, the launchd plists and every skill that
-  names `Code/bench/data/`, so moving those is a rename on the scale of the
+  names `Code/OFFDESK/offdesk-io/bench/data/`, so moving those is a rename on the scale of the
   agent-names one struck through below.
   Build: Opus. Id `rename-to-bench`.
   Files: `kanban/index.html`, `To-Do Board.app/Contents/Info.plist`, `run.command`, `stream.json`, `package.json`, `CLAUDE.md`, `README.md`, `kanban/js/19-drawer.js`, `kanban/js/21-datasets.js`, `kanban/js/26-projects.js`, `kanban/js/10-reference-sections.js`, `kanban/js/12-reports.js`.
@@ -1845,7 +1845,7 @@ they settled is written up in the README rather than left here:
   `schedule_listing()` (`kanban/server.py:932`) feeds `/schedule.json` and the Spend and
   clocks modal (`kanban/ui/RefCards.tsx`, `kanban/js/14-schedule.js`), and its own header
   says everything in it is read-only. Turning the planning agent on, setting its hours and
-  reading what a run did all happen at `~/Code/agents-dashboard`, a second server on 8770
+  reading what a run did all happen at `~/Code/OFFDESK/agents-dashboard`, a second server on 8770
   (`agentsd/server.py`, `discover.py`, about 2,300 lines of React in `src/`) that reaches an
   agent only through the `agent.json` beside it (`agents/planning_agent/agent.json`, its
   `state`, `apply`, `run` and `activity` commands). Someone who installs the board would

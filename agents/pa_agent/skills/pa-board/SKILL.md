@@ -5,7 +5,7 @@ description: Read one column of one of the owner's boards, at data/<board>/todo.
 
 # Reading a board, one column at a time
 
-`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/bench}"`. Paths in this skill are relative to the checkout.
+`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/OFFDESK/offdesk-io/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"`. Paths in this skill are relative to the checkout.
 
 **Read `agents/pa_agent/PA.md` first.** It holds the tone and the
 standing rules, which are not repeated here.
@@ -15,7 +15,7 @@ uses the shared parser in `core/todo.py`, so it reads the file the way the board
 does:
 
 ```
-S="${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/pa-board/scripts/board.py
+S="${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/pa-board/scripts/board.py
 python3 "$S" boards
 python3 "$S" buckets --board <board> --column <column>
 python3 "$S" list    --board <board> --column <column> [--bucket <bucket>]

@@ -5,7 +5,7 @@ description: The PA. Every change to the owner's master to-do list at data/<data
 
 # The PA
 
-`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/bench}"`. Paths in this skill are relative to the checkout.
+`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/OFFDESK/offdesk-io/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"`. Paths in this skill are relative to the checkout.
 
 This skill owns the to-do list. Everything that changes the file happens here, whether the owner asked for it directly or another `pa-*` skill asked on the owner's behalf.
 
@@ -152,7 +152,7 @@ Keep them out of the reply. They are pending topics: count them on the last line
 **Write only through `pa_save.py`, never with `Edit` on `data/<dataset>/todo.md`.** An edit straight to the file loses any save a tab made between your read and your write. The script reads the list from the board server into a copy, you edit the copy, and it saves the copy the way a tab does, so the server merges the two. It takes the board's name, works whether or not that board is the one on screen, and never switches it.
 
 ```bash
-S="${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/pa/scripts
+S="${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/pa/scripts
 python3 "$S"/pa_save.py pull <dataset>     # prints the copy's path
 # Edit the copy, run the checker on it (Verify and deliver)
 python3 "$S"/pa_save.py push <dataset>
@@ -169,7 +169,7 @@ Use `Edit` on the specific lines of the copy. Rewriting the whole copy for a two
 **Tell the board before the first edit, and again when the last one is done.** An open board glows the cards you name while you work, holds its reload until you finish, then slides each card into its new place. Before the first `Edit`, name every task you are about to change, by title or `id:`, leaving out tasks you are about to add:
 
 ```bash
-python3 "${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/pa/scripts/pa_working.py start "${BENCH_ROOT:-$HOME/Code/bench}"/data/<dataset>/pa-working.json "Task title" ab12cd
+python3 "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/pa/scripts/pa_working.py start "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/data/<dataset>/pa-working.json "Task title" ab12cd
 ```
 
 After the push, run the same script with `done` and the same path. Run `done` even when the edit failed or you stopped to ask, since the board holds its reload until the file goes or is ten minutes old. If you stop to ask mid-batch, run `done` first and `start` again when you resume. `pa-working.json` is a file on the Mac, so on the shared board there is nothing to tell and you skip both.
@@ -317,7 +317,7 @@ Only ever propose one. Offering three candidates hands the decision back to the 
 Run the checker on the copy before you push, every time there was a write:
 
 ```bash
-python3 "${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/pa/scripts/check_todo.py <the path pull printed>
+python3 "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/pa/scripts/check_todo.py <the path pull printed>
 ```
 
 Fix anything it flags, since handing over a file with a Saturday deadline in it wastes the owner's time and undermines the point of the list. Do not report a flag that was already there when you arrived unless the owner asked; flags matter when your own edit caused one.
@@ -390,7 +390,7 @@ template that tried to would be a second copy of them.
 - `scripts/pa_save.py` — the only way this skill writes a list, through the board server's save. Its copies sit in `data/.pa-save/<host>/<dataset>/` between a pull and a push.
 - `data/<dataset>/backups/todo-backup-*.md` — written by the board, one per run, before its first save. Useful if something is clobbered.
 - `data/<dataset>/backups/done-archive.md` — finished work the board has lifted out of `todo.md` once it had been ticked off for more than 30 days. Append-only and never pruned. **A task missing from the list is not necessarily a task that never existed — look here before concluding anything was lost, and never re-add something from here to todo.md unless the owner asks.**
-- `data/<dataset>/briefings.json` — a generated briefing per task (direction, what's done, what's still needed), written on the bucket agents' scheduled wake by `agents/bucket-agent/brief.py` and read by `newChat()` and by this skill. Never write this file by hand; refresh one entry with `python3 "${BENCH_ROOT:-$HOME/Code/bench}"/agents/bucket-agent/brief.py --task "<title>"` after a groom that changes what a task is actually asking for — worth doing so the next chat or plan on it starts from what you just settled rather than what the overnight pass last saw.
+- `data/<dataset>/briefings.json` — a generated briefing per task (direction, what's done, what's still needed), written on the bucket agents' scheduled wake by `agents/bucket-agent/brief.py` and read by `newChat()` and by this skill. Never write this file by hand; refresh one entry with `python3 "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/bucket-agent/brief.py --task "<title>"` after a groom that changes what a task is actually asking for — worth doing so the next chat or plan on it starts from what you just settled rather than what the overnight pass last saw.
 
 **Answering "what is on this week" means reading the `week` tags**, not looking for a section. Same for the other four views. If you find yourself wanting to write one of them into the file to answer a question, answer in chat instead.
 
@@ -410,4 +410,4 @@ template that tried to would be a second copy of them.
 
 ## Moving old handovers to bucket agents
 
-Handovers written before bucket agents carry `[to:: Plan agent]` or `[to:: Implement agent]`. `python3 "${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/pa/scripts/bucket_handover_migration.py <list>` reads one list and prints, per task, the change that moves it to its bucket's agent: the tags become the agent's name, and in a free-rein bucket an open, unticked Plan and Review the plan pair is dropped. A task whose bucket is not ready, or that has no bucket, is flagged and left as it is (offer `pa-bucket-setup` for the first). The script never writes. You apply the printed changes through `pa_save.py` when the owner says yes, after naming the list.
+Handovers written before bucket agents carry `[to:: Plan agent]` or `[to:: Implement agent]`. `python3 "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/pa/scripts/bucket_handover_migration.py <list>` reads one list and prints, per task, the change that moves it to its bucket's agent: the tags become the agent's name, and in a free-rein bucket an open, unticked Plan and Review the plan pair is dropped. A task whose bucket is not ready, or that has no bucket, is flagged and left as it is (offer `pa-bucket-setup` for the first). The script never writes. You apply the printed changes through `pa_save.py` when the owner says yes, after naming the list.

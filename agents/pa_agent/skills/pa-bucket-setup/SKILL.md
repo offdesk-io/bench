@@ -5,7 +5,7 @@ description: Interview the owner about one bucket, or each bucket that is not se
 
 # Setting up a bucket's agent
 
-`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/bench` when unset. `cd "${BENCH_ROOT:-$HOME/Code/bench}"` before running anything below.
+`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/OFFDESK/offdesk-io/bench` when unset. `cd "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"` before running anything below.
 
 **Read `agents/pa_agent/PA.md` first.** It holds who the owner is and the tone.
 

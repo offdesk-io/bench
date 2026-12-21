@@ -45,8 +45,8 @@ link() {
 }
 
 say "Step 1: checkout is $ROOT"
-if [ "$ROOT" != "$(cd "$HOME/Code/bench" 2>/dev/null && pwd || echo none)" ]; then
-  say "  This is not ~/Code/bench. Add this line to your shell profile:"
+if [ "$ROOT" != "$(cd "$HOME/Code/OFFDESK/offdesk-io/bench" 2>/dev/null && pwd || echo none)" ]; then
+  say "  This is not ~/Code/OFFDESK/offdesk-io/bench. Add this line to your shell profile:"
   say "  export BENCH_ROOT=\"$ROOT\""
 fi
 

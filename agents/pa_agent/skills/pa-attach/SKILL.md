@@ -5,7 +5,7 @@ description: File the conversation you are having right now against a task on th
 
 # Attaching this conversation to a task
 
-`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/bench}"`. Paths in this skill are relative to the checkout.
+`$BENCH_ROOT` is the Bench checkout: the `BENCH_ROOT` environment variable, or `~/Code/OFFDESK/offdesk-io/bench` when unset. Before running any command or reading any file below, `cd "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"`. Paths in this skill are relative to the checkout.
 
 Files the conversation you are running inside, right now, against a task on the list — the case README.md in this repo calls "a session that started in the terminal": half an hour into some other piece of work it turns out this conversation *is* the work, and it should end up filed the way one started from the board would be.
 
@@ -38,8 +38,8 @@ If that comes back empty, say so plainly and stop — this only works run from i
 4. **Write the queue entry:**
 
    ```bash
-   python3 "${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/pa-attach/scripts/attach_session.py \
-     "${BENCH_ROOT:-$HOME/Code/bench}"/data/<dataset>/attach-queue.json \
+   python3 "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/pa-attach/scripts/attach_session.py \
+     "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/data/<dataset>/attach-queue.json \
      --title "<the task's exact title, copied from the file>" \
      --cwd "$(pwd)"
    ```

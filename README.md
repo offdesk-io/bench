@@ -8,11 +8,11 @@ single markdown file, and a skill that runs a review session over that same file
 You need macOS or Linux, Python 3, and Node 20 or newer.
 
 1. Clone the repo, run `npm install` in it (that fetches the Tenon design system the board is drawn with), then run `scripts/install.sh`. It is safe to run again, and `--dry-run` prints what it would do and changes nothing. The steps below are what it does, if you would rather do them by hand.
-2. It works out where the checkout is. The skills expect it at `~/Code/bench`. If you keep it somewhere else, the script prints an `export BENCH_ROOT=/path/to/bench` line to add to your shell profile (it never edits the profile), and every skill and command follows it.
+2. It works out where the checkout is. The skills expect it at `~/Code/OFFDESK/offdesk-io/bench`. If you keep it somewhere else, the script prints an `export BENCH_ROOT=/path/to/bench` line to add to your shell profile (it never edits the profile), and every skill and command follows it.
 3. It links the skills into `~/.claude/skills/`. Claude Code only sees a skill once it is linked there, and one loop links the whole set, `do` included:
    ```
    mkdir -p ~/.claude/skills
-   for s in "${BENCH_ROOT:-$HOME/Code/bench}"/agents/pa_agent/skills/* "${BENCH_ROOT:-$HOME/Code/bench}"/agents/bucket-agent/skills/do; do ln -sfn "$s" ~/.claude/skills/; done
+   for s in "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/pa_agent/skills/* "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/agents/bucket-agent/skills/do; do ln -sfn "$s" ~/.claude/skills/; done
    ```
    A real folder already sitting under one of those names is left alone and reported. It also links `pa-agent.md` into `~/.claude/agents/`. The bucket agents need no link: their runner reads its one definition from `agents/bucket-agent/`.
 4. It installs `chevron`, the Python library the PA renders its briefs with (see `core/render.py`), unless it is already there: `pip3 install --user chevron`.

@@ -47,7 +47,7 @@ lines: 12
 ## Placeholders
 
 Real Mustache, rendered by `core/render.py` (the `chevron` engine) — not
-prose describing a shape the skill has to imitate. `python3 "${BENCH_ROOT:-$HOME/Code/bench}"/core/render.py
+prose describing a shape the skill has to imitate. `python3 "${BENCH_ROOT:-$HOME/Code/OFFDESK/offdesk-io/bench}"/core/render.py
 <template> <context.json>` renders one by hand if you want to see it work.
 
 A single value in double braces, `{{headline}}`, is replaced by that value.
