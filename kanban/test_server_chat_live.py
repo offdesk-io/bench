@@ -126,7 +126,7 @@ try:
     words = ("/pa move Book the venue to Doing\n\n"
              "(Sent from the to-do board's PA chat. This chat cannot write todo.md: end your reply "
              "with a fenced pa-changes block, as the pa skill's \"From a board chat\" section describes.)")
-    prompt = server_chat.with_asker(server_chat.asked_by("Jérôme", "work"), words)
+    prompt = server_chat.with_asker(server_chat.asked_by("Joël", "work"), words)
     assert prompt.startswith("/pa "), prompt
     got = run(engine, prompt)
     ok("a real /pa request answers with a pa-changes block for that card",

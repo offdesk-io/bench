@@ -58,7 +58,7 @@ LIST = """# To-do
 """
 
 PA = "pa-tiago@offdesk.invalid"
-PA_HEADERS = {"X-Offdesk-Email": PA, "X-Offdesk-Name": "Tiago%27s%20PA", "X-Offdesk-Teams": ""}
+PA_HEADERS = {"X-Offdesk-Email": PA, "X-Offdesk-Name": "Tom%27s%20PA", "X-Offdesk-Teams": ""}
 
 
 def ok(label, cond, detail=""):

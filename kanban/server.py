@@ -4744,7 +4744,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # in a first save is the signer's, whatever the tab wrote on it.
         # A card an agent's request changed goes under the agent (take_credits).
         # Signed in, an assignee is a board person's email, but the PA and
-        # anyone typing hand over by name: `[to:: Jerome]`. A name on a line
+        # anyone typing hand over by name: `[to:: Joel]`. A name on a line
         # this save adds or changes becomes the one person on the board it
         # means; a name meaning nobody or more than one refuses the whole save,
         # naming the line and who it could be, rather than store a name no

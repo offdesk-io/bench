@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Who did what, on screen: the names on the cards and in the task panel, the
- * "Jerome edited 2 min ago" status line, and the Mine filter.
+ * "Joel edited 2 min ago" status line, and the Mine filter.
  *
  *   scripts/test-board.sh test_authorship.mjs
  *
@@ -81,23 +81,23 @@ try {
       const m = (o && o.method) || 'GET';
       if (m !== 'GET') { if (m !== 'HEAD') window.__blocked.push(m + ' ' + u); return Promise.resolve(new Response('{}', { status: 200 })) }
       if (String(u).startsWith('/activity.json')) return Promise.resolve(new Response(JSON.stringify({
-        me: 'jerome@example.com',
-        names: { 'jerome@example.com': 'Jérôme', 'amy@example.com': 'Amy Silva' },
+        me: 'joel@example.com',
+        names: { 'joel@example.com': 'Joël', 'amy@example.com': 'Amy Silva' },
         entries: [
-          { at: new Date().toISOString(), who: 'jerome@example.com', name: 'Jérôme', task: 'Mine', what: 'edited', fields: ['due'] },
+          { at: new Date().toISOString(), who: 'joel@example.com', name: 'Joël', task: 'Mine', what: 'edited', fields: ['due'] },
           { at: twoMin, who: 'amy@example.com', name: 'Amy Silva', task: 'Shared', what: 'edited', fields: ['title'] }
         ] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
       return real(u, o);
     };
-    state.who = { email: 'jerome@example.com', name: 'Jérôme', teams: [] };
+    state.who = { email: 'joel@example.com', name: 'Joël', teams: [] };
     load([
       '# To-do', '', '## 1. Tasks', '', '### To do', '',
-      '- [ ] **Shared** \`created-by:jerome@example.com\` \`edited-by:amy@example.com\` \`id:au0001\`',
-      '  - [ ] A step [to:: jerome@example.com] \`created-by:amy@example.com\` \`id:au0002\`',
+      '- [ ] **Shared** \`created-by:joel@example.com\` \`edited-by:amy@example.com\` \`id:au0001\`',
+      '  - [ ] A step [to:: joel@example.com] \`created-by:amy@example.com\` \`id:au0002\`',
       '- [ ] **Written by Amy** [to:: Amy] \`created-by:amy@example.com\` \`id:au0003\`',
-      '- [ ] **For Jerome** [to:: Jerome@Example.com] \`id:au0004\`',
-      '- [ ] **Named, not addressed** [to:: Jérôme] \`id:au0006\`',
-      '- [ ] **Named by first part** [to:: jerome] \`id:au0007\`',
+      '- [ ] **For Joel** [to:: Joel@Example.com] \`id:au0004\`',
+      '- [ ] **Named, not addressed** [to:: Joël] \`id:au0006\`',
+      '- [ ] **Named by first part** [to:: joel] \`id:au0007\`',
       '- [ ] **From before sign-in** \`id:au0005\`',
       ''
     ].join('\\n'), 'todo.md', {});
@@ -123,7 +123,7 @@ try {
   const help = await evalJS(`(() => { try { openDrawer(findTaskByKey('au0001').id); } catch (e) { return 'threw ' + e.message; }
                                      return document.getElementById('drawer').textContent.replace(/\\s+/g, ' '); })()`)
   check('the task panel says who wrote it and who last changed it',
-    help.includes('Created by Jérôme · last edited by Amy S.'), help.slice(0, 200))
+    help.includes('Created by Joël · last edited by Amy S.'), help.slice(0, 200))
   await evalJS(`closeDrawer()`)
   const sub = await evalJS(`(() => { openDrawer('au0002'); return $('#subHelp').textContent; })()`)
   check('so does the sub-task panel', sub.includes('Created by Amy S.'), sub)
@@ -139,7 +139,7 @@ try {
   await new Promise(r => setTimeout(r, 300))
   const shown = await evalJS(`Array.from(document.querySelectorAll('#board .tenon-card')).map(c => c.textContent)`)
   check('and narrows the board to them',
-    shown.length === 2 && shown.some(t => t.includes('Shared')) && shown.some(t => t.includes('For Jerome')),
+    shown.length === 2 && shown.some(t => t.includes('Shared')) && shown.some(t => t.includes('For Joel')),
     JSON.stringify(shown).slice(0, 300))
   await evalJS(`$('#mineChip').click()`)
   check('Mine is not offered on a board nobody signs in to',
@@ -147,7 +147,7 @@ try {
 
   // A save the server stamped with author tags is not a merge: no reload, drawer stays.
   await evalJS(`(() => {
-    state.who = { email: 'jerome@example.com', name: 'Jérôme', teams: [] };
+    state.who = { email: 'joel@example.com', name: 'Joël', teams: [] };
     window.__reloads = 0;
     const real = reloadInPlace;
     window.reloadInPlace = function () { window.__reloads++; return real.apply(this, arguments); };
@@ -158,8 +158,8 @@ try {
   })()`)
   const stamped = await evalJS(`(() => {
     const info = { merged: false, text: window.__sent
-      .replace('\`id:au0002\`', '\`edited-by:jerome@example.com\` \`id:au0002\`')
-      .replace('\`edited-by:amy@example.com\`', '\`edited-by:jerome@example.com\`') };
+      .replace('\`id:au0002\`', '\`edited-by:joel@example.com\` \`id:au0002\`')
+      .replace('\`edited-by:amy@example.com\`', '\`edited-by:joel@example.com\`') };
     window.__server = info.text;
     const ret = settleMerged(window.__sent, info, 'auto-saved', true);
     return { ret, reloads: window.__reloads, drawer: !!document.querySelector('#drawer.open, #drawer:not([hidden])'),
@@ -168,7 +168,7 @@ try {
   })()`)
   check('a reply differing only by author tags causes no reload', stamped.ret === true && stamped.reloads === 0, JSON.stringify(stamped))
   check('and the tags are on screen, the tab clean and the drawer open',
-    stamped.same && stamped.orig && !stamped.dirty && stamped.drawer && stamped.by === 'jerome@example.com', JSON.stringify(stamped))
+    stamped.same && stamped.orig && !stamped.dirty && stamped.drawer && stamped.by === 'joel@example.com', JSON.stringify(stamped))
 
   // Somebody else's change in the reply is still merged in through a reload.
   const merged = await evalJS(`(() => {

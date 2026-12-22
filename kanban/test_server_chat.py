@@ -18,7 +18,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_board_access import (BOARD, FAIL, JEROME, PASS, TIAGO, Server, access,  # noqa: E402
+from test_board_access import (BOARD, FAIL, JOEL, PASS, TIAGO, Server, access,  # noqa: E402
                                as_json, seed)
 from test_board_access import ok as _ok  # noqa: E402
 
@@ -183,7 +183,7 @@ def main():
         data = os.path.join(root, "data")
         seed(data, "offdesk")
         seed(data, "other")
-        access(data, "offdesk", TIAGO["X-Offdesk-Email"], people=[JEROME["X-Offdesk-Email"]])
+        access(data, "offdesk", TIAGO["X-Offdesk-Email"], people=[JOEL["X-Offdesk-Email"]])
         access(data, "other", TIAGO["X-Offdesk-Email"])
         board = os.path.realpath(os.path.join(data, "offdesk"))
         # A claude.json asking for the checkout and for work mode, both ignored.
@@ -194,7 +194,7 @@ def main():
         srv = Server(data, "header", env=env)
         ok("signed-in server without a key starts", srv.wait())
         try:
-            code, _, _ = srv.ask("GET", "/claude.json", JEROME)
+            code, _, _ = srv.ask("GET", "/claude.json", JOEL)
             ok("signed in without a key: no chat", code == 404, "got %d" % code)
         finally:
             srv.stop()
@@ -203,7 +203,7 @@ def main():
         srv = Server(data, "header", env=dict(env, ANTHROPIC_API_KEY="sk-test-not-a-key"))
         ok("signed-in server with a key starts", srv.wait())
         try:
-            code, body, _ = srv.ask("GET", "/claude.json", JEROME)
+            code, body, _ = srv.ask("GET", "/claude.json", JOEL)
             st = as_json(body) or {}
             ok("signed in with a key: chat is there", code == 200 and st.get("available"), body)
             ok("  and it cannot write, whatever claude.json says", st.get("work") is False, body)
@@ -214,13 +214,13 @@ def main():
             def ask(who, payload):
                 return srv.ask("POST", "/claude", dict(who, **BOARD), body=payload)
 
-            code, body, _ = ask(JEROME, {"prompt": "hi", "mode": "write", "owner": "chat-ab12cd"})
+            code, body, _ = ask(JOEL, {"prompt": "hi", "mode": "write", "owner": "chat-ab12cd"})
             ok("mode=write is refused", code == 403, "got %d %s" % (code, body))
 
-            code, body, _ = srv.ask("POST", "/claude", dict(JEROME, **BOARD), body=["what is due"])
+            code, body, _ = srv.ask("POST", "/claude", dict(JOEL, **BOARD), body=["what is due"])
             ok("a body that is not an object is refused", code == 400, "got %d %s" % (code, body))
 
-            code, body, _ = ask(JEROME, {"prompt": "what is due", "owner": "chat-ab12cd", "title": "Due"})
+            code, body, _ = ask(JOEL, {"prompt": "what is due", "owner": "chat-ab12cd", "title": "Due"})
             ok("a card chat runs", code == 200, "got %d %s" % (code, body))
             card_sid = next(l["session_id"] for l in lines(body) if l.get("subtype") == "init")
             run = runs(d)[-1]
@@ -228,7 +228,7 @@ def main():
             ok("  in the board's folder", os.path.realpath(run["cwd"]) == board, run["cwd"])
             prompt = argv[argv.index("-p") + 1]
             ok("  with the asked-by line first",
-               prompt.startswith('(Asked by Jérôme on the shared board "offdesk".)\n\nwhat is due'), prompt)
+               prompt.startswith('(Asked by Joël on the shared board "offdesk".)\n\nwhat is due'), prompt)
             ok("  in dontAsk", argv[argv.index("--permission-mode") + 1] == "dontAsk")
             allows = argv[argv.index("--allowedTools") + 1:argv.index("--disallowedTools")]
             ok("  allowed to read the PA's folder and nothing else",
@@ -245,22 +245,22 @@ def main():
                                           "ScheduleWakeup", "SendMessage", "ToolSearch"} & set(tools), tools)
 
             # --- PA chats are private -------------------------------------------------
-            code, body, _ = ask(JEROME, {"prompt": "/pa what now", "owner": "board-pa", "title": "Now", "words": "what now"})
-            ok("Jérôme's PA chat runs", code == 200, body)
-            jerome_sid = next(l["session_id"] for l in lines(body) if l.get("subtype") == "init")
+            code, body, _ = ask(JOEL, {"prompt": "/pa what now", "owner": "board-pa", "title": "Now", "words": "what now"})
+            ok("Joël's PA chat runs", code == 200, body)
+            joel_sid = next(l["session_id"] for l in lines(body) if l.get("subtype") == "init")
             prompt = runs(d)[-1]["argv"][runs(d)[-1]["argv"].index("-p") + 1]
             ok("a slash command keeps its place, the asked-by line after it",
-               prompt == '/pa (Asked by Jérôme on the shared board "offdesk".)\n\nwhat now', prompt)
+               prompt == '/pa (Asked by Joël on the shared board "offdesk".)\n\nwhat now', prompt)
             import board_access
             board_access.write_notes(data, TIAGO["X-Offdesk-Email"], "offdesk",
-                                     {"jerome@example.com": "Back on Monday", "Amy": "Client, prefers calls"})
+                                     {"joel@example.com": "Back on Monday", "Amy": "Client, prefers calls"})
             code, body, _ = ask(TIAGO, {"prompt": "/pa and me", "owner": "board-pa", "title": "Me", "words": "and me"})
             tiago_sid = next(l["session_id"] for l in lines(body) if l.get("subtype") == "init")
             prompt = runs(d)[-1]["argv"][runs(d)[-1]["argv"].index("-p") + 1]
             ok("a new PA chat carries its asker's own notes on the board's people, after their words",
-               prompt.startswith('/pa (Asked by Tiago Pedras on the shared board "offdesk".)\n\nand me\n\n'
+               prompt.startswith('/pa (Asked by Tom Parker on the shared board "offdesk".)\n\nand me\n\n'
                                  "(Your own notes on this board's people")
-               and "- Amy: Client, prefers calls" in prompt and "- jerome@example.com: Back on Monday" in prompt, prompt)
+               and "- Amy: Client, prefers calls" in prompt and "- joel@example.com: Back on Monday" in prompt, prompt)
             ok("  and nobody else's PA gets them", "Back on Monday" not in json.dumps(runs(d)[:-1]))
             ask(TIAGO, {"prompt": "and the card", "owner": "chat-ab12cd", "title": "Card"})
             card = runs(d)[-1]["argv"][runs(d)[-1]["argv"].index("-p") + 1]
@@ -283,9 +283,9 @@ def main():
             def chats(who):
                 return (as_json(srv.ask("GET", "/claude/sessions.json", who)[1]) or {}).get("chats", {})
 
-            mine, his = chats(JEROME), chats(TIAGO)
+            mine, his = chats(JOEL), chats(TIAGO)
             ok("each sees only their own PA chats",
-               [r["id"] for r in mine.get("board-pa", [])] == [jerome_sid]
+               [r["id"] for r in mine.get("board-pa", [])] == [joel_sid]
                and [r["id"] for r in his.get("board-pa", [])] == [tiago_sid], (mine, his))
             ok("card chats are seen by both", "chat-ab12cd" in mine and "chat-ab12cd" in his, (mine, his))
             ok("the session store is not in the board's folder, where a run could read it",
@@ -294,17 +294,17 @@ def main():
                 stored = json.load(fh)["chats"]
             ok("PA chats are stored under one key per person",
                len([k for k in stored if k.startswith("board-pa-")]) == 2 and "board-pa" not in stored, stored)
-            code, body, _ = srv.ask("GET", "/claude/transcript.json?session=%s&cwd=" % tiago_sid, JEROME)
+            code, body, _ = srv.ask("GET", "/claude/transcript.json?session=%s&cwd=" % tiago_sid, JOEL)
             ok("one cannot read the other's PA transcript",
                code == 404 and "no such conversation" in body, "%d %s" % (code, body))
-            code, body, _ = srv.ask("GET", "/claude/transcript.json?session=%s&cwd=" % jerome_sid, JEROME)
+            code, body, _ = srv.ask("GET", "/claude/transcript.json?session=%s&cwd=" % joel_sid, JOEL)
             ok("  but reaches their own (the stand-in wrote none)",
                code == 404 and "no transcript on disk" in body, "%d %s" % (code, body))
-            code, body, _ = ask(JEROME, {"prompt": "go on", "owner": "board-pa", "session": tiago_sid})
+            code, body, _ = ask(JOEL, {"prompt": "go on", "owner": "board-pa", "session": tiago_sid})
             ok("  nor carry on the other's conversation", code == 404, "%d %s" % (code, body))
-            code, body, _ = ask(JEROME, {"prompt": "hi", "owner": "board-pa-0123456789ab"})
+            code, body, _ = ask(JOEL, {"prompt": "hi", "owner": "board-pa-0123456789ab"})
             ok("a person's PA key cannot be named outright", code == 400, "%d %s" % (code, body))
-            code, body, _ = srv.ask("GET", "/claude/attachable.json", JEROME)
+            code, body, _ = srv.ask("GET", "/claude/attachable.json", JOEL)
             ok("nothing on the server's disk is offered to attach",
                (as_json(body) or {}).get("sessions") == [], body)
 
@@ -316,13 +316,13 @@ def main():
             reply('[{"kind":"tick","task":"ab12cd"}]')
             with open(os.path.join(d, "check"), "w") as fh:
                 fh.write("yes")
-            code, body, _ = ask(JEROME, {"prompt": "/pa tick it", "owner": "board-pa", "words": "tick it",
+            code, body, _ = ask(JOEL, {"prompt": "/pa tick it", "owner": "board-pa", "words": "tick it",
                                          "focus": ["ab12cd", "A task"]})
             check = [l for l in lines(body) if l.get("type") == "board_pa_check"]
             ok("a PA reply with changes ends with the check's verdict",
                check and check[-1]["hold"] is False, body)
             sid = next(l["session_id"] for l in lines(body) if l.get("subtype") == "init")
-            code, body, _ = srv.ask("GET", "/claude/pa-check.json?session=" + sid, JEROME)
+            code, body, _ = srv.ask("GET", "/claude/pa-check.json?session=" + sid, JOEL)
             got = as_json(body) or {}
             ok("  and the verdict can be read back",
                code == 200 and got.get("hold") is False and got.get("items") == [{"kind": "tick", "task": "ab12cd"}], body)
@@ -333,14 +333,14 @@ def main():
                check_runs and "Read" in check_runs[-1]["argv"][check_runs[-1]["argv"].index("--disallowedTools") + 1:]
                and not os.path.realpath(check_runs[-1]["cwd"]).startswith(board), check_runs[-1:])
 
-            code, body, _ = ask(JEROME, {"prompt": "/pa tidy up", "owner": "board-pa", "words": "tidy up my board"})
+            code, body, _ = ask(JOEL, {"prompt": "/pa tidy up", "owner": "board-pa", "words": "tidy up my board"})
             check = [l for l in lines(body) if l.get("type") == "board_pa_check"]
             ok("a change to a card the question does not name is held",
                check and check[-1]["hold"] is True and "ab12cd" in check[-1]["why"], body)
 
             with open(os.path.join(d, "check"), "w") as fh:
                 fh.write("no: they asked about something else")
-            code, body, _ = ask(JEROME, {"prompt": "/pa tick it", "owner": "board-pa", "words": "tick it",
+            code, body, _ = ask(JOEL, {"prompt": "/pa tick it", "owner": "board-pa", "words": "tick it",
                                          "focus": ["ab12cd"]})
             check = [l for l in lines(body) if l.get("type") == "board_pa_check"]
             ok("a change the check does not confirm is held",
@@ -350,24 +350,24 @@ def main():
             # be read back as the earlier turn's yes.
             with open(os.path.join(d, "check"), "w") as fh:
                 fh.write("yes")
-            code, body, _ = ask(JEROME, {"prompt": "/pa tick it", "owner": "board-pa", "words": "tick it",
+            code, body, _ = ask(JOEL, {"prompt": "/pa tick it", "owner": "board-pa", "words": "tick it",
                                          "focus": ["ab12cd"]})
             turn_sid = next(l["session_id"] for l in lines(body) if l.get("subtype") == "init")
-            got = as_json(srv.ask("GET", "/claude/pa-check.json?session=" + turn_sid, JEROME)[1]) or {}
+            got = as_json(srv.ask("GET", "/claude/pa-check.json?session=" + turn_sid, JOEL)[1]) or {}
             ok("turn one of a conversation is confirmed", got.get("hold") is False, got)
             with open(os.path.join(d, "check-raw"), "w") as fh:
                 fh.write("[]")
-            code, body, _ = ask(JEROME, {"prompt": "/pa tick it again", "owner": "board-pa",
+            code, body, _ = ask(JOEL, {"prompt": "/pa tick it again", "owner": "board-pa",
                                          "session": turn_sid, "words": "tick it", "focus": ["ab12cd"]})
-            got = as_json(srv.ask("GET", "/claude/pa-check.json?session=" + turn_sid, JEROME)[1]) or {}
+            got = as_json(srv.ask("GET", "/claude/pa-check.json?session=" + turn_sid, JOEL)[1]) or {}
             ok("  turn two, whose check fails, is held rather than read as turn one's yes",
                got.get("hold") is True and got.get("why") == "the check could not run", got)
             os.remove(os.path.join(d, "check-raw"))
             with open(os.path.join(d, "reply"), "w") as fh:
                 fh.write("Nothing to change.")
-            code, body, _ = ask(JEROME, {"prompt": "/pa and now", "owner": "board-pa",
+            code, body, _ = ask(JOEL, {"prompt": "/pa and now", "owner": "board-pa",
                                          "session": turn_sid, "words": "and now"})
-            code, body, _ = srv.ask("GET", "/claude/pa-check.json?session=" + turn_sid, JEROME)
+            code, body, _ = srv.ask("GET", "/claude/pa-check.json?session=" + turn_sid, JOEL)
             ok("  and turn three, with no changes, leaves no verdict to read", code == 404,
                "%d %s" % (code, body))
             reply('[{"kind":"tick","task":"ab12cd"}]')
@@ -376,22 +376,22 @@ def main():
             # kept for the tab to read after a reload.
             with open(os.path.join(board, "..", "agents", "chat-spend.json")) as fh:
                 before = json.load(fh)
-            before = before[sorted(before)[-1]].get("jerome@example.com", 0)
+            before = before[sorted(before)[-1]].get("joel@example.com", 0)
             open(os.path.join(d, "slow"), "w").close()
-            gone_sid = pa_runs_until_init(srv, JEROME, {"prompt": "/pa tick it", "owner": "board-pa",
+            gone_sid = pa_runs_until_init(srv, JOEL, {"prompt": "/pa tick it", "owner": "board-pa",
                                                         "words": "tick it", "focus": ["ab12cd"]})
             time.sleep(3)
             os.remove(os.path.join(d, "slow"))
             with open(os.path.join(board, "..", "agents", "chat-spend.json")) as fh:
                 after = json.load(fh)
-            after = after[sorted(after)[-1]].get("jerome@example.com", 0)
+            after = after[sorted(after)[-1]].get("joel@example.com", 0)
             ok("a run whose tab closed still costs what it cost",
                abs(after - before - 0.051) < 1e-6, "%r -> %r" % (before, after))
-            got = as_json(srv.ask("GET", "/claude/pa-check.json?session=%s" % gone_sid, JEROME)[1]) or {}
+            got = as_json(srv.ask("GET", "/claude/pa-check.json?session=%s" % gone_sid, JOEL)[1]) or {}
             ok("  and its verdict is kept", got.get("hold") is False, got)
 
             os.remove(os.path.join(d, "reply"))   # the stand-in answers "Hello."
-            code, body, _ = ask(JEROME, {"prompt": "/pa hello", "owner": "board-pa", "words": "hello"})
+            code, body, _ = ask(JOEL, {"prompt": "/pa hello", "owner": "board-pa", "words": "hello"})
             ok("a reply with no changes gets no verdict",
                not [l for l in lines(body) if l.get("type") == "board_pa_check"], body)
 
@@ -400,31 +400,31 @@ def main():
                 ledger = json.load(fh)
             day = sorted(ledger)[-1]
             ok("every run's cost is in the ledger, the check's included",
-               abs(ledger[day].get("jerome@example.com", 0) - (0.05 * 10 + 0.001 * 4)) < 1e-6, ledger)
+               abs(ledger[day].get("joel@example.com", 0) - (0.05 * 10 + 0.001 * 4)) < 1e-6, ledger)
             leaks = []
             for here, _, names in os.walk(board):
                 for name in names:
                     with open(os.path.join(here, name), encoding="utf-8", errors="replace") as fh:
                         text = fh.read()
-                    if jerome_sid in text or tiago_sid in text or "board-pa-" in text:
+                    if joel_sid in text or tiago_sid in text or "board-pa-" in text:
                         leaks.append(os.path.join(here, name))
             ok("no PA conversation is named in any file under the board's folder", not leaks, leaks)
             os.makedirs(os.path.join(data, "agents"), exist_ok=True)
             with open(os.path.join(data, "agents", "fences.json"), "w") as fh:
                 json.dump({"chat_person_budget": 0.3}, fh)
-            code, body, _ = ask(JEROME, {"prompt": "one more", "owner": "chat-ab12cd"})
+            code, body, _ = ask(JOEL, {"prompt": "one more", "owner": "chat-ab12cd"})
             ok("a person over their daily limit is refused", code == 429 and "your chat budget" in body,
                "%d %s" % (code, body))
             code, body, _ = ask(TIAGO, {"prompt": "one more", "owner": "chat-ab12cd"})
             ok("  another person is not", code == 200, "%d %s" % (code, body))
 
             # --- the PA key, on the routes that name one ----------------------------
-            def post(path, payload, who=JEROME):
+            def post(path, payload, who=JOEL):
                 return srv.ask("POST", path, dict(who, **BOARD), body=payload)
-            named = server_chat.person_key("jerome@example.com")
-            for route, payload in (("/claude/forget", {"owner": named, "session": jerome_sid}),
-                                   ("/claude/note", {"owner": named, "session": jerome_sid, "prompt": "x"}),
-                                   ("/claude/assign", {"owner": named, "session": jerome_sid,
+            named = server_chat.person_key("joel@example.com")
+            for route, payload in (("/claude/forget", {"owner": named, "session": joel_sid}),
+                                   ("/claude/note", {"owner": named, "session": joel_sid, "prompt": "x"}),
+                                   ("/claude/assign", {"owner": named, "session": joel_sid,
                                                        "to": "chat-ab12cd"}),
                                    ("/claude/assign", {"owner": "chat-ab12cd", "session": card_sid,
                                                        "to": named})):
@@ -435,18 +435,18 @@ def main():
                                                     "to": "board-pa"})
             ok("a card chat cannot be moved into the asker's private PA chats", code == 400,
                "%d %s" % (code, body))
-            code, body, _ = post("/claude/note", {"owner": "board-pa", "session": jerome_sid,
+            code, body, _ = post("/claude/note", {"owner": "board-pa", "session": joel_sid,
                                                   "prompt": "my note"})
             with open(os.path.join(data, "agents", "chat-sessions", "offdesk.json")) as fh:
                 stored = json.load(fh)["chats"]
-            row = next((r for r in stored.get(named, []) if r["id"] == jerome_sid), {})
+            row = next((r for r in stored.get(named, []) if r["id"] == joel_sid), {})
             ok("a note on board-pa lands on the asker's own key", code == 200 and row.get("prompt") == "my note",
                "%d %s %s" % (code, body, stored))
-            code, body, _ = post("/claude/assign", {"owner": "board-pa", "session": jerome_sid,
+            code, body, _ = post("/claude/assign", {"owner": "board-pa", "session": joel_sid,
                                                     "to": "chat-ab12cd"})
-            mine = (as_json(srv.ask("GET", "/claude/sessions.json", JEROME)[1]) or {}).get("chats", {})
+            mine = (as_json(srv.ask("GET", "/claude/sessions.json", JOEL)[1]) or {}).get("chats", {})
             ok("a PA chat can be moved onto a card",
-               code == 200 and jerome_sid in [r["id"] for r in mine.get("chat-ab12cd", [])], "%d %s" % (code, mine))
+               code == 200 and joel_sid in [r["id"] for r in mine.get("chat-ab12cd", [])], "%d %s" % (code, mine))
             code, body, _ = post("/claude/forget", {"owner": "board-pa", "session": tiago_sid}, TIAGO)
             his = (as_json(srv.ask("GET", "/claude/sessions.json", TIAGO)[1]) or {}).get("chats", {})
             ok("forgetting on board-pa forgets from the asker's own key",
@@ -459,7 +459,7 @@ def main():
                                               BENCH_PACKAGES=old_engine(root)))
         ok("signed-in server with an engine older than ask_tools starts", srv.wait())
         try:
-            code, _, _ = srv.ask("GET", "/claude.json", JEROME)
+            code, _, _ = srv.ask("GET", "/claude.json", JOEL)
             ok("  and has no chat", code == 404, "got %d" % code)
         finally:
             srv.stop()

@@ -71,14 +71,14 @@ async function evalJS (expr) {
 const LIST = [
   '# To-do', '', '## 1. Tasks', '', '### To do', '',
   '- [ ] **For Amy** [to:: amy@example.com] `id:ap0001`',
-  '- [ ] **For Jerome** [impact:: med] [to:: Jerome@Example.com] `id:ap0002`',
+  '- [ ] **For Joel** [impact:: med] [to:: Joel@Example.com] `id:ap0002`',
   '  - [ ] Amy helps [to:: amy@example.com] `id:ap0003`',
   '- [ ] **For the Plan agent** [to:: Plan agent] `id:ap0004`',
   '- [ ] **For a people.md name** [to:: Mia] `id:ap0005`',
   '- [ ] **For Carla, who never signed in** [to:: carla@example.com] `id:ap0006`',
-  '- [ ] **For Jerome by name, which is not him** [to:: Jérôme] `id:ap0007`',
-  '- [ ] **For jerome, also not him** [to:: jerome] `id:ap0008`',
-  '  - [ ] Waiting on him by name [to:: Jérôme D.] `id:ap0009`',
+  '- [ ] **For Joel by name, which is not him** [to:: Joël] `id:ap0007`',
+  '- [ ] **For joel, also not him** [to:: joel] `id:ap0008`',
+  '  - [ ] Waiting on him by name [to:: Joël D.] `id:ap0009`',
   ''
 ].join('\n')
 
@@ -96,7 +96,7 @@ try {
       if (String(u).startsWith('/board-people.json')) return Promise.resolve(new Response(JSON.stringify({ people: [
         { email: 'tiagopedras+bench@example.com', name: 'Tiago Parker' },
         // Signed in with an override, an isolate, a mark and a bell in it.
-        { email: 'jerome@example.com', name: '\\u202EJérôme\\u2066 Dupont\\u200F\\u0007' },
+        { email: 'joel@example.com', name: '\\u202EJoël\\u2066 Dupont\\u200F\\u0007' },
         { email: 'amy@example.com', name: 'Amy Silva' },
         { email: 'carla@example.com', name: '' },
         { email: 'pa-tiago@offdesk.invalid', name: 'Tiago Assistant' }
@@ -124,7 +124,7 @@ try {
 
   // --- signed in -------------------------------------------------------------------
   await evalJS(`(async () => {
-    state.who = { email: 'jerome@example.com', name: '\u202EJérôme\u2066 Dupont\u200F\u0007', teams: ['offdesk'] };
+    state.who = { email: 'joel@example.com', name: '\u202EJoël\u2066 Dupont\u200F\u0007', teams: ['offdesk'] };
     await loadBoardPeople();
     renderView();
   })()`)
@@ -140,23 +140,23 @@ try {
   check('Delegate to offers the board\'s people, stored by email and shown by name',
     !!amy && amy.l === 'Amy S.' && amy.g === 'People', JSON.stringify(pick).slice(0, 300))
   check('Delegate to leaves the PA\'s sign-in out, and lists the humans',
-    !pick.some(o => /@offdesk\.invalid$/.test(o.v)) && ['amy@example.com', 'jerome@example.com', 'carla@example.com'].every(e => pick.some(o => o.v === e)),
+    !pick.some(o => /@offdesk\.invalid$/.test(o.v)) && ['amy@example.com', 'joel@example.com', 'carla@example.com'].every(e => pick.some(o => o.v === e)),
     JSON.stringify(pick.map(o => o.v)))
   check('a card the PA edited still resolves its name',
     await evalJS(`personFullName('pa-tiago@offdesk.invalid') === 'Tiago Assistant'`))
-  const jer = pick.find(o => o.v === 'jerome@example.com')
+  const jer = pick.find(o => o.v === 'joel@example.com')
   check('a name is shown as first name and last initial, with bidi and control characters gone',
-    !!jer && jer.l === 'Jérôme D.' && !/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u0000-\u001F]/.test(jer.l), JSON.stringify(jer && jer.l))
+    !!jer && jer.l === 'Joël D.' && !/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u0000-\u001F]/.test(jer.l), JSON.stringify(jer && jer.l))
   check('and the face carries both initials, cleaned too', !!jer && />JD<\/text>/.test(jer.i), jer && jer.i)
   check('the header shows the cleaned short name',
-    await evalJS(`(() => { $('#whoName').textContent = personName(state.who.email); return $('#whoName').textContent === 'Jérôme D.'; })()`))
+    await evalJS(`(() => { $('#whoName').textContent = personName(state.who.email); return $('#whoName').textContent === 'Joël D.'; })()`))
   check('each with a round face carrying their initials',
     !!amy && /class="avatar person"/.test(amy.i) && /<circle/.test(amy.i) && />AS<\/text>/.test(amy.i), amy && amy.i)
   const carla = pick.find(o => o.v === 'carla@example.com')
   check('someone with no name gets the first letter of their email', !!carla && />C<\/text>/.test(carla.i), carla && carla.i)
   check('and nobody outside the board is offered',
     pick.filter(o => /@/.test(o.v)).map(o => o.v).sort().join() ===
-      'amy@example.com,carla@example.com,jerome@example.com,tiagopedras+bench@example.com')
+      'amy@example.com,carla@example.com,joel@example.com,tiagopedras+bench@example.com')
   const agent = pick.find(o => o.v === 'Test b agent')
   check('agents keep their square faces', !!agent && !/person/.test(agent.i) && /<rect|<path/.test(agent.i))
 
@@ -199,7 +199,7 @@ try {
   await evalJS(`state.who = { email: 'amy@example.com', name: 'Amy Silva', teams: [] }; renderFilterChips()`)
   check('for Amy, a sub-task given to her counts too',
     await until(() => evalJS(`chipText() === '2 mine'`)), await evalJS(`chipText()`))
-  await evalJS(`state.who = { email: 'jerome@example.com', name: 'Jérôme Dupont', teams: ['offdesk'] }; renderFilterChips()`)
+  await evalJS(`state.who = { email: 'joel@example.com', name: 'Joël Dupont', teams: ['offdesk'] }; renderFilterChips()`)
   check('a task given to his name or the first part of his email is not his',
     await evalJS(`!forMe(findTaskByKey('ap0007')) && !forMe(findTaskByKey('ap0008')) && forMe(findTaskByKey('ap0002'))`))
 

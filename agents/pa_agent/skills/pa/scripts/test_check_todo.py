@@ -268,7 +268,7 @@ def test_pushing_code_is_not_contacting_anyone():
     check("pushing changes to GitHub is not",
           contact("Push changes to GitHub"), False)
     check("asking someone is still contact",
-          contact("Ask Tiago whose work it is"), True)
+          contact("Ask Tom whose work it is"), True)
 
 
 def test_a_message_to_someone_with_no_language_is_flagged():

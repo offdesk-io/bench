@@ -30,9 +30,9 @@ TODO = """# To-do
 
 - [ ] **Alpha** `id:aaaaaa` [to:: Plan agent]
   - [ ] Plan [to:: Plan agent] `#aaaaaa-plan` `id:a00001`
-  - [ ] Review the plan [to:: Tiago] `#aaaaaa-plan-review` `blocked-by:aaaaaa-plan` `id:a00002`
+  - [ ] Review the plan [to:: Tom] `#aaaaaa-plan-review` `blocked-by:aaaaaa-plan` `id:a00002`
   - [ ] Implement [to:: Implement agent] `#aaaaaa-implement` `blocked-by:aaaaaa-plan-review` `id:a00003`
-  - [ ] Review the work [to:: Tiago] `#aaaaaa-work-review` `blocked-by:aaaaaa-implement` `id:a00004`
+  - [ ] Review the work [to:: Tom] `#aaaaaa-work-review` `blocked-by:aaaaaa-implement` `id:a00004`
 
 ## 2. Free Rein
 
@@ -40,11 +40,11 @@ TODO = """# To-do
 
 - [ ] **Bravo** `id:bbbbbb` [to:: Plan agent]
   - [ ] Plan [to:: Plan agent] `#bbbbbb-plan` `id:b00001`
-  - [ ] Review the plan [to:: Tiago] `#bbbbbb-plan-review` `blocked-by:bbbbbb-plan` `id:b00002`
+  - [ ] Review the plan [to:: Tom] `#bbbbbb-plan-review` `blocked-by:bbbbbb-plan` `id:b00002`
   - [ ] Implement [to:: Implement agent] `#bbbbbb-implement` `blocked-by:bbbbbb-plan-review` `id:b00003`
 - [ ] **Bravo two** `id:bbbb22` [to:: Plan agent]
   - [x] Plan [to:: Plan agent] `#bbbb22-plan` `id:b00011`
-  - [ ] Review the plan [to:: Tiago] `#bbbb22-plan-review` `id:b00012`
+  - [ ] Review the plan [to:: Tom] `#bbbb22-plan-review` `id:b00012`
   - [ ] Implement [to:: Implement agent] `#bbbb22-implement` `id:b00013`
 
 ## 3. Not Ready
@@ -103,7 +103,7 @@ class MigrationTest(unittest.TestCase):
         news = [n for _, n in it["changes"]]
         self.assertEqual(len(news), 3)
         self.assertTrue(all("[to:: Demo plan-first agent]" in n for n in news))
-        self.assertFalse(any("Tiago" in o and "Tiago" not in n for o, n in it["changes"]))
+        self.assertFalse(any("Tom" in o and "Tom" not in n for o, n in it["changes"]))
 
     def test_free_rein_drops_an_open_plan_pair(self):
         it = self.items["bbbbbb"]

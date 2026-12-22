@@ -705,7 +705,7 @@ class ProfileTest(unittest.TestCase):
     """A signed-in person's own profile, beside their user record, and the
     shared data/profile.md as everybody's fallback."""
 
-    TIAGO, JEROME = "tiago@example.com", "Jerome@Example.com"
+    TIAGO, JOEL = "tiago@example.com", "Joel@Example.com"
 
     def setUp(self):
         import board_access
@@ -716,7 +716,7 @@ class ProfileTest(unittest.TestCase):
         self._env = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("BENCH_")}
         self.shared = os.path.join(self.root, "profile.md")
         with open(self.shared, "w", encoding="utf-8") as fh:
-            fh.write("# PA profile\n\n## About\n\n- Name: Tiago/Jerome\n- Country: GB\n- Region: GB-SCT\n\n"
+            fh.write("# PA profile\n\n## About\n\n- Name: Tom/Joel\n- Country: GB\n- Region: GB-SCT\n\n"
                      "## Writing\n\n- Spelling: British English\n")
 
     def tearDown(self):
@@ -730,75 +730,75 @@ class ProfileTest(unittest.TestCase):
             return fh.read()
 
     def test_own_file_sits_beside_the_user_record(self):
-        own = self.op.own_profile_path(self.JEROME, self.root)
-        record = self.ba.user_path(self.root, self.JEROME)
+        own = self.op.own_profile_path(self.JOEL, self.root)
+        record = self.ba.user_path(self.root, self.JOEL)
         self.assertEqual(os.path.dirname(own), os.path.dirname(record))
         self.assertEqual(os.path.basename(own), os.path.basename(record)[:-5] + ".profile.md")
-        self.assertEqual(own, self.op.own_profile_path("jerome@example.com", self.root))
+        self.assertEqual(own, self.op.own_profile_path("joel@example.com", self.root))
 
     def test_nobody_saved_reads_the_shared_profile(self):
-        self.assertEqual(self.op.profile_path(self.root, self.JEROME), self.shared)
-        self.assertEqual(self.op.owner_name(self.root, self.JEROME), "Tiago/Jerome")
-        self.assertEqual(self.op.holiday_place(self.root, self.JEROME), ("GB", "GB-SCT"))
+        self.assertEqual(self.op.profile_path(self.root, self.JOEL), self.shared)
+        self.assertEqual(self.op.owner_name(self.root, self.JOEL), "Tom/Joel")
+        self.assertEqual(self.op.holiday_place(self.root, self.JOEL), ("GB", "GB-SCT"))
 
     def test_a_write_lands_in_the_persons_file_only(self):
         before = self.text(self.shared)
-        self.assertIsNone(self.op.write_basics(self.root, "Jerome", country="PT", region="",
-                                               address=self.JEROME))
-        own = self.op.own_profile_path(self.JEROME, self.root)
+        self.assertIsNone(self.op.write_basics(self.root, "Joel", country="PT", region="",
+                                               address=self.JOEL))
+        own = self.op.own_profile_path(self.JOEL, self.root)
         self.assertEqual(self.text(self.shared), before)
         self.assertTrue(os.path.isfile(own))
-        self.assertEqual(self.op.profile_path(self.root, self.JEROME), own)
-        self.assertEqual(self.op.owner_name(self.root, self.JEROME), "Jerome")
-        self.assertEqual(self.op.holiday_regions(self.root, self.JEROME), ("PT:",))
+        self.assertEqual(self.op.profile_path(self.root, self.JOEL), own)
+        self.assertEqual(self.op.owner_name(self.root, self.JOEL), "Joel")
+        self.assertEqual(self.op.holiday_regions(self.root, self.JOEL), ("PT:",))
         # Anybody else, and the Mac with no address, still read the shared one.
-        self.assertEqual(self.op.owner_name(self.root, self.TIAGO), "Tiago/Jerome")
-        self.assertEqual(self.op.owner_name(self.root), "Tiago/Jerome")
+        self.assertEqual(self.op.owner_name(self.root, self.TIAGO), "Tom/Joel")
+        self.assertEqual(self.op.owner_name(self.root), "Tom/Joel")
         self.assertEqual(self.op.holiday_place(self.root), ("GB", "GB-SCT"))
 
     def test_a_first_write_keeps_what_the_person_was_reading(self):
-        self.op.write_basics(self.root, "Jerome", address=self.JEROME)
-        self.assertEqual(self.op.holiday_place(self.root, self.JEROME), ("GB", "GB-SCT"))
-        self.assertIn("- Spelling: British English", self.text(self.op.own_profile_path(self.JEROME, self.root)))
+        self.op.write_basics(self.root, "Joel", address=self.JOEL)
+        self.assertEqual(self.op.holiday_place(self.root, self.JOEL), ("GB", "GB-SCT"))
+        self.assertIn("- Spelling: British English", self.text(self.op.own_profile_path(self.JOEL, self.root)))
 
     def test_a_person_with_no_shared_profile_starts_from_the_template(self):
         os.remove(self.shared)
-        self.op.write_basics(self.root, "Jerome", address=self.JEROME)
-        text = self.text(self.op.own_profile_path(self.JEROME, self.root))
+        self.op.write_basics(self.root, "Joel", address=self.JOEL)
+        text = self.text(self.op.own_profile_path(self.JOEL, self.root))
         self.assertIn("## Working habits", text)
         self.assertFalse(os.path.exists(self.shared))
 
     def test_own_profile_is_not_a_board_person(self):
-        self.op.write_basics(self.root, "Jerome", address=self.JEROME)
+        self.op.write_basics(self.root, "Joel", address=self.JOEL)
         access = {"owner": "tiago@example.com", "people": [], "teams": ["offdesk"]}
         self.assertEqual([p["email"] for p in self.ba.board_people(self.root, access)], ["tiago@example.com"])
 
     def test_about_and_sections_round_trip(self):
-        err = self.op.write_basics(self.root, about={"addressing": "Hey Jerome", "facts_file": ""},
+        err = self.op.write_basics(self.root, about={"addressing": "Hey Joel", "facts_file": ""},
                                    sections={"writing": "- Spelling: French\n- Rules: short",
                                              "habits": "- Deferring: logs ideas first"},
-                                   address=self.JEROME)
+                                   address=self.JOEL)
         self.assertIsNone(err)
-        self.assertEqual(self.op.about_fields(self.root, self.JEROME),
-                         {"addressing": "Hey Jerome", "facts_file": "", "role": "", "team": "", "reports_to": ""})
-        got = self.op.section_texts(self.root, self.JEROME)
+        self.assertEqual(self.op.about_fields(self.root, self.JOEL),
+                         {"addressing": "Hey Joel", "facts_file": "", "role": "", "team": "", "reports_to": ""})
+        got = self.op.section_texts(self.root, self.JOEL)
         self.assertEqual(got["writing"], "- Spelling: French\n- Rules: short")
         self.assertEqual(got["habits"], "- Deferring: logs ideas first")
         self.assertEqual(got["recorder"], "")
-        prof = self.op.read(self.root, self.JEROME)
+        prof = self.op.read(self.root, self.JOEL)
         self.assertEqual(prof["spelling"], "French")
-        self.assertEqual(prof["how to address them"], "Hey Jerome")
-        self.assertEqual(prof["name"], "Tiago/Jerome")
+        self.assertEqual(prof["how to address them"], "Hey Joel")
+        self.assertEqual(prof["name"], "Tom/Joel")
         # The shared file is as it was.
         self.assertEqual(self.op.section_texts(self.root)["writing"], "- Spelling: British English")
 
     def test_account_fields_are_saved_per_person(self):
         self.assertIsNone(self.op.write_basics(self.root, about={"role": "Designer", "team": "Studio",
                                                                  "reports_to": "tiago@example.com"},
-                                               address=self.JEROME))
-        self.assertEqual(self.op.account_fields(self.JEROME, self.root),
+                                               address=self.JOEL))
+        self.assertEqual(self.op.account_fields(self.JOEL, self.root),
                          {"role": "Designer", "team": "Studio", "reports_to": "tiago@example.com"})
-        self.assertIn("- Role: Designer", self.text(self.op.own_profile_path(self.JEROME, self.root)))
+        self.assertIn("- Role: Designer", self.text(self.op.own_profile_path(self.JOEL, self.root)))
         # Someone else, with no file of their own, has none, and the shared
         # profile never stands in for them.
         with open(self.shared, "a", encoding="utf-8") as fh:
@@ -806,24 +806,24 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(self.op.account_fields(self.TIAGO, self.root), {})
 
     def test_private_notes_are_kept_per_person_and_board(self):
-        self.ba.write_notes(self.root, self.JEROME, "offdesk", {"amy@example.com": "Prefers calls", "Bob": ""})
-        self.ba.write_notes(self.root, self.JEROME, "other", {"Bob": "Client"})
-        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "offdesk"), {"amy@example.com": "Prefers calls"})
-        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "other"), {"Bob": "Client"})
+        self.ba.write_notes(self.root, self.JOEL, "offdesk", {"amy@example.com": "Prefers calls", "Bob": ""})
+        self.ba.write_notes(self.root, self.JOEL, "other", {"Bob": "Client"})
+        self.assertEqual(self.ba.read_notes(self.root, self.JOEL, "offdesk"), {"amy@example.com": "Prefers calls"})
+        self.assertEqual(self.ba.read_notes(self.root, self.JOEL, "other"), {"Bob": "Client"})
         self.assertEqual(self.ba.read_notes(self.root, self.TIAGO, "offdesk"), {})
-        self.ba.write_notes(self.root, self.JEROME, "offdesk", {})
-        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "offdesk"), {})
-        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "other"), {"Bob": "Client"})
+        self.ba.write_notes(self.root, self.JOEL, "offdesk", {})
+        self.assertEqual(self.ba.read_notes(self.root, self.JOEL, "offdesk"), {})
+        self.assertEqual(self.ba.read_notes(self.root, self.JOEL, "other"), {"Bob": "Client"})
         # The notes file sits beside the person's record and is never read as one.
         access = {"owner": "tiago@example.com", "people": [], "teams": ["offdesk"]}
         self.assertEqual([p["email"] for p in self.ba.board_people(self.root, access)], ["tiago@example.com"])
 
     def test_an_empty_section_puts_the_template_back(self):
-        self.op.write_basics(self.root, sections={"writing": ""}, address=self.JEROME)
-        own = self.text(self.op.own_profile_path(self.JEROME, self.root))
+        self.op.write_basics(self.root, sections={"writing": ""}, address=self.JOEL)
+        own = self.text(self.op.own_profile_path(self.JOEL, self.root))
         self.assertIn("- Spelling: <e.g. British English>", own)
-        self.assertEqual(self.op.section_texts(self.root, self.JEROME)["writing"], "")
-        self.assertNotIn("spelling", self.op.read(self.root, self.JEROME))
+        self.assertEqual(self.op.section_texts(self.root, self.JOEL)["writing"], "")
+        self.assertNotIn("spelling", self.op.read(self.root, self.JOEL))
         self.assertTrue(own.endswith("\n"))
 
     def test_the_template_reads_as_empty_boxes(self):
@@ -837,18 +837,18 @@ class ProfileTest(unittest.TestCase):
                                 ({"nope": "x"}, {}), ({}, {"writing": "## About\n- Name: X"}),
                                 ({}, {"nope": "x"}), ({}, {"habits": "x" * 4001})):
             self.assertIsNotNone(self.op.write_basics(self.root, about=about, sections=sections,
-                                                      address=self.JEROME), (about, sections))
-        self.assertFalse(os.path.exists(self.op.own_profile_path(self.JEROME, self.root)))
+                                                      address=self.JOEL), (about, sections))
+        self.assertFalse(os.path.exists(self.op.own_profile_path(self.JOEL, self.root)))
 
     def test_a_shared_boards_calendar_is_its_owners(self):
         board = os.path.join(self.root, "offdesk")
         os.makedirs(board)
-        self.ba.write(board, {"owner": "jerome@example.com", "people": [], "teams": []})
-        self.op.write_basics(self.root, country="PT", region="", address=self.JEROME)
+        self.ba.write(board, {"owner": "joel@example.com", "people": [], "teams": []})
+        self.op.write_basics(self.root, country="PT", region="", address=self.JOEL)
         # Off, there is nobody signed in and the shared profile decides.
         self.assertEqual(self.op.board_holiday_regions(board, self.root), ("GB:GB-SCT",))
         os.environ["BENCH_AUTH"] = "header"
-        self.assertEqual(self.op.calendar_address(board), "jerome@example.com")
+        self.assertEqual(self.op.calendar_address(board), "joel@example.com")
         self.assertEqual(self.op.board_holiday_regions(board, self.root), ("PT:",))
         # A board nobody owns falls back to the shared profile.
         self.assertEqual(self.op.board_holiday_regions(os.path.join(self.root, "none"), self.root),
@@ -881,8 +881,8 @@ class ProfileTest(unittest.TestCase):
         own = self.put(os.path.join(self.root, "work", "profile.md"), "Board")
         self.assertEqual(self.op.profile_path(self.root, board="work"), own)
         self.assertEqual(self.op.owner_name(self.root, board="work"), "Board")
-        self.assertEqual(self.op.owner_name(self.root, board="home"), "Tiago/Jerome")
-        self.assertEqual(self.op.owner_name(self.root), "Tiago/Jerome")
+        self.assertEqual(self.op.owner_name(self.root, board="home"), "Tom/Joel")
+        self.assertEqual(self.op.owner_name(self.root), "Tom/Joel")
         # The memory folder's comes first.
         mem = os.path.join(self.root, "MEMORY")
         self.put(os.path.join(mem, "me", "profile.md"), "Memory")
@@ -935,11 +935,11 @@ class ProfileTest(unittest.TestCase):
 
     def test_a_signed_in_persons_own_file_still_comes_first(self):
         self.settings({"boards": {"demo": {"memory_root": None}}})
-        self.op.write_basics(self.root, "Jerome", address=self.JEROME, board="demo")
-        own = self.op.own_profile_path(self.JEROME, self.root)
-        self.assertEqual(self.op.profile_path(self.root, self.JEROME, "demo"), own)
+        self.op.write_basics(self.root, "Joel", address=self.JOEL, board="demo")
+        own = self.op.own_profile_path(self.JOEL, self.root)
+        self.assertEqual(self.op.profile_path(self.root, self.JOEL, "demo"), own)
         self.assertNotIn("- Spelling: British English", self.text(own))
-        self.assertEqual(self.op.owner_name(self.root, self.JEROME, "work"), "Jerome")
+        self.assertEqual(self.op.owner_name(self.root, self.JOEL, "work"), "Joel")
 
     # ---- a write creates the profile in the memory folder ---------------
 
@@ -952,7 +952,7 @@ class ProfileTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(made))
         self.assertIn("- Name: Amy", self.text(made))
         self.assertIn("- Spelling: British English", self.text(made))   # started from data/profile.md
-        self.assertIn("- Name: Tiago/Jerome", self.text(self.shared))   # data copy untouched
+        self.assertIn("- Name: Tom/Joel", self.text(self.shared))   # data copy untouched
         self.assertEqual(self.op.profile_path(self.root), made)
 
     def test_a_write_starts_from_the_template_when_nothing_was_read(self):
@@ -981,9 +981,9 @@ class ProfileTest(unittest.TestCase):
         mem = os.path.join(self.root, "mem")
         os.makedirs(mem)
         self.settings({"memory_root": mem})
-        self.op.write_basics(self.root, "Jerome", address=self.JEROME)
+        self.op.write_basics(self.root, "Joel", address=self.JOEL)
         self.assertFalse(os.path.exists(os.path.join(mem, "me", "profile.md")))
-        self.assertTrue(os.path.isfile(self.op.own_profile_path(self.JEROME, self.root)))
+        self.assertTrue(os.path.isfile(self.op.own_profile_path(self.JOEL, self.root)))
 
 
 class BinderUrlTest(unittest.TestCase):

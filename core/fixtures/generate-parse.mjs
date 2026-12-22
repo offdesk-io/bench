@@ -76,12 +76,12 @@ const NEW_LINES = [
   '- [ ] **No lead here** [theme:: Tokens]',
   /* 23 Oct 2026: who wrote a task and who last changed it, by sign-in email,
      written by the server on a shared board and in front of the id. */
-  '- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0001`',
-  '- [ ] **Only ever touched by its writer** `created-by:Jerome@Example.com` `id:au0002`',
+  '- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:joel@example.com` `edited-by:amy@example.com` `id:au0001`',
+  '- [ ] **Only ever touched by its writer** `created-by:Joel@Example.com` `id:au0002`',
   '- [ ] **The other syntax reads too** [edited-by:: amy@example.com]',
   '- [ ] **An unknown tag still rides along after the authors** `created-by:a@b.c` `id:au0003` `mystery:7`',
   /* 23 Oct 2026: a person on a shared board, by email. */
-  '- [ ] **Given to a person by email** [impact:: med] [to:: jerome@example.com] `id:pe0001`',
+  '- [ ] **Given to a person by email** [impact:: med] [to:: joel@example.com] `id:pe0001`',
   /* 26 Nov 2026: links to records in other modules, `[ref:: <module>:<kind>/<id>]`,
      any number, written after the lead. A lead is still a lead. */
   '- [ ] **One reference** [ref:: binder:org/acme-ltd] `id:rf0001`',
@@ -145,8 +145,8 @@ const STEP_TASKS = [
     ] },
   { why: 'a step carries who wrote it and who last changed it, the way a task does',
     lines: [
-      '- [ ] **Shared task** `created-by:jerome@example.com` `id:au0010`',
-      '  - [ ] Step two people touched `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0011`'
+      '- [ ] **Shared task** `created-by:joel@example.com` `id:au0010`',
+      '  - [ ] Step two people touched `created-by:joel@example.com` `edited-by:amy@example.com` `id:au0011`'
     ] }
 ]
 
@@ -173,7 +173,7 @@ const AGENT_INPUTS = ['Personal family agent', 'personal family AGENT', '  Work 
   'Jordan', '', 'Planning Agent', 'Claude',
   /* 23 Oct 2026: a person given a task on a shared board is stored by email,
      and an email is a person, however it is spelt. */
-  'jerome@example.com', 'plan-agent@example.com', 'Plan agent@example.com', 'implement.agent@offdesk.io']
+  'joel@example.com', 'plan-agent@example.com', 'Plan agent@example.com', 'implement.agent@offdesk.io']
 
 /* What refsOf() makes of a task line (the lead first, as binder:org/<slug>,
    then each ref, no repeats), and what readRef() makes of a value. */

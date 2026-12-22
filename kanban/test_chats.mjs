@@ -650,7 +650,7 @@ check('  a transcript whose last turn is not this ask is left alone', paFlow.sta
 const paShared = await evalJS(`(async () => {
   const real = { diskVersion, fetch: window.fetch, who: state.who };
   diskVersion = async () => ({ stamp: '', hash: '' });
-  state.who = { email: 'jerome@example.com', name: 'Jérôme', teams: [] };
+  state.who = { email: 'joel@example.com', name: 'Joël', teams: [] };
   const fence = String.fromCharCode(96).repeat(3);
   const title = 'Tidy up the shared 1:1 notes template';
   const block = JSON.stringify([{ kind: 'edit', task: title, field: 'week', value: true }]);

@@ -380,7 +380,7 @@ def board_people(data_root, access):
 
 def _fold(raw):
     """A name as compared when matching: accents dropped, case folded,
-    whitespace collapsed, so "Jerome" finds "Jérôme"."""
+    whitespace collapsed, so "Joel" finds "Joël"."""
     s = unicodedata.normalize("NFKD", str(raw or ""))
     s = "".join(c for c in s if not unicodedata.combining(c))
     return " ".join(s.casefold().split())
