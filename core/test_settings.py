@@ -243,12 +243,12 @@ class SettingsTest(unittest.TestCase):
         self.board("work")
         with open(os.path.join(self.root, "work", "people.md"), "w", encoding="utf-8") as fh:
             fh.write("# People\n\n## Mary-Jane\n\nLanguage: English\n\n"
-                     "- **Ana-Maria** - designer\n  Language: Portuguese\n\n"
+                     "- **Amy-Maria** - designer\n  Language: Portuguese\n\n"
                      "## Vasco: lead\n\nLanguage: English\n\n"
                      "## Rui — engineer\n")
         self.assertEqual(settings.people_languages("work", self.root), {
             "Mary-Jane": "English",
-            "Ana-Maria": "Portuguese",
+            "Amy-Maria": "Portuguese",
             "Vasco": "English",
             "Rui": "",
         })
@@ -806,9 +806,9 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(self.op.account_fields(self.TIAGO, self.root), {})
 
     def test_private_notes_are_kept_per_person_and_board(self):
-        self.ba.write_notes(self.root, self.JEROME, "offdesk", {"ana@example.com": "Prefers calls", "Bob": ""})
+        self.ba.write_notes(self.root, self.JEROME, "offdesk", {"amy@example.com": "Prefers calls", "Bob": ""})
         self.ba.write_notes(self.root, self.JEROME, "other", {"Bob": "Client"})
-        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "offdesk"), {"ana@example.com": "Prefers calls"})
+        self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "offdesk"), {"amy@example.com": "Prefers calls"})
         self.assertEqual(self.ba.read_notes(self.root, self.JEROME, "other"), {"Bob": "Client"})
         self.assertEqual(self.ba.read_notes(self.root, self.TIAGO, "offdesk"), {})
         self.ba.write_notes(self.root, self.JEROME, "offdesk", {})

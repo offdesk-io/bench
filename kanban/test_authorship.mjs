@@ -159,7 +159,7 @@ try {
   const stamped = await evalJS(`(() => {
     const info = { merged: false, text: window.__sent
       .replace('\`id:au0002\`', '\`edited-by:jerome@example.com\` \`id:au0002\`')
-      .replace('\`edited-by:ana@example.com\`', '\`edited-by:jerome@example.com\`') };
+      .replace('\`edited-by:amy@example.com\`', '\`edited-by:jerome@example.com\`') };
     window.__server = info.text;
     const ret = settleMerged(window.__sent, info, 'auto-saved', true);
     return { ret, reloads: window.__reloads, drawer: !!document.querySelector('#drawer.open, #drawer:not([hidden])'),
@@ -173,10 +173,10 @@ try {
   // Somebody else's change in the reply is still merged in through a reload.
   const merged = await evalJS(`(() => {
     const sent = serializeDoc(state.doc);
-    const info = { merged: true, text: sent.replace('**Written by Ana**', '**Written by Ana, renamed**') };
+    const info = { merged: true, text: sent.replace('**Written by Amy**', '**Written by Amy, renamed**') };
     window.__reloads = 0;
     const ret = settleMerged(sent, info, 'auto-saved', true);
-    return { ret, reloads: window.__reloads, has: serializeDoc(state.doc).includes('Written by Ana, renamed') };
+    return { ret, reloads: window.__reloads, has: serializeDoc(state.doc).includes('Written by Amy, renamed') };
   })()`)
   check('a real change from somebody else still merges through a reload', merged.reloads === 1 && merged.has, JSON.stringify(merged))
 

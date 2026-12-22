@@ -812,7 +812,7 @@ def credit_agents(ds, entries, text):
 def credit_core(ds, entries):
     """Notes the cards the Offdesk core's requests change: the task an add
     made, by its new id, written as created by whoever the request acted for
-    and logged under who asked (`ana@example.com via routine:r1`). A change
+    and logged under who asked (`amy@example.com via routine:r1`). A change
     to a task already there (an entry with `op`) credits that task, named in
     `task`, as changed by them."""
     now = time.time()

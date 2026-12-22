@@ -28,8 +28,8 @@ A tick asked for through the Offdesk core (the /offdesk/tick route in
 kanban/server.py, for the PA or one of the core's agents) also says whose
 sub-task it is, in `as`:
 
-    {"id": "5e6f7a8b", "sub": "aa0002", "by": "ana@example.com via routine:r1",
-     "as": "ana@example.com", "at": "2026-11-26T09:30:05", "note": ""}
+    {"id": "5e6f7a8b", "sub": "aa0002", "by": "amy@example.com via routine:r1",
+     "as": "amy@example.com", "at": "2026-11-26T09:30:05", "note": ""}
 
 `as` is the person the request acts for, or `agent:<name>` for an agent of
 the team, and the board applies it only when the sub-task's `[to::]` is

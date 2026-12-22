@@ -1630,7 +1630,7 @@
       "roundTrip": "- [ ] **No theme at all, the way every task looked before today** [impact:: low]"
     },
     {
-      "line": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0001`",
+      "line": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0001`",
       "expect": {
         "done": false,
         "title": "Written and changed by two people",
@@ -1659,10 +1659,10 @@
         "extra": [],
         "doing": false,
         "createdBy": "jerome@example.com",
-        "editedBy": "ana@example.com",
+        "editedBy": "amy@example.com",
         "refs": []
       },
-      "roundTrip": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0001`"
+      "roundTrip": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:amy@example.com` `id:au0001`"
     },
     {
       "line": "- [ ] **Only ever touched by its writer** `created-by:Jerome@Example.com` `id:au0002`",
@@ -1700,7 +1700,7 @@
       "roundTrip": "- [ ] **Only ever touched by its writer** `created-by:jerome@example.com` `id:au0002`"
     },
     {
-      "line": "- [ ] **The other syntax reads too** [edited-by:: ana@example.com]",
+      "line": "- [ ] **The other syntax reads too** [edited-by:: amy@example.com]",
       "expect": {
         "done": false,
         "title": "The other syntax reads too",
@@ -1729,10 +1729,10 @@
         "extra": [],
         "doing": false,
         "createdBy": "",
-        "editedBy": "ana@example.com",
+        "editedBy": "amy@example.com",
         "refs": []
       },
-      "roundTrip": "- [ ] **The other syntax reads too** `edited-by:ana@example.com`"
+      "roundTrip": "- [ ] **The other syntax reads too** `edited-by:amy@example.com`"
     },
     {
       "line": "- [ ] **An unknown tag still rides along after the authors** `created-by:a@b.c` `id:au0003` `mystery:7`",
@@ -2132,7 +2132,7 @@
       "roundTrip": "- [ ] **An empty reference is kept as written** `id:rf0003` [ref:: ]"
     },
     {
-      "line": "- [ ] **A ref swallowing an assignee** [ref:: binder:org/acme [to:: ana@example.com] `id:rf0004`",
+      "line": "- [ ] **A ref swallowing an assignee** [ref:: binder:org/acme [to:: amy@example.com] `id:rf0004`",
       "expect": {
         "done": false,
         "title": "A ref swallowing an assignee",
@@ -2159,14 +2159,14 @@
         "cancelled": "",
         "archived": "",
         "extra": [
-          "[ref:: binder:org/acme [to:: ana@example.com]"
+          "[ref:: binder:org/acme [to:: amy@example.com]"
         ],
         "doing": false,
         "createdBy": "",
         "editedBy": "",
         "refs": []
       },
-      "roundTrip": "- [ ] **A ref swallowing an assignee** `id:rf0004` [ref:: binder:org/acme [to:: ana@example.com]"
+      "roundTrip": "- [ ] **A ref swallowing an assignee** `id:rf0004` [ref:: binder:org/acme [to:: amy@example.com]"
     },
     {
       "line": "- [ ] **A ref swallowing an author** [ref:: binder:org/acme[created-by:: a@example.com] `id:rf0005`",

@@ -253,14 +253,14 @@ def main():
                prompt == '/pa (Asked by Jérôme on the shared board "offdesk".)\n\nwhat now', prompt)
             import board_access
             board_access.write_notes(data, TIAGO["X-Offdesk-Email"], "offdesk",
-                                     {"jerome@example.com": "Back on Monday", "Ana": "Client, prefers calls"})
+                                     {"jerome@example.com": "Back on Monday", "Amy": "Client, prefers calls"})
             code, body, _ = ask(TIAGO, {"prompt": "/pa and me", "owner": "board-pa", "title": "Me", "words": "and me"})
             tiago_sid = next(l["session_id"] for l in lines(body) if l.get("subtype") == "init")
             prompt = runs(d)[-1]["argv"][runs(d)[-1]["argv"].index("-p") + 1]
             ok("a new PA chat carries its asker's own notes on the board's people, after their words",
                prompt.startswith('/pa (Asked by Tiago Pedras on the shared board "offdesk".)\n\nand me\n\n'
                                  "(Your own notes on this board's people")
-               and "- Ana: Client, prefers calls" in prompt and "- jerome@example.com: Back on Monday" in prompt, prompt)
+               and "- Amy: Client, prefers calls" in prompt and "- jerome@example.com: Back on Monday" in prompt, prompt)
             ok("  and nobody else's PA gets them", "Back on Monday" not in json.dumps(runs(d)[:-1]))
             ask(TIAGO, {"prompt": "and the card", "owner": "chat-ab12cd", "title": "Card"})
             card = runs(d)[-1]["argv"][runs(d)[-1]["argv"].index("-p") + 1]
@@ -272,13 +272,13 @@ def main():
             # before any run can read the board's folder.
             people_md = os.path.join(board, "people.md")
             with open(people_md, "w") as fh:
-                fh.write("# People\n\n| Name | Role | Notes |\n| --- | --- | --- |\n| Ana | Client | Secret about Ana |\n")
-            ask(TIAGO, {"prompt": "who is Ana", "owner": "chat-ab12cd", "title": "Ana"})
+                fh.write("# People\n\n| Name | Role | Notes |\n| --- | --- | --- |\n| Amy | Client | Secret about Amy |\n")
+            ask(TIAGO, {"prompt": "who is Amy", "owner": "chat-ab12cd", "title": "Amy"})
             with open(people_md) as fh:
                 left = fh.read()
-            ok("a chat run never finds a note in people.md", "Secret about Ana" not in left and "| Ana | Client |" in left, left)
-            ok("  it is the owner's now", board_access.read_notes(data, TIAGO["X-Offdesk-Email"], "offdesk").get("Ana")
-               == "Client, prefers calls / Secret about Ana")
+            ok("a chat run never finds a note in people.md", "Secret about Amy" not in left and "| Amy | Client |" in left, left)
+            ok("  it is the owner's now", board_access.read_notes(data, TIAGO["X-Offdesk-Email"], "offdesk").get("Amy")
+               == "Client, prefers calls / Secret about Amy")
 
             def chats(who):
                 return (as_json(srv.ask("GET", "/claude/sessions.json", who)[1]) or {}).get("chats", {})

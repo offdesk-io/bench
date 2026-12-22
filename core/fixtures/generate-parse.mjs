@@ -94,7 +94,7 @@ const NEW_LINES = [
      nothing but spaces or tabs around the value. Anything else is kept in
      `extra` as written, so it is never dropped or rewritten, and both
      languages read it the same way, whatever their idea of whitespace. */
-  '- [ ] **A ref swallowing an assignee** [ref:: binder:org/acme [to:: ana@example.com] `id:rf0004`',
+  '- [ ] **A ref swallowing an assignee** [ref:: binder:org/acme [to:: amy@example.com] `id:rf0004`',
   '- [ ] **A ref swallowing an author** [ref:: binder:org/acme[created-by:: a@example.com] `id:rf0005`',
   '- [ ] **A ref with a backtick in it** [ref:: binder:org/ac`me] `id:rf0006`',
   '- [ ] **A ref with a byte-order mark before it** [ref::\uFEFFbinder:org/acme] `id:rf0007`',

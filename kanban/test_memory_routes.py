@@ -426,7 +426,7 @@ TEAM_MD = """# People
 | Name | Role | Team | Reports to | Notes |
 | --- | --- | --- | --- | --- |
 | owner@example.com | Lead | Core |  | Owner's old note |
-| Ana | Client |  |  | Old note on Ana |
+| Amy | Client |  |  | Old note on Amy |
 """
 
 
@@ -461,37 +461,37 @@ def team_checks(root):
             srv.ask("GET", "/whoami", who)
         got, body = team(OTHER)
         ok("signed in, the accounts come first, then everyone else",
-           list(got) == ["owner@example.com", "other@example.com", "Ana"], body[:300])
+           list(got) == ["owner@example.com", "other@example.com", "Amy"], body[:300])
         ok("an account row says so, and so does a row with none",
            got["owner@example.com"]["account"] is True and got["other@example.com"]["account"] is True
-           and got["Ana"]["account"] is False, body[:300])
+           and got["Amy"]["account"] is False, body[:300])
         ok("an account with no lines of its own shows what people.md had", got["owner@example.com"]["role"] == "Lead")
         ok("people.md's old notes are not shown to someone else", "Old note" not in body and "Owner's old note" not in body)
         got, _ = team(OWNER)
         ok("they are shown to the board's owner as theirs",
-           got["owner@example.com"]["notes"] == "Owner's old note" and got["Ana"]["notes"] == "Old note on Ana")
+           got["owner@example.com"]["notes"] == "Owner's old note" and got["Amy"]["notes"] == "Old note on Amy")
 
         # Notes written into people.md while the server runs (by hand, or a
         # copy from before) leave it before the first read, whichever it is.
         for how in ("/people.json", "/data/people.md", "/memory.json"):
             with open(people_md, "w", encoding="utf-8") as fh:
-                fh.write(TEAM_MD.replace("Old note on Ana", "Fresh note on Ana via " + how))
+                fh.write(TEAM_MD.replace("Old note on Amy", "Fresh note on Amy via " + how))
             code, body, _ = srv.ask("GET", how, dict(OTHER))
             ok("someone else reading %s sees no note people.md held" % how,
                code == 200 and "Fresh note" not in body and "Owner's old note" not in body, "%d %s" % (code, body[:300]))
             ok("  and the file keeps none after it", "Fresh note" not in read_file(people_md), read_file(people_md))
         got, _ = team(OWNER)
         ok("the owner has each one, after the note they already had",
-           got["Ana"]["notes"] == "Old note on Ana / Fresh note on Ana via /people.json / "
-                                  "Fresh note on Ana via /data/people.md / Fresh note on Ana via /memory.json"
-           and got["owner@example.com"]["notes"] == "Owner's old note", got["Ana"]["notes"])
+           got["Amy"]["notes"] == "Old note on Amy / Fresh note on Amy via /people.json / "
+                                  "Fresh note on Amy via /data/people.md / Fresh note on Amy via /memory.json"
+           and got["owner@example.com"]["notes"] == "Owner's old note", got["Amy"]["notes"])
         code, body, _ = srv.ask("HEAD", "/data/people.md", dict(OTHER))
         ok("reading people.md moves nothing twice", got == team(OWNER)[0], body)
 
         # The other person tries to remove the owner and rewrite their role.
         code, body = put(OTHER, [
             {"name": "other@example.com", "role": "Boss", "team": "", "reports_to": "", "notes": "Me, myself"},
-            {"name": "Ana", "role": "Client", "team": "Acme", "reports_to": "", "notes": "Other's note on Ana"},
+            {"name": "Amy", "role": "Client", "team": "Acme", "reports_to": "", "notes": "Other's note on Amy"},
             {"name": "Bob", "role": "Supplier", "team": "", "reports_to": "", "notes": ""}])
         ok("a team save signed in goes through", code == 200, "%d %s" % (code, body[:200]))
         got, body = team(OTHER)
@@ -499,12 +499,12 @@ def team_checks(root):
         ok("and nobody else can change an account's role", got["owner@example.com"]["role"] == "Lead"
            and got["other@example.com"]["role"] == "", body[:300])
         ok("a row with no account is edited and added as on the Mac",
-           got["Ana"]["team"] == "Acme" and got["Bob"]["role"] == "Supplier", body[:300])
+           got["Amy"]["team"] == "Acme" and got["Bob"]["role"] == "Supplier", body[:300])
         ok("the saver reads back their own notes",
-           got["Ana"]["notes"] == "Other's note on Ana" and got["other@example.com"]["notes"] == "Me, myself")
+           got["Amy"]["notes"] == "Other's note on Amy" and got["other@example.com"]["notes"] == "Me, myself")
         text = read_file(people_md)
         ok("people.md has every row, accounts included",
-           all(n in text for n in ("owner@example.com", "other@example.com", "| Ana |", "| Bob |")), text)
+           all(n in text for n in ("owner@example.com", "other@example.com", "| Amy |", "| Bob |")), text)
         ok("and none of the saver's notes", "Other's note" not in text and "Me, myself" not in text, text)
         ok("a save leaves no notes in people.md", "Old note" not in text and "Owner's old note" not in text, text)
         got, body = team(OWNER)
@@ -528,17 +528,17 @@ def team_checks(root):
         code, body = put(OWNER, rows)
         ok("the owner's save goes through", code == 200, "%d %s" % (code, body[:200]))
         text = read_file(people_md)
-        ok("and leaves no notes in people.md", "Owner's old note" not in text and "Old note on Ana" not in text, text)
+        ok("and leaves no notes in people.md", "Owner's old note" not in text and "Old note on Amy" not in text, text)
         got, _ = team(OWNER)
         ok("the owner keeps them as their own",
-           got["owner@example.com"]["notes"] == "Owner's old note" and got["Ana"]["notes"].startswith("Old note on Ana"))
+           got["owner@example.com"]["notes"] == "Owner's old note" and got["Amy"]["notes"].startswith("Old note on Amy"))
         got, body = team(OTHER)
         ok("and the other person's notes are as they left them",
-           got["Ana"]["notes"] == "Other's note on Ana" and "Owner's old note" not in body)
+           got["Amy"]["notes"] == "Other's note on Amy" and "Owner's old note" not in body)
         ok("each person's notes are kept apart from the board", "Old note" not in "".join(
             read_file(os.path.join(dp, f)) for dp, _, fs in os.walk(os.path.join(data, "team")) for f in fs
             if f.endswith((".md", ".json"))))
-        code, _ = put(OTHER, [{"name": "Ana", "notes": "x" * 1001}])
+        code, _ = put(OTHER, [{"name": "Amy", "notes": "x" * 1001}])
         ok("a note over a thousand characters is refused", code == 400)
     finally:
         srv.stop()
@@ -556,13 +556,13 @@ def team_checks(root):
         ok("on the Mac the team is people.md's rows as they were",
            got.get("people") == [{"name": "owner@example.com", "role": "Lead", "team": "Core", "reports_to": "",
                                   "notes": "Owner's old note"},
-                                 {"name": "Ana", "role": "Client", "team": "", "reports_to": "", "notes": "Old note on Ana"}],
+                                 {"name": "Amy", "role": "Client", "team": "", "reports_to": "", "notes": "Old note on Amy"}],
            body[:400])
         ok("and the profile has no account lines",
            not set(got.get("profile", {}).get("about", {})) & {"role", "team", "reports_to"}, body[:400])
-        code, body, _ = srv.ask("PUT", "/people", BOARD, {"people": [{"name": "Ana", "notes": "New note"}]})
+        code, body, _ = srv.ask("PUT", "/people", BOARD, {"people": [{"name": "Amy", "notes": "New note"}]})
         ok("a Mac save writes notes into people.md and removes whoever was left out", code == 200
-           and "| Ana |" in read_file(os.path.join(mac, "team", "people.md"))
+           and "| Amy |" in read_file(os.path.join(mac, "team", "people.md"))
            and "New note" in read_file(os.path.join(mac, "team", "people.md"))
            and "owner@example.com" not in read_file(os.path.join(mac, "team", "people.md")), body[:200])
     finally:

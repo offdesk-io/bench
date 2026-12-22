@@ -11,7 +11,7 @@ kanban/js/10-reference-sections.js), the way it drains tick-queue.json.
 
 Each entry is one task:
 
-    {"id": "k3x9q2", "by": "ana@example.com via routine:r1", "as": "ana@example.com",
+    {"id": "k3x9q2", "by": "amy@example.com via routine:r1", "as": "amy@example.com",
      "at": "2026-11-26T09:30:05",
      "title": "Send the deck", "column": "To do", "bucket": "Work",
      "due": "2026-12-01", "refs": ["binder:org/acme-ltd"]}
@@ -29,7 +29,7 @@ entries wait on a board at once.
 A person's own PA, or their key, may also change a task already there (append_change()): an entry with an
 `op` and the task's id in `task`, such as
 
-    {"id": "m4p2z8", "by": "ana@example.com", "as": "ana@example.com", "at": "...",
+    {"id": "m4p2z8", "by": "amy@example.com", "as": "amy@example.com", "at": "...",
      "op": "agenda", "task": "aa0001", "topic": "Buy milk"}
 
 which the board applies through the same drain, and credits to `as` like a new task.

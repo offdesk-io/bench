@@ -519,14 +519,14 @@ with tempfile.TemporaryDirectory() as data:
         check("queue snooze: %s puts nothing back" % reply[:30], json.load(open(q)), [])
 
     # A due banner snoozed for an hour: its own entry in notify-state.json, out again at the time.
-    write_todo("- [ ] **Call Ana** [due:: 2026-10-27] [time:: 15:00]")
+    write_todo("- [ ] **Call Amy** [due:: 2026-10-27] [time:: 15:00]")
     tick_at(at(TUE, "15:00"), snoozer(FakeAlerter(pressed("Snooze 1h")), at(TUE, "15:02")))
     settle()
     state = json.load(open(os.path.join(wdir, notify_due.STATE_FILE)))
     check("due snooze: the banner is fired, and snoozed in the state file",
           (state["fired"], state["snoozed"]),
-          (["2026-10-27|Call Ana|due"], [{"key": "2026-10-27|Call Ana|due", "ident": "Call Ana", "at": "2026-10-27T16:02:00",
-                                         "title": "Call Ana", "body": "Due 15:00 · Work", "task": "Call Ana"}]))
+          (["2026-10-27|Call Amy|due"], [{"key": "2026-10-27|Call Amy|due", "ident": "Call Amy", "at": "2026-10-27T16:02:00",
+                                         "title": "Call Amy", "body": "Due 15:00 · Work", "task": "Call Amy"}]))
     check("due snooze: the next banner is the snoozed one",
           notify_due.next_banner(data, ["work"], at(TUE, "15:30"), working), at(TUE, "16:02"))
     got = []
@@ -534,27 +534,27 @@ with tempfile.TemporaryDirectory() as data:
     check("due snooze: nothing before its time", got, [])
     tick_at(at(TUE, "16:02"), lambda *a: got.append(a) or (True, ""))
     check("due snooze: out again, grouped with the banner it came from",
-          got, [("Call Ana", "Due 15:00 · Work", "Call Ana", None, "2026-10-27|Call Ana|due", "work")])
+          got, [("Call Amy", "Due 15:00 · Work", "Call Amy", None, "2026-10-27|Call Amy|due", "work")])
     check("due snooze: then gone from the state", "snoozed" in json.load(open(os.path.join(wdir, notify_due.STATE_FILE))), False)
     tick_at(at(TUE, "16:10"), lambda *a: got.append(a) or (True, ""))
     check("due snooze: and not again", len(got), 1)
 
     # The state file has two writers; neither loses the other's half.
-    notify_due.snooze_due(wdir, "2026-10-27|Call Ana|due", "Call Ana", "b", "Call Ana", at(TUE, "17:00"), TUE)
-    notify_due.write_state(wdir, {"2026-10-27|Call Ana|due", "2026-10-27|Other|due"}, TUE)
+    notify_due.snooze_due(wdir, "2026-10-27|Call Amy|due", "Call Amy", "b", "Call Amy", at(TUE, "17:00"), TUE)
+    notify_due.write_state(wdir, {"2026-10-27|Call Amy|due", "2026-10-27|Other|due"}, TUE)
     state = json.load(open(os.path.join(wdir, notify_due.STATE_FILE)))
     check("state: writing fired keeps the snoozes", ([s["at"] for s in state["snoozed"]], len(state["fired"])),
           (["2026-10-27T17:00:00"], 2))
-    notify_due.snooze_due(wdir, "2026-10-27|Call Ana|due", "Call Ana", "b", "Call Ana", at(TUE, "18:00"), TUE)
+    notify_due.snooze_due(wdir, "2026-10-27|Call Amy|due", "Call Amy", "b", "Call Amy", at(TUE, "18:00"), TUE)
     check("state: snoozing a banner again replaces its entry",
           [s["at"] for s in notify_due.read_snoozed(wdir)], ["2026-10-27T18:00:00"])
 
     # Done by then: the snooze is spent, unposted.
-    write_todo("- [x] **Call Ana** [due:: 2026-10-27] [time:: 15:00] `done:2026-10-27`")
+    write_todo("- [x] **Call Amy** [due:: 2026-10-27] [time:: 15:00] `done:2026-10-27`")
     got = []
     tick_at(at(TUE, "18:00"), lambda *a: got.append(a) or (True, ""))
     check("due snooze: an item done meanwhile is not announced", (got, notify_due.read_snoozed(wdir)), ([], []))
-    notify_due.snooze_due(wdir, "2026-10-27|Call Ana|due", "Call Ana", "b", "Call Ana", at(TUE, "18:00"), TUE)
+    notify_due.snooze_due(wdir, "2026-10-27|Call Amy|due", "Call Amy", "b", "Call Amy", at(TUE, "18:00"), TUE)
     check("due snooze: kept while the list cannot be read",
           (notify_due.run_tick(data, ["work"], at(TUE, "18:10"), working, lambda *a: (True, ""),
                                read_text=lambda p: None), len(notify_due.read_snoozed(wdir))), (0, 1))
@@ -645,7 +645,7 @@ with tempfile.TemporaryDirectory() as data:
 
     # An alerter that starts and then fails, with no answer: posted once through terminal-notifier.
     os.remove(os.path.join(wdir, notify_due.STATE_FILE))
-    write_todo("- [ ] **Call Ana** [due:: 2026-10-27] [time:: 15:00]")
+    write_todo("- [ ] **Call Amy** [due:: 2026-10-27] [time:: 15:00]")
     logs = []
     failing = notify_due.make_poster(data, BASE, "/bin/terminal-notifier", "/fake/alerter", logs.append,
                                      spawn=FakeAlerter("", code=1), clock=lambda: at(TUE, "15:00"))
@@ -655,11 +655,11 @@ with tempfile.TemporaryDirectory() as data:
     args = run.call_args[0][0]
     check("alerter fails: one terminal-notifier banner, grouped and linked",
           (run.call_count, args[:5], args[args.index("-group") + 1], args[args.index("-open") + 1]),
-          (1, ["/bin/terminal-notifier", "-title", "Call Ana", "-message", "Due 15:00 · Work"],
-           "2026-10-27|Call Ana|due", BASE + "#!board=work!task=Call%20Ana"))
+          (1, ["/bin/terminal-notifier", "-title", "Call Amy", "-message", "Due 15:00 · Work"],
+           "2026-10-27|Call Amy|due", BASE + "#!board=work!task=Call%20Amy"))
     check("alerter fails: said in the log", "notify: alerter exit 1 with no answer" in logs, True)
     check("alerter fails: the banner counts as sent, so it is not posted again",
-          notify_due.read_state(wdir), {"2026-10-27|Call Ana|due"})
+          notify_due.read_state(wdir), {"2026-10-27|Call Amy|due"})
     logs = []
     with mock.patch.object(notify_due.subprocess, "run") as run:
         notify_due.make_poster(data, BASE, None, "/fake/alerter", logs.append, spawn=FakeAlerter("", code=2))(

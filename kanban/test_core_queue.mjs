@@ -85,7 +85,7 @@ const FIXTURE = [
   '### Reviewing', '',
   '### Doing', '',
   '- [ ] **Send the deck** [lead:: acme-studio] [ref:: binder:org/beta-co] [ref:: calls:call/x-1] `id:aa0001`',
-  '  - [ ] Draft it [to:: ana@example.com] `id:s00001`',
+  '  - [ ] Draft it [to:: amy@example.com] `id:s00001`',
   '  - [ ] Check it [to:: rui@example.com] `id:s00002`',
   '  - [ ] Ask the digest [to:: agent:digest] `id:s00003`',
   '  - [ ] The owner\'s own `id:s00004`',
@@ -152,7 +152,7 @@ const disk = () => fs.readFileSync(path.join(LIST, 'todo.md'), 'utf8')
 const queue = name => { try { return JSON.parse(fs.readFileSync(path.join(LIST, name), 'utf8')) } catch { return [] } }
 const putQueue = (name, items) => fs.writeFileSync(path.join(LIST, name), JSON.stringify(items, null, 2))
 const at = new Date().toISOString().slice(0, 19)
-const addEntry = (id, title) => ({ id, by: 'ana@example.com', as: 'ana@example.com', at, title, bucket: 'Work', column: 'To do', due: '', refs: [] })
+const addEntry = (id, title) => ({ id, by: 'amy@example.com', as: 'amy@example.com', at, title, bucket: 'Work', column: 'To do', due: '', refs: [] })
 const tickEntry = (id, sub) => ({ id, sub, by: 'owner@example.com', as: 'owner@example.com', owner: true, at, note: '' })
 /* Kept or landed: the request is in todo.md, or it still waits in its queue. */
 const kept = (file, name, qid, landed) => landed.test(disk()) || queue(file).some(e => e.id === qid && !e.refused)
@@ -247,11 +247,11 @@ try {
   /* ---- adds ---- */
 
   await drain([
-    { id: 'nw0001', by: 'ana@example.com via routine:r1', as: 'ana@example.com', title: 'Call Acme back', bucket: 'work', column: 'Backlog', due: '2026-12-03', refs: ['binder:org/acme-studio', 'nonsense'] },
+    { id: 'nw0001', by: 'amy@example.com via routine:r1', as: 'amy@example.com', title: 'Call Acme back', bucket: 'work', column: 'Backlog', due: '2026-12-03', refs: ['binder:org/acme-studio', 'nonsense'] },
     { id: 'nw0002', by: 'agent:digest', as: 'agent:digest', title: 'Water the plants', bucket: 'Home', column: 'To do', due: '', refs: [] },
-    { id: 'nw0003', by: 'ana@example.com', title: 'Into a gone bucket', bucket: 'Gone', column: 'To do' },
-    { id: 'nw0004', by: 'ana@example.com', title: 'Into Doing', bucket: 'Work', column: 'Doing' },
-    { id: 'bb0001', by: 'ana@example.com', title: 'Order badges', bucket: 'Work', column: 'To do' }
+    { id: 'nw0003', by: 'amy@example.com', title: 'Into a gone bucket', bucket: 'Gone', column: 'To do' },
+    { id: 'nw0004', by: 'amy@example.com', title: 'Into Doing', bucket: 'Work', column: 'Doing' },
+    { id: 'bb0001', by: 'amy@example.com', title: 'Order badges', bucket: 'Work', column: 'To do' }
   ], [])
   check('a new task lands in the bucket and column asked for, written with its date, refs and id',
     JSON.stringify(await lineOf('nw0001')) === JSON.stringify(['Work', 'Backlog',
@@ -274,7 +274,7 @@ try {
     await evalJS(`state.dirty === true`) && /2 tasks added through Offdesk/.test(await evalJS(`$('#status').textContent`)),
     await evalJS(`$('#status').textContent`))
 
-  await drain([{ id: 'nw0001', by: 'ana@example.com', title: 'Call Acme back', bucket: 'Work', column: 'Backlog' }], [])
+  await drain([{ id: 'nw0001', by: 'amy@example.com', title: 'Call Acme back', bucket: 'Work', column: 'Backlog' }], [])
   check('the same entry drained again adds nothing (applied once)',
     await evalJS(`${all}.filter(x => x.t.stableId === 'nw0001').length`) === 1)
   check('and is only cleared', (await posted('/add-queue.json')) === '{"done":["nw0001"],"refused":{}}', await posted('/add-queue.json'))
@@ -282,11 +282,11 @@ try {
   /* ---- ticks that say whose they are ---- */
 
   await drain([], [
-    { id: 't1', sub: 's00001', by: 'ana@example.com via routine:r1', as: 'ana@example.com' },
-    { id: 't2', sub: 's00002', by: 'ana@example.com', as: 'ana@example.com' },
+    { id: 't1', sub: 's00001', by: 'amy@example.com via routine:r1', as: 'amy@example.com' },
+    { id: 't2', sub: 's00002', by: 'amy@example.com', as: 'amy@example.com' },
     { id: 't3', sub: 's00003', by: 'agent:digest', as: 'agent:digest' },
     { id: 't4', sub: 's00004', by: 'owner@example.com', as: 'owner@example.com', owner: true },
-    { id: 't5', sub: 's00005', by: 'ana@example.com', as: 'ana@example.com' }
+    { id: 't5', sub: 's00005', by: 'amy@example.com', as: 'amy@example.com' }
   ])
   const subs = await evalJS(`(() => { const t = ${all}.find(x => x.t.stableId === 'aa0001').t; return splitBody(t).steps.map(s => s.done) })()`)
   check('a tick acting for the assignee is applied, by email or as agent:<name>, and the owner\'s through the PA on a sub-task with no assignee',
@@ -299,15 +299,15 @@ try {
   /* ---- changes to a task already there, from a person's own PA or key ---- */
 
   const changes = [
-    { id: 'ch0001', op: 'agenda', task: 'mm0001', topic: 'Buy milk', context: 'For the office.', by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'ch0002', op: 'agenda', task: 'mm0001', topic: 'budget', remove: true, by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'ch0003', op: 'note', task: 'mm0001', text: 'Room 2 this week.', by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'sb0001', op: 'sub', task: 'mm0001', title: 'Book the room', to: 'rui@example.com', due: '2026-11-30', by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'ch0004', op: 'sub_edit', sub: 's00002', task: 'aa0001', done: true, by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'ch0005', op: 'edit', task: 'bb0001', title: 'Order the badges', due: '2026-12-05', impact: 'high', column: 'Doing', bucket: 'Work', by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'ch0006', op: 'edit', task: 'cc0001', column: 'Done', bucket: 'Home', by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'ch0007', op: 'delete', task: 'nw0002', by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'ch0008', op: 'note', task: 'zz9999', text: 'Nowhere.', by: 'ana@example.com', as: 'ana@example.com' }
+    { id: 'ch0001', op: 'agenda', task: 'mm0001', topic: 'Buy milk', context: 'For the office.', by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'ch0002', op: 'agenda', task: 'mm0001', topic: 'budget', remove: true, by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'ch0003', op: 'note', task: 'mm0001', text: 'Room 2 this week.', by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'sb0001', op: 'sub', task: 'mm0001', title: 'Book the room', to: 'rui@example.com', due: '2026-11-30', by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'ch0004', op: 'sub_edit', sub: 's00002', task: 'aa0001', done: true, by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'ch0005', op: 'edit', task: 'bb0001', title: 'Order the badges', due: '2026-12-05', impact: 'high', column: 'Doing', bucket: 'Work', by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'ch0006', op: 'edit', task: 'cc0001', column: 'Done', bucket: 'Home', by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'ch0007', op: 'delete', task: 'nw0002', by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'ch0008', op: 'note', task: 'zz9999', text: 'Nowhere.', by: 'amy@example.com', as: 'amy@example.com' }
   ]
   await drain(changes, [])
   const body = sid => evalJS(`(() => { const f = ${all}.find(x => x.t.stableId === ${JSON.stringify(sid)}); return f ? f.t.body : null })()`)
@@ -342,9 +342,9 @@ try {
   const todayIs = await evalJS(`ymd(today())`)
   await evalJS(`(() => { const f = taskByStableId('cc0001'); f.task.doneOn = '2026-11-01'; })()`)
   await drain([
-    { id: 'cx0001', op: 'edit', task: 'mm0001', column: 'Cancelled', by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'cx0002', op: 'edit', task: 'cc0001', column: 'cancelled', bucket: 'Home', by: 'ana@example.com', as: 'ana@example.com' },
-    { id: 'nw0009', by: 'ana@example.com', title: 'Straight into Cancelled', bucket: 'Work', column: 'Cancelled' }
+    { id: 'cx0001', op: 'edit', task: 'mm0001', column: 'Cancelled', by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'cx0002', op: 'edit', task: 'cc0001', column: 'cancelled', bucket: 'Home', by: 'amy@example.com', as: 'amy@example.com' },
+    { id: 'nw0009', by: 'amy@example.com', title: 'Straight into Cancelled', bucket: 'Work', column: 'Cancelled' }
   ], [])
   const dropped = await lineOf('mm0001')
   check('an edit into Cancelled ticks the task, dated today, under a Cancelled heading the bucket did not have',
@@ -365,7 +365,7 @@ try {
   check('Cancelled tasks do not count as finished work',
     await evalJS(`${all}.filter(x => x.t.done && countsAsFinished(x.t, x.c)).every(x => x.c !== 'Cancelled')`) &&
       await evalJS(`${all}.filter(x => x.c === 'Cancelled').length`) === 2)
-  await drain([{ id: 'cx0003', op: 'edit', task: 'mm0001', column: 'To do', by: 'ana@example.com', as: 'ana@example.com' }], [])
+  await drain([{ id: 'cx0003', op: 'edit', task: 'mm0001', column: 'To do', by: 'amy@example.com', as: 'amy@example.com' }], [])
   const back = await lineOf('mm0001')
   check('an edit out of Cancelled unticks it, the same as dragging it out',
     back && back[1] === 'To do' && /^- \[ \]/.test(back[2]) && !back[2].includes('`done:'), JSON.stringify(back))
