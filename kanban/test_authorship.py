@@ -165,7 +165,7 @@ def signed_in(root):
            json.dumps(got.get("entries"))[:200])
         ok("with a name for every email it has seen",
            got.get("names", {}).get("joel@example.com") == "Joël"
-           and got.get("names", {}).get("tiagopedras+bench@example.com", "").startswith("Tiago "), repr(got.get("names")))
+           and got.get("names", {}).get("tiagopedras+bench@example.com", "").startswith("Tom "), repr(got.get("names")))
         ok("and says who is asking", got.get("me") == "joel@example.com", repr(got.get("me")))
         code, _, _ = srv.ask("GET", "/activity.json", {"X-Offdesk-Email": "nobody@example.com"})
         ok("someone outside the board cannot read its log", code == 404, "got %d" % code)

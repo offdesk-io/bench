@@ -148,7 +148,7 @@ def assignees(srv, folder):
 
     code, got = save("- [ ] **Named Joel** [to:: Joel] `id:nm0001`",
                      "  - [ ] A step for him [to:: joël] `id:nm0002`",
-                     "- [ ] **Named Tiago** [to:: Tiago] `id:nm0003`",
+                     "- [ ] **Named Tom** [to:: Tom] `id:nm0003`",
                      "- [ ] **By address** [to:: carla] `id:nm0004`",
                      "- [ ] **By the part before the +** [to:: TiagoPedras] `id:nm0005`",
                      "- [ ] **For the agent** [to:: Plan agent] `id:nm0006`",
@@ -158,8 +158,8 @@ def assignees(srv, folder):
        "[to:: joel@example.com]" in line("Named Joel"), line("Named Joel"))
     ok("a sub-task's too, written with the accents", "[to:: joel@example.com]" in line("A step for him"),
        line("A step for him"))
-    ok("the owner's own name resolves, by first name", "[to:: tiagopedras+bench@example.com]" in line("Named Tiago"),
-       line("Named Tiago"))
+    ok("the owner's own name resolves, by first name", "[to:: tiagopedras+bench@example.com]" in line("Named Tom"),
+       line("Named Tom"))
     ok("someone who never signed in is found by their address",
        "[to:: carla@example.com]" in line("By address"), line("By address"))
     ok("and by the part of it before a +", "[to:: tiagopedras+bench@example.com]" in line("before the +"),

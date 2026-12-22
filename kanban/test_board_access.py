@@ -50,7 +50,7 @@ PASS = []
 FAIL = []
 
 TIAGO = {"X-Offdesk-Email": "tiagopedras+bench@example.com",
-         "X-Offdesk-Name": "Tiago%20Pedras", "X-Offdesk-Teams": "offdesk"}
+         "X-Offdesk-Name": "Tom%20Parker", "X-Offdesk-Teams": "offdesk"}
 JOEL = {"X-Offdesk-Email": "joel@example.com",
           "X-Offdesk-Name": "Jo%C3%ABl", "X-Offdesk-Teams": "offdesk,other"}
 OUTSIDER = {"X-Offdesk-Email": "nobody@example.com", "X-Offdesk-Name": "Nobody"}
