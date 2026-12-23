@@ -1259,6 +1259,7 @@ function addTask(tierName, title){
   markDirty(); refreshView();
   if (title) return t;
   state.newTaskId = t.id;
+  state.addOpener = { id: t.id, tier: tierName };   // closeDrawer() hands focus back to this column's Add button
   openDrawer(t.id, true);
   return t;
 }

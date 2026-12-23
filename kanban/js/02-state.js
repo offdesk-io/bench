@@ -151,6 +151,7 @@ const state = {
   /* The task a drawer was opened on straight from + Add task. Its Bucket, Due
      and Delegate to sit under the title until another card opens. */
   newTaskId: null,
+  addOpener: null,
   openTask: null,
   /* Set while the drawer shows a sub-task: the task it belongs to, which is where
      the Back button goes. openTask holds the sub-task's own id then, the six

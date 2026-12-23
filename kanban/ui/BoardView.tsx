@@ -196,7 +196,7 @@ export function BoardView(props: BoardViewProps) {
             ) : undefined}
             bodyClassName={'drop' + (over === col.tier ? ' over' : '')}
             footer={col.canAdd ? (
-              <ColumnAdd className="addbtn" data-add={col.tier} onClick={() => onAdd(col.tier)}>Add task</ColumnAdd>
+              <ColumnAdd className="addbtn" data-add={col.tier} aria-label={'Add task to ' + col.title} onClick={() => onAdd(col.tier)}>Add task</ColumnAdd>
             ) : undefined}
             {...drop}
           >

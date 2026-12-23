@@ -1289,6 +1289,7 @@ function openDrawer(id, focusTitle){
   }
   state.openTask = id;
   if (state.newTaskId !== id) state.newTaskId = null;
+  if (state.addOpener && state.addOpener.id !== id) state.addOpener = null;
   state.openSubParent = null;
   /* Drawn under an open sub-task (see openSubtaskDrawer), the task's own panel
      is only being brought up to date behind it, so the second panel stays. */
@@ -2027,6 +2028,8 @@ function drawerSections(){
 }
 
 function closeDrawer(){
+  const opener = state.addOpener;
+  state.addOpener = null;
   state.openTask = null;
   state.openSubParent = null;
   hideSubPanel();
@@ -2035,6 +2038,10 @@ function closeDrawer(){
   $('#drawer').classList.remove('projectview');
   $('#scrim').classList.remove('open');
   syncHash();
+  if (opener) {
+    const btn = [...document.querySelectorAll('#board [data-add]')].find(b => b.dataset.add === opener.tier);
+    if (btn) btn.focus();
+  }
 }
 
 /* ---- The panel, showing a project instead of a task ----

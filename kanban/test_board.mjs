@@ -310,10 +310,22 @@ await wait(100)
 
 /* ---- adding, and the pencil ---- */
 
+check('every column that can be added to ends in an Add task button named for it, with no dashed box', await evalJS(`(() => {
+  const cols = [...document.querySelectorAll('#board .tenon-column')].filter(c => !c.className.includes('donecol') && c.dataset.tier !== 'Cancelled')
+  return cols.length >= 3 && cols.every(c => {
+    const b = c.querySelector('[data-slot=board-column-footer] [data-slot=column-add].addbtn')
+    const cs = b && getComputedStyle(b)
+    return !!b && b.textContent.trim() === 'Add task' && b.getAttribute('aria-label') === 'Add task to ' + c.querySelector('.tenon-column__title').textContent.trim() &&
+      cs.borderTopStyle !== 'dashed' && cs.borderTopColor === 'rgba(0, 0, 0, 0)' && b.matches('[data-slot=column-add]')
+  })
+})()`), await evalJS(`JSON.stringify([...document.querySelectorAll('#board .tenon-column')].map(c => { const b = c.querySelector('[data-slot=column-add]'); return [c.dataset.tier, b && b.getAttribute('aria-label'), b && getComputedStyle(b).borderTopStyle] }))`))
 await evalJS(`document.querySelector('#board .tenon-column[data-tier="To do"] .addbtn').click()`)
 await wait(150)
 check('+ Add task puts a new card in that column', await evalJS(`__titles('To do')`).then(t => t.includes('New task')))
+check('the new card\'s title has focus', await evalJS(`document.activeElement && document.activeElement.id === 'f-title'`))
 await evalJS(`closeDrawer()`)
+await wait(100)
+check('closing the form hands focus back to that column\'s Add button', await evalJS(`document.activeElement && document.activeElement.dataset.add === 'To do'`))
 check('the head carries a pencil for the tier editor', await evalJS(`
   !!document.querySelector('#board .tenon-column[data-tier="To do"] .coledit[data-editcol="To do"]')
 `))
