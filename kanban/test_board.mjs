@@ -516,16 +516,23 @@ check('the old controls moved into the bar with their ids', await evalJS(`(() =>
     ['status', 'archiveBtn', 'whoami', 'whoName', 'dataMenu', 'dataMenuBtn', 'undo', 'settingsBtn'].every(inActions) &&
     !document.querySelector('#hdrStash > *')
 })()`))
-check('no Sign out on the Mac board, and one when signed in', await evalJS(`(() => {
-  const none = !document.querySelector('.tenon-app-header__sign-out')
-  $('#whoami').classList.remove('hidden'); renderView()
-  return none
-})()`) && await (async () => { await new Promise(r => setTimeout(r, 150)); return evalJS(`(() => {
-  const f = document.querySelector('.tenon-app-header__sign-out')
-  const ok = !!f && f.getAttribute('action') === '/auth/logout' && f.textContent.trim() === 'Sign out'
-  $('#whoami').classList.add('hidden'); renderView()
-  return ok
-})()`) })())
+const menuTrigger = `document.querySelector('.tenon-app-header__actions [data-slot=dropdown-menu-trigger]')`
+const menuTexts = async () => {
+  await evalJS(`${menuTrigger}.click()`); await new Promise(r => setTimeout(r, 300))
+  const t = await evalJS(`[...document.querySelectorAll('[data-slot=dropdown-menu-content] [data-slot$=label], [data-slot=dropdown-menu-content] [role^=menuitem]')].map(e => e.textContent.trim()).join('|')`)
+  await evalJS(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await new Promise(r => setTimeout(r, 300))
+  return t
+}
+const APPEAR = 'Appearance|System|OFFDESK light|OFFDESK dark|Light|Dark|1984'
+check('the Mac board has the account menu with Appearance only, named Appearance', await evalJS(`${menuTrigger}.getAttribute('aria-label') === 'Appearance' && !document.querySelector('.tenon-app-header__sign-out')`) &&
+  await menuTexts() === APPEAR)
+await evalJS(`$('#whoName').textContent = 'Joel'; $('#whoami').classList.remove('hidden'); renderView()`)
+await new Promise(r => setTimeout(r, 200))
+check('signed in, the menu is the name, Appearance, then Sign out last', await evalJS(`${menuTrigger}.getAttribute('aria-label') === 'Account, Joel'`) &&
+  await menuTexts() === 'Joel|' + APPEAR + '|Sign out' &&
+  await evalJS(`(() => { const f = document.querySelector('form[action="/auth/logout"][method=post]:not(#whoami form)'); return !!f && f.hidden })()`))
+await evalJS(`$('#whoami').classList.add('hidden'); renderView()`)
+await new Promise(r => setTimeout(r, 150))
 await evalJS(`document.querySelector('#viewToggle [data-view=matrix]').click()`)
 await new Promise(r => setTimeout(r, 250))
 check('picking a tab switches the view and the URL', await evalJS(`

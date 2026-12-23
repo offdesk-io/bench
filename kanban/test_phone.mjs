@@ -285,6 +285,11 @@ async function run (label, width, height) {
     check(at('the avatar opens a sheet of the header actions'), await evalJS(`
       ['undo', 'download', 'settings'].every(id => !!document.querySelector('.phonesheet [data-action="' + id + '"]')) &&
       !document.querySelector('.phonesheet [data-action="backups"], .phonesheet [data-action="spend"]')`))
+    check(at('Appearance comes first in it, with the six values'), await evalJS(`
+      [...document.querySelectorAll('.phonesheet [data-appearance]')].map(b => b.dataset.appearance).join() === 'system,offdesk,offdesk-dark,light,dark,1984' &&
+      document.querySelector('.phonesheet .phsection')?.textContent === 'Appearance' &&
+      document.querySelector('.phonesheet .phrows').dataset.phoneAppearance !== undefined &&
+      !document.querySelector('.phonesheet [data-action="sign-out"]')`))
     check(at('with the status line underneath'), await evalJS(`
       document.querySelector('.phonesheet .tenon-modal__subtitle')?.textContent === document.querySelector('#status').textContent`))
     await key('Escape')

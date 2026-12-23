@@ -299,6 +299,7 @@
       border-radius:0; border-bottom:1px solid var(--tenon-stroke-subtle); justify-content:space-between;
     }
     .phrow:disabled{color:var(--tenon-text-faint); cursor:default}
+    .phsection{padding:10px 4px 4px; font-size:12px; font-weight:600; color:var(--tenon-text-faint)}
     .phrow.danger{color:var(--tenon-text-danger, var(--tenon-text-default))}
     .phrow[aria-current], .phrow[aria-pressed="true"]{font-weight:600}
     .phlabel{flex:1 1 auto; min-width:0}
@@ -3197,6 +3198,8 @@
    buttons that only work on the owner's Mac. The server refuses all of them;
    these keep the page from offering them. See loadWhoami() in 21-datasets.js. */
 .whoami form{display:contents}
+/* The name and Sign out live in the account menu now (ui/components/AccountMenu.tsx); #whoami stays in the DOM for the phone's sheet and the scripts. */
+#whoami{display:none !important}
 body.signed-in #projOpenFolder,
 body.signed-in #runAgentBtn{display:none !important}
 /* Who sees a list: the wizard's last step, and Settings on the shared board. */

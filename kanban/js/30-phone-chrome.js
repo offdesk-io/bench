@@ -57,7 +57,8 @@ function phoneActions(){
   add('settings', 'Settings', '#settingsBtn');
   add('run-agent', 'Run the bucket agents now', '#runAgentBtn');
   add('archive', 'Archive old done tasks', '#archiveBtn');
-  if (state.who) {
+  // Inside the OFFDESK OS the OS owns signing out.
+  if (state.who && window.parent === window) {
     actions.push({ id: 'sign-out', label: 'Sign out', danger: true,
                    run: () => { const f = document.querySelector('#whoami form'); if (f) f.submit(); } });
   }

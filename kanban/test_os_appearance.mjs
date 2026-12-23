@@ -138,6 +138,38 @@ check('the board still renders after a change', await evalJS(`typeof document.ge
 await evalJS(`window.postMessage({ type: 'offdesk:theme', theme: 'dark' }, '*'); new Promise(r => setTimeout(r, 100))`)
 check('unframed with no parameter: nothing happens', await evalJS(`document.documentElement.getAttribute('data-theme')`) === null)
 
+// --- the account menu's Appearance, saved on the device -----------------------
+const inFrame = expr => evalJS(`(async () => { const d = document.getElementById('f').contentDocument, w = document.getElementById('f').contentWindow; const wait = ms => new Promise(r => setTimeout(r, ms)); ${expr} })()`)
+const openMenu = async () => inFrame(`
+  for (let i = 0; i < 40 && !d.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]'); i++) await wait(150)
+  d.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]').click(); await wait(300); return true`)
+await evalJS(`localStorage.removeItem('bench-appearance'); true`)
+await openFrame('')
+await openMenu()
+check('the account menu offers the six values in order, with Appearance first and no name or Sign out inside the OS', await inFrame(`
+  const items = [...d.querySelectorAll('[data-slot=dropdown-menu-content] [role=menuitemradio]')]
+  const all = [...d.querySelectorAll('[data-slot=dropdown-menu-content] [data-slot$=label], [data-slot=dropdown-menu-content] [role^=menuitem]')].map(e => e.textContent.trim())
+  return items.map(e => e.textContent.trim()).join() === 'System,OFFDESK light,OFFDESK dark,Light,Dark,1984' &&
+    all.join() === 'Appearance,System,OFFDESK light,OFFDESK dark,Light,Dark,1984' &&
+    d.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]').getAttribute('aria-label') === 'Appearance'`))
+await inFrame(`[...d.querySelectorAll('[role=menuitemradio]')].find(e => e.textContent.trim() === 'Dark').click(); await wait(300); return true`)
+check('choosing Dark applies it and closes the menu', await frameTheme() === 'dark' && await inFrame(`return !d.querySelector('[role=menuitemradio]')`))
+check('and saves it on the device', await evalJS(`localStorage.getItem('bench-appearance')`) === 'dark')
+await openFrame('')
+check('a saved choice applies on the next load', await frameTheme() === 'dark' && await frameClasses() === 'dark')
+await openFrame('?theme=1984')
+check('?theme= still wins over the saved choice', await frameTheme() === '1984')
+check('and does not overwrite it', await evalJS(`localStorage.getItem('bench-appearance')`) === 'dark')
+await post({ type: 'offdesk:theme', theme: 'light' })
+check('the OS message wins too', await frameTheme() === 'light' && await evalJS(`localStorage.getItem('bench-appearance')`) === 'dark')
+await openFrame('')
+await openMenu()
+await inFrame(`[...d.querySelectorAll('[role=menuitemradio]')].find(e => e.textContent.trim() === 'System').click(); await wait(300); return true`)
+check('System clears the attribute and is saved', await frameTheme() === null && await evalJS(`localStorage.getItem('bench-appearance')`) === 'system')
+await openFrame('')
+check('a saved System leaves the OFFDESK theme following the computer', await frameTheme() === null && /^(dark|light) theme-offdesk$/.test(await frameClasses()))
+await evalJS(`localStorage.removeItem('bench-appearance'); true`)
+
 ws.close()
 chrome.kill()
 const failed = checks.filter(c => !c).length

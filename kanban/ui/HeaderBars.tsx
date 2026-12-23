@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { ToggleChip } from '@/components/ui/toggle-chip'
 import { ToneBadge, type ToneBadgeVariant } from '@/components/ui/tone-badge'
 import { InlineMd } from './InlineMd'
+import { APPEARANCES, setAppearance, useAppearance } from './appearance'
 
 export interface HeadlineChip { tone?: TagTone, text: string, title?: string, className?: string }
 
@@ -233,6 +234,7 @@ type SheetName = 'board' | 'account' | 'bucket' | 'filters' | null
 export function PhoneChrome(p: PhoneChromeProps) {
   const [sheet, setSheet] = useState<SheetName>(null)
   const [searching, setSearching] = useState(false)
+const appearance = useAppearance()
   if (p.hidden) return null
   const close = () => setSheet(null)
   /* Sheets close before the action runs, so the modal an action opens (Settings,
@@ -324,6 +326,16 @@ export function PhoneChrome(p: PhoneChromeProps) {
 
       {sheet === 'account' && (
         <Sheet title={p.accountName || 'Bench'} subtitle={p.status()} onClose={close}>
+          <div className="phrows" data-phone-appearance>
+            <div className="phsection">Appearance</div>
+            {APPEARANCES.flat().map(a => (
+              <button key={a.value} type="button" className="phrow" data-appearance={a.value}
+                      aria-current={a.value === appearance ? 'true' : undefined}
+                      onClick={() => setAppearance(a.value)}>
+                <span>{a.name}</span>{a.value === appearance && <span aria-hidden="true">✓</span>}
+              </button>
+            ))}
+          </div>
           <div className="phrows">
             {p.actions().map(a => (
               <button key={a.id} type="button" className={'phrow' + (a.danger ? ' danger' : '')} data-action={a.id}

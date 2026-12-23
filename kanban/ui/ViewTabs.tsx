@@ -1,7 +1,8 @@
 /* The top bar, Binder's app header (web/src/components/ui/app-header.tsx in
  * Binder) since 23 Dec 2026: the bar on the page's own fill with a line under
  * it, the views as line tabs with the current one underlined, and a small
- * ghost Sign out. The class lists are Binder's. The tenon-app-header names
+ * account menu (Appearance, and Sign out when signed in; components/AccountMenu.tsx,
+ * Binder's). The class lists are Binder's. The tenon-app-header names
  * stay on each part as hooks, for the tests and board.css. The bar carries
  * data-slot, so Tenon 0's rules for it step aside (vite.config.ts), and it
  * keeps Tenon's height (--tenon-app-header-height) by name, which the sticky
@@ -23,7 +24,8 @@
  * `#viewToggle [data-view=...]`.
  */
 import { useLayoutEffect, useRef } from 'react'
-import { Button } from '@/components/ui/button'
+import { AccountMenu } from '@/components/AccountMenu'
+import { APPEARANCES, setAppearance, useAppearance } from './appearance'
 import { cn } from '@/lib/utils'
 
 export interface ViewTabDef {
@@ -64,11 +66,16 @@ function Slot({ from, id }: { from: string; id: string }) {
 
 export function ViewTabs({ defs, value }: ViewTabsProps) {
   const tabs = defs.filter(d => !d.sep)
-  /* Sign out shows when the board has heard who is signed in (loadWhoami(),
-     21-datasets.js, un-hides #whoami and then redraws the view), so the Mac
-     board, which has no /auth/ route, does not offer a button that 404s. */
+  /* The menu's name and Sign out show when the board has heard who is signed
+     in (loadWhoami(), 21-datasets.js, un-hides #whoami and then redraws the
+     view), so the Mac board, which has no /auth/ route, offers Appearance only
+     and no button that 404s. Inside the OFFDESK OS the OS owns who you are and
+     signing out, so there it is Appearance only too. */
   const who = document.getElementById('whoami')
-  const signedIn = !!who && !who.classList.contains('hidden')
+  const framed = window.parent !== window
+  const signedIn = !!who && !who.classList.contains('hidden') && !framed
+  const name = signedIn ? document.getElementById('whoName')?.textContent?.trim() || undefined : undefined
+  const theme = useAppearance()
   return (
     <header
       data-slot="app-header"
@@ -95,11 +102,7 @@ export function ViewTabs({ defs, value }: ViewTabsProps) {
       </nav>
       <div className="tenon-app-header__actions ml-auto flex items-center gap-2">
         <Slot from="#hdrActions" id="hdrActionsSlot" />
-        {signedIn && (
-          <form className="tenon-app-header__sign-out m-0 flex" method="post" action="/auth/logout">
-            <Button size="sm" variant="ghost" type="submit">Sign out</Button>
-          </form>
-        )}
+        <AccountMenu name={name} signOut={signedIn} theme={theme} themes={APPEARANCES} onTheme={setAppearance} />
       </div>
     </header>
   )
