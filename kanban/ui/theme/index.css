@@ -28,6 +28,7 @@
 @import "./drawer-looks.css";
 @import "./timeline-looks.css";
 @import "./overview-looks.css";
+@import "./settings-looks.css";
 
 @source "../";
 @source "../../js";

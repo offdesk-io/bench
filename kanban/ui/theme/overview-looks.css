@@ -46,9 +46,10 @@
   .ovsheet .ref .msg.capped { @apply pb-9; }
   .ovsheet .ref .msg.capped::after {
     @apply h-auto px-3 pt-4 pb-1.5 text-center text-xs leading-tight font-medium whitespace-normal text-muted-foreground;
-    background: linear-gradient(to bottom, transparent, var(--card) 45%);
+    /* Solid under the label: in a narrow panel and a wide face (1984's) the label takes three lines, and the card's clipped text ran on behind it. */
+    background: linear-gradient(to bottom, transparent, var(--card) 14px);
   }
-  .ovsheet .ref .msg.capped:not(.agenda):hover::after { background: linear-gradient(to bottom, transparent, var(--muted) 45%); }
+  .ovsheet .ref .msg.capped:not(.agenda):hover::after { background: linear-gradient(to bottom, transparent, var(--muted) 14px); }
   .ovsheet .ref .tenon-card__dismiss {
     @apply -ml-2 inline-flex h-6 items-center rounded-2xl border-0 bg-transparent px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30;
   }

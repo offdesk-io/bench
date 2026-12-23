@@ -1467,8 +1467,8 @@
   .reportsview .err{background:var(--tenon-background-error-subtle); color:var(--tenon-text-error); padding:11px 13px; border-radius:var(--tenon-radius-md); font-size: var(--tenon-typography-size-sm)}
 
   /* The two report columns had a grid of their own, `.lists.rview`, while they
-     were a tab. Their widths are column configs now (`tasksFinishedColumn` and
-     `writtenReportsColumn` in kanban/ui/ReportsColumns.tsx), and Written
+     were a tab. They are two panels of Overview's grid now (`TasksFinishedPanel`
+     and `WrittenReportsPanel` in kanban/ui/ReportsColumns.tsx), and Written
      reports' reading width is the `#writtenCol` rule above. */
 
   /* ---------- plans ----------
