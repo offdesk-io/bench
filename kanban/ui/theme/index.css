@@ -26,6 +26,7 @@
 @import "./legacy-looks.css";
 @import "./board-looks.css";
 @import "./drawer-looks.css";
+@import "./timeline-looks.css";
 
 @source "../";
 @source "../../js";
