@@ -16,13 +16,21 @@
  * when there is nowhere to point (a sorted column, where the order is worked
  * out, and a sub-step drag, which is not a card).
  *
- * The drop target is the whole column rather than its body, because Tenon's
- * `Column` gives the body a class and not props. That makes the head a valid
- * place to drop, which it was not, and puts the card at the top when it is.
+ * The drop target is the whole column rather than its body, as it was on
+ * Tenon's `Column`. That makes the head a valid place to drop, and puts the
+ * card at the top when it is.
+ *
+ * Since 23 Dec 2026 the columns are Binder's (components/board-column.tsx)
+ * and the head's controls are its ghost buttons with Remix icons. The drop
+ * line is still Tenon's DropLine, which the suites find by its bare class.
  */
 import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
-import { Column, ColumnEmpty, DropLine } from '@tiagopedras/tenon'
+import { RiArrowUpDownLine, RiPencilLine } from '@remixicon/react'
+import { DropLine } from '@tiagopedras/tenon'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { BoardColumn, BoardEmpty, ColumnAdd } from '@/components/board-column'
 import { TaskCard, type TaskCardModel } from './TaskCard'
 
 export interface BoardCard {
@@ -75,15 +83,13 @@ function Intake({ placeholder, onSubmit }: { placeholder: string; onSubmit: (lin
     onSubmit(lines)
   }
   return (
-    <textarea
+    <Textarea
       className="intake" rows={2} value={text} placeholder={placeholder} aria-label={placeholder}
       onChange={e => setText(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }}
     />
   )
 }
-
-const PENCIL = 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z'
 
 export function BoardView(props: BoardViewProps) {
   const { columns, locked, onOpen, onDragStart, onDragEnd, onHoldStart, onHoldEnd, onZoneOver, onZoneDrop, onAdd, onEdit, onSort } = props
@@ -150,43 +156,52 @@ export function BoardView(props: BoardViewProps) {
           onDrop: (e: DragEvent<HTMLElement>) => { clearAll(); onZoneDrop(e, col.tier) },
         }
 
+        const muted = /\b(donecol|waitcol)\b/.test(col.className)
         return (
-          <Column
+          <BoardColumn
             key={col.tier}
             title={col.title}
             className={col.className}
             data-tier={col.tier}
-            sort={col.sort ? (
-              <button
+            muted={muted}
+            drop={over === col.tier ? 'accept' : undefined}
+            extra={col.sort ? (
+              <Button
+                variant="ghost"
+                size={priority ? 'xs' : 'icon-xs'}
                 className={'sortbtn' + (priority ? ' on' : '')}
                 data-sort={col.tier}
+                aria-label={priority ? undefined : 'Sort by priority'}
                 title={priority
                   ? 'Showing highest impact for the lightest lift first. Hand-reordering is off while this is on.'
                   : 'Showing your own order. Click to sort by impact against effort.'}
                 onClick={() => onSort(col.tier)}
               >
-                {priority ? 'by priority' : '⇅'}
-              </button>
+                {priority ? 'by priority' : <RiArrowUpDownLine aria-hidden="true" />}
+              </Button>
             ) : undefined}
             count={col.cards.length}
             action={col.canEdit ? (
-              <button
-                className="iconbtn coledit"
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="coledit shrink-0"
                 data-editcol={col.tier}
                 aria-label="Rename this column"
                 title="Rename, reorder, add or remove columns"
                 onClick={() => onEdit(col.tier)}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={PENCIL} /></svg>
-              </button>
+                <RiPencilLine aria-hidden="true" />
+              </Button>
             ) : undefined}
             bodyClassName={'drop' + (over === col.tier ? ' over' : '')}
             footer={col.canAdd ? (
-              <button className="addbtn" data-add={col.tier} onClick={() => onAdd(col.tier)}>+ Add task</button>
+              <ColumnAdd className="addbtn" data-add={col.tier} onClick={() => onAdd(col.tier)}>Add task</ColumnAdd>
             ) : undefined}
             {...drop}
-            children={col.intake ? <Intake {...col.intake} /> : col.cards.length ? cards : <ColumnEmpty>Nothing here</ColumnEmpty>}
-          />
+          >
+            {col.intake ? <Intake {...col.intake} /> : col.cards.length ? cards : <BoardEmpty>Nothing here</BoardEmpty>}
+          </BoardColumn>
         )
       })}
     </>

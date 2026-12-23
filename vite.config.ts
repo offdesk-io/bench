@@ -45,7 +45,7 @@ function tenonCss() {
           console.warn(`@tiagopedras/tenon is not installed, so the board will have no ${f === 'tenon.css' ? 'colours' : 'cards'}. Run npm install.`)
           continue
         }
-        fs.writeFileSync(path.resolve(__dirname, 'kanban/dist', f), inLegacyLayer(fs.readFileSync(from, 'utf8')))
+        fs.writeFileSync(path.resolve(__dirname, 'kanban/dist', f), inLegacyLayer(stepAside(fs.readFileSync(from, 'utf8'))))
       }
     },
   }
@@ -69,6 +69,54 @@ function inLegacyLayer(css: string): string {
     rest = rest.slice(m[0].length)
   }
   return `${imports.join('')}@layer legacy{\n${rest.trim()}\n}\n`
+}
+
+/* A part drawn from the shadcn set carries `data-slot`, and some of them keep
+ * Tenon's class names as hooks, which the suites and kanban/js find them by
+ * (the board's `tenon-column` and `tenon-card`). Tenon 0's rules for a class
+ * step aside from any element with a data-slot, so such a part is drawn by its
+ * own classes alone and none of Tenon's padding or shadows is left on it.
+ * Each `.tenon-x` in a selector gains `:where(:not([data-slot]))`, which
+ * weighs nothing, so the order Tenon's rules win in among themselves and
+ * against board.css is unchanged. Only selectors are touched: a declaration
+ * block is skipped whole. */
+function stepAside(css: string): string {
+  /* Each open block is either one that holds rules (@media, @supports,
+     @layer and the like) or one that holds declarations (a style rule,
+     @font-face, @keyframes and its steps). Only a prelude opened outside any
+     declaration block can be a selector. */
+  const stack: ('rules' | 'decls')[] = []
+  let out = ''
+  let i = 0
+  while (i < css.length) {
+    if (css.startsWith('/*', i)) {
+      const end = css.indexOf('*/', i + 2)
+      const stop = end < 0 ? css.length : end + 2
+      out += css.slice(i, stop)
+      i = stop
+      continue
+    }
+    const found = css.slice(i).search(/[{};]|\/\*/)
+    const stop = found < 0 ? css.length : i + found
+    let chunk = css.slice(i, stop)
+    const ch = css[stop]
+    if (ch === '{') {
+      const head = chunk.trim()
+      if (stack.includes('decls')) stack.push('decls')
+      else if (/^@(media|supports|layer|container|document|scope|starting-style)\b/.test(head)) stack.push('rules')
+      else if (head.startsWith('@')) stack.push('decls')
+      else {
+        chunk = chunk.replace(/\.tenon-[\w-]+(?![\w-])/g, m => m + ':where(:not([data-slot]))')
+        stack.push('decls')
+      }
+    } else if (ch === '}') stack.pop()
+    out += chunk
+    if (ch === undefined) break
+    if (css.startsWith('/*', stop)) { i = stop; continue }
+    out += ch
+    i = stop + 1
+  }
+  return out
 }
 
 /* The Agents view is PACKAGES/agents-engine/react, the same component the

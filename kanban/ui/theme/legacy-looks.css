@@ -83,8 +83,10 @@
   }
 
   /* Input, for the drawer's and settings' one-line fields, by the same
-     selectors board.css uses, so a checkbox in a .field is left alone. */
+     selectors board.css uses, so a checkbox in a .field is left alone. The
+     bucket editor's rows (08-buckets.js) are fields of the same kind. */
   .field input[type="text"],
+  .bkrow input[type="text"],
   .field input[type="date"],
   .field input[type="time"] {
     @apply h-8 w-full min-w-0 rounded-2xl border border-transparent bg-input/50 px-2.5 py-1 text-base transition-[color,box-shadow] duration-200 outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40;
@@ -121,12 +123,12 @@
     background-color: transparent;
     border-color: var(--border);
   }
-  :where(.theme-offdesk) :is(.field input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea) {
+  :where(.theme-offdesk) :is(.field input[type="text"], .bkrow input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea) {
     background-color: var(--card);
     border: 1px solid var(--field-line);
     border-radius: 0;
   }
-  :where(.theme-1984) :is(.field input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea) {
+  :where(.theme-1984) :is(.field input[type="text"], .bkrow input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea) {
     background-color: #000000;
     border-color: var(--edge);
   }

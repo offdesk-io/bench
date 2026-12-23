@@ -14,8 +14,14 @@
  * caller; the option list arrives already filtered. A column with no option at
  * all draws no dropdown, which the caller signals by passing `null` to
  * PlansView rather than an empty list.
+ *
+ * Its button is Binder's outline Button (23 Dec 2026), and its panel the
+ * board's `.dropdown-panel`, which theme/legacy-looks.css draws as Binder's
+ * dropdown menu.
  */
 import { useEffect, useRef, useState } from 'react'
+import { cn } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/button'
 
 export interface ColumnFilterOption {
   key: string
@@ -68,7 +74,9 @@ export function ColumnFilter({ id, current, total, options, onPick }: ColumnFilt
   return (
     <span className="dropdown colfilter" data-colfilter={id} ref={wrap}>
       <button
-        className="colfilter-btn"
+        className={cn(buttonVariants({ variant: 'outline', size: 'xs' }), 'colfilter-btn')}
+        data-slot="button"
+        data-variant="outline"
         type="button"
         aria-expanded={open}
         title="Narrow this column"

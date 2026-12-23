@@ -239,6 +239,24 @@
     --tenon-text-code-line-height: var(--tenon-typography-line-height-relaxed);
   }
 
+  /* Tenon 0 has OFFDESK themes of its own, under the same two data-theme
+     values the OS now sends (offdesk, offdesk-dark), and they change some
+     label and tag type. Its :root values come back here, so the OFFDESK
+     light and dark choices draw exactly what System draws. Generated from
+     tenon.css v0.26.0's own :root block. */
+  :root:is([data-theme="offdesk"], [data-theme="offdesk-dark"]) {
+    --tenon-text-transform-tag: inherit;
+    --tenon-font-weight-tag-chip: var(--tenon-typography-weight-semibold);
+    --tenon-letter-spacing-pill-caps: var(--tenon-typography-letter-spacing-wider);
+    --tenon-text-stat-letter-spacing: var(--tenon-typography-letter-spacing-normal);
+    --tenon-text-overline-weight: var(--tenon-typography-weight-bold);
+    --tenon-text-overline-letter-spacing: var(--tenon-typography-letter-spacing-caps);
+    --tenon-text-overline-sm-weight: var(--tenon-typography-weight-bold);
+    --tenon-text-overline-sm-letter-spacing: var(--tenon-typography-letter-spacing-caps);
+    --tenon-text-tag-letter-spacing: inherit;
+    --tenon-text-caption-sm-letter-spacing: var(--tenon-typography-letter-spacing-normal);
+  }
+
   /* board.css names its own face on <body>, so it is pointed at the theme's. */
   body {
     font-family: var(--sans-font);

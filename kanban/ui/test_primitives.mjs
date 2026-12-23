@@ -383,6 +383,19 @@ for (const f of ['kanban/board.css', 'kanban/dist/tenon.css', 'kanban/dist/tenon
     && names.indexOf('components') < names.indexOf('utilities')))
     fail(`kanban/index.html ranks the layers ${names.join(', ')}; it wants base, legacy, bridge, components, utilities in that order`)
 }
+/* A part drawn from the shadcn set carries data-slot and may keep Tenon's
+   class names as hooks (the board's columns and cards). Tenon 0's rules step
+   aside from it (stepAside() in vite.config.ts): every `.tenon-x` in one of
+   their selectors is followed by the guard, or a restyled part picks up
+   Tenon's padding and shadows again. */
+for (const f of ['kanban/dist/tenon.css', 'kanban/dist/tenon-react.css']) {
+  const file = path.join(REPO, f)
+  if (!fs.existsSync(file)) continue
+  const src = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const bare = [...src.matchAll(/\.tenon-[\w-]+(?![\w-])(?!:where\(:not\(\[data-slot\]\)\))/g)]
+    .filter(m => { const after = src.slice(m.index); return after.search(/[{;}]/) === after.indexOf('{') })
+  if (bare.length) fail(`${f} has ${bare.length} Tenon selector(s) without the data-slot guard, first ${bare[0][0]}`)
+}
 
 /* ---- the built bundle ----------------------------------------------------- */
 const bundle = path.join(REPO, 'kanban/dist/board-ui.js')

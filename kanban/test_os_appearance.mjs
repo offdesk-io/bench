@@ -5,9 +5,9 @@
  *   node kanban/test_os_appearance.mjs
  *
  * The board is opened in a frame of its own page, so window.parent is a real
- * parent. Checked: ?theme= on load, each valid message, the invalid ones, a
- * message from the wrong source or origin, and `system` clearing the
- * attribute. Nothing here writes to the board.
+ * parent. Checked: ?theme= on load, each valid message and the theme classes
+ * it draws, the invalid ones, a message from the wrong source or origin, and
+ * `system` clearing the attribute. Nothing here writes to the board.
  */
 import { spawn } from 'node:child_process'
 import { CHROME_BIN } from './test_browser.mjs'
@@ -90,17 +90,28 @@ await openFrame('?theme=light')
 check('?theme=light on load applies', await frameTheme() === 'light')
 await openFrame('?theme=dark')
 check('?theme=dark on load applies', await frameTheme() === 'dark')
+await openFrame('?theme=offdesk')
+check('?theme=offdesk on load applies', await frameTheme() === 'offdesk')
+await openFrame('?theme=offdesk-dark')
+check('?theme=offdesk-dark on load applies', await frameTheme() === 'offdesk-dark')
 await openFrame('?theme=purple')
 check('?theme=purple on load is ignored', await frameTheme() === null)
 
 await openFrame('')
 check('no parameter, no message: no attribute', await frameTheme() === null)
-for (const t of ['light', 'dark', '1984']) {
+/* Each value, and the classes on <html> the theme is drawn by (the script at
+   the top of index.html). */
+const frameClasses = () => evalJS(`[...document.getElementById('f').contentDocument.documentElement.classList]
+  .filter(c => ['theme-offdesk', 'theme-1984', 'light', 'dark'].includes(c)).sort().join(' ')`)
+const CLASSES = { offdesk: 'light theme-offdesk', 'offdesk-dark': 'dark theme-offdesk', light: 'light', dark: 'dark', 1984: 'dark theme-1984' }
+for (const t of ['offdesk', 'offdesk-dark', 'light', 'dark', '1984']) {
   await post({ type: 'offdesk:theme', theme: t })
   check(`message ${t} from the parent applies`, await frameTheme() === t)
+  check(`and draws ${CLASSES[t]}`, await frameClasses() === CLASSES[t], await frameClasses())
 }
 await post({ type: 'offdesk:theme', theme: 'system' })
 check('system removes the attribute', await frameTheme() === null)
+check('and draws the OFFDESK theme', /^(dark|light) theme-offdesk$/.test(await frameClasses()), await frameClasses())
 
 await post({ type: 'offdesk:theme', theme: 'dark' })
 await post({ type: 'offdesk:theme', theme: 'neon' })

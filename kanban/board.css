@@ -80,7 +80,7 @@
      viewBox, so .9em puts it at about the cap height the old text had. */
   .wordmark{display:block; height:1.15rem; width:auto; overflow:visible}
   .wm-b{fill:#141414}
-  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"], [data-theme$="-light"]) .wm-b{fill:#e7e5e0} }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"], [data-theme$="-light"], [data-theme="offdesk"]) .wm-b{fill:#e7e5e0} }
   :root[data-theme="dark"] .wm-b, :root[data-theme="1984"] .wm-b, :root[data-theme$="-dark"] .wm-b{fill:#e7e5e0}
   .status{font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint); white-space:nowrap}
   .status.dirty{color:var(--tenon-text-warning); font-weight:600}
@@ -1064,7 +1064,13 @@
      the first thing in the body rather than part of the head. Standardising
      on the board's shape was the smaller change: it has six columns and
      thirty-odd cards against four columns of prose. */
-  .tenon-column{border-radius:var(--tenon-radius-lg); box-shadow:var(--tenon-elevation-overlay); min-height:120px}
+  /* Since 23 Dec 2026 the board's own columns and cards are drawn by their
+     classes in kanban/ui/components/board-column.tsx and TaskCard.tsx, and
+     carry data-slot. `:where(:not([data-slot]))` keeps these rules on the
+     Tenon-built columns and cards of the other views and off the board's,
+     without changing what any rule weighs. The card's states further down
+     (held, dimmed, faded, picked) still reach both. */
+  .tenon-column:where(:not([data-slot])){border-radius:var(--tenon-radius-lg); box-shadow:var(--tenon-elevation-overlay); min-height:120px}
   /* What the dash means here, which Tenon draws but deliberately does not
      define: an agent owns this column and you do not drag into it. Waiting for
      review on Plans. Keep it to the one meaning and the dash keeps reading. */
@@ -1072,7 +1078,7 @@
      the head stays here, because a head that is uppercase and 13px is this
      board's rather than Tenon's. The gear turns for now; add .idle to stop it
      once the board knows whether anything is actually running. */
-  .tenon-column--running .tenon-column__head{color:var(--tenon-text-running); border-bottom-color:color-mix(in srgb, var(--tenon-text-running) 20%, var(--tenon-stroke-subtle))}
+  .tenon-column--running:where(:not([data-slot])) .tenon-column__head:where(:not([data-slot])){color:var(--tenon-text-running); border-bottom-color:color-mix(in srgb, var(--tenon-text-running) 20%, var(--tenon-stroke-subtle))}
   .colgear{
     flex:none; width:14px; height:14px; background:var(--tenon-background-running);
     -webkit-mask:var(--gear) center/contain no-repeat; mask:var(--gear) center/contain no-repeat;
@@ -1080,45 +1086,45 @@
     animation:colgear-spin 3s linear infinite;
   }
   .tenon-column--running.idle .colgear,
-  .tenon-column--running:has(> .tenon-column__body .empty) .colgear{animation:none}
+  .tenon-column--running:where(:not([data-slot])):has(> .tenon-column__body:where(:not([data-slot])) .empty) .colgear{animation:none}
   @keyframes colgear-spin{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion: reduce){ .colgear{animation:none} }
   .tenon-column.donecol .tenon-column__head{color:var(--tenon-text-faint)}
-  .tenon-column.waitcol .tenon-column__head{color:var(--tenon-text-subtle)}
+  .tenon-column:where(:not([data-slot])).waitcol .tenon-column__head:where(:not([data-slot])){color:var(--tenon-text-subtle)}
   /* min-height so a header carrying nothing but a title still lines up with
      one carrying a sort button and a count — the Plans columns are the case,
      and a row of columns whose first lines sit at different heights reads as
      a mistake rather than as a difference. */
-  .tenon-column__head{
+  .tenon-column__head:where(:not([data-slot])){
     padding:11px 13px 9px; min-height:41px; gap:8px;
     font-size: var(--tenon-typography-size-sm); font-weight:700; letter-spacing:.03em; text-transform:uppercase;
   }
   /* Pushed apart rather than floated right — see colHTML(). The left group is
      what the column is called, the right group is what you do to it, and
      neither is allowed to shrink the other away. */
-  .tenon-column__head-row{gap:8px; min-height:20px}
-  .tenon-column__head-start{gap:8px}
+  .tenon-column__head-row:where(:not([data-slot])){gap:8px; min-height:20px}
+  .tenon-column__head-start:where(:not([data-slot])){gap:8px}
   /* Wraps because two heads carry a control wider than a button — Reports'
      seven windows and Projects' order select. Nothing else ever reaches the
      width to wrap, so the board and Plans read exactly as they did. */
-  .tenon-column__head-end{gap:8px}
-  .tenon-column__head h2, .tenon-column__head h3{
+  .tenon-column__head-end:where(:not([data-slot])){gap:8px}
+  .tenon-column__head:where(:not([data-slot])) h2, .tenon-column__head:where(:not([data-slot])) h3{
     margin:0; font-size:inherit; font-weight:inherit; letter-spacing:inherit;
     text-transform:inherit; color:inherit; min-width:0;
   }
-  .tenon-column__head .count{font-weight:600; color:var(--tenon-text-faint); font-size: var(--tenon-typography-size-sm); letter-spacing:0}
+  .tenon-column__head:where(:not([data-slot])) .count{font-weight:600; color:var(--tenon-text-faint); font-size: var(--tenon-typography-size-sm); letter-spacing:0}
   /* The per-column pencil. Smaller than the toolbar .iconbtn it borrows from,
      because it sits in a row with a count and a sort toggle rather than on a
      bar of its own. Hidden until the head is pointed at: renaming a column is
      rarer than anything else in that row, and six of them drawn at rest is six
      controls competing with the counts. pointer-events go with it, so the
      invisible button cannot be clicked by accident. */
-  .tenon-column__head .coledit{
+  .tenon-column__head:where(:not([data-slot])) .coledit{
     width:22px; height:22px; border-radius:var(--tenon-radius-default);
     opacity:0; pointer-events:none; transition:opacity .12s ease;
   }
-  .tenon-column__head .coledit svg{width:14px; height:14px}
-  .tenon-column__head:hover .coledit, .tenon-column__head .coledit:focus-visible{opacity:1; pointer-events:auto}
+  .tenon-column__head:where(:not([data-slot])) .coledit svg{width:14px; height:14px}
+  .tenon-column__head:where(:not([data-slot])):hover .coledit, .tenon-column__head:where(:not([data-slot])) .coledit:focus-visible{opacity:1; pointer-events:auto}
   /* Same rule .sortbtn lives under, and for the same reason: a touch screen
      never hovers, so hidden would be the only state a phone ever saw. There it
      is simply always drawn. */
@@ -1127,7 +1133,7 @@
      Plans carries one on every column; the board carries none. Not uppercase
      and not the head's weight — it is a sentence, and the heading above it has
      already had its say. */
-  .tenon-column__desc{font-size: var(--tenon-typography-size-sm); font-weight:500; line-height:1.45; text-transform:none; letter-spacing:0}
+  .tenon-column__desc:where(:not([data-slot])){font-size: var(--tenon-typography-size-sm); font-weight:500; line-height:1.45; text-transform:none; letter-spacing:0}
   /* Says which order the column is in, and changes it. Quiet until it is on,
      because "your order" is the normal state and needs no announcing. */
   .sortbtn{
@@ -1145,25 +1151,25 @@
     background:color-mix(in srgb, var(--tenon-background-accent) 8%, transparent); opacity:1; font-size: var(--tenon-typography-size-xs);
   }
 
-  .tenon-column .hint{font-size: var(--tenon-typography-size-sm); font-weight:500; text-transform:none; letter-spacing:0; color:var(--tenon-text-faint)}
+  .tenon-column:where(:not([data-slot])) .hint{font-size: var(--tenon-typography-size-sm); font-weight:500; text-transform:none; letter-spacing:0; color:var(--tenon-text-faint)}
   /* A collapsible column — Overview's seven. The head is the <summary>, so it
      keeps every rule above it and gains only a chevron and a pointer. The
      marker is turned off in both spellings because Safari still wants the
      -webkit one. */
-  .tenon-column > summary{cursor:pointer; list-style:none}
-  .tenon-column > summary::-webkit-details-marker{display:none}
-  .tenon-column > summary::marker{content:''}
-  .tenon-column__chevron{font-size: var(--tenon-typography-size-md)}
-  .tenon-column__chevron::before{content:'\25b8'}
-  .tenon-column[open] .tenon-column__chevron::before{content:'\25be'}
+  .tenon-column:where(:not([data-slot])) > summary{cursor:pointer; list-style:none}
+  .tenon-column:where(:not([data-slot])) > summary::-webkit-details-marker{display:none}
+  .tenon-column:where(:not([data-slot])) > summary::marker{content:''}
+  .tenon-column__chevron:where(:not([data-slot])){font-size: var(--tenon-typography-size-md)}
+  .tenon-column__chevron:where(:not([data-slot]))::before{content:'\25b8'}
+  .tenon-column:where(:not([data-slot]))[open] .tenon-column__chevron:where(:not([data-slot]))::before{content:'\25be'}
   /* Shut, the head is the whole column, so the divider under it would be a
      line along the bottom of a closed box. Both are keyed on the attribute
      colHTML() only writes on a collapsible column: `:not([open])` is true of
      every plain <section> too, so the body rule without it hid the body of
      every column in the app. */
-  .tenon-column[data-column-collapse]:not([open]) > summary{border-bottom:0}
-  .tenon-column[data-column-collapse]:not([open]) > .tenon-column__body{display:none}
-  .tenon-column__body{padding:9px; gap:8px}
+  .tenon-column:where(:not([data-slot]))[data-column-collapse]:not([open]) > summary{border-bottom:0}
+  .tenon-column:where(:not([data-slot]))[data-column-collapse]:not([open]) > .tenon-column__body:where(:not([data-slot])){display:none}
+  .tenon-column__body:where(:not([data-slot])){padding:9px; gap:8px}
   .drop.over{background:color-mix(in srgb, var(--tenon-background-accent) 7%, transparent)}
   /* The drop line is Tenon's DropLine, the same one the agents dashboard draws. */
   .addbtn{width:100%; border:1px dashed var(--tenon-stroke-default); background:transparent; color:var(--tenon-text-faint); border-radius:var(--tenon-radius-md); padding:7px; font-size: var(--tenon-typography-size-sm)}
@@ -2232,7 +2238,7 @@
      with plan cards carrying a red top border instead and queue cards nothing
      — see .repitem.planitem below for what that border was arguing and why the
      argument changed. */
-  .tenon-card, .repitem, .chaincard{
+  .tenon-card:where(:not([data-slot])), .repitem, .chaincard{
     background:var(--tenon-background-raised); border:1px solid var(--tenon-stroke-default);
     border-left:4px solid var(--bc,var(--tenon-stroke-default));
     border-radius:var(--tenon-radius-md); padding:9px 10px 9px 8px; box-shadow:0 1px 1px rgba(16,20,28,.04);
@@ -2240,30 +2246,30 @@
   /* 8 left plus the 4px stripe is the component's 12, against 10 on the right.
      The asymmetry is deliberate: the stripe is a mark, not a margin, so the
      text has to clear it by the same amount it clears the other edge. */
-  .tenon-card{cursor:grab}
+  .tenon-card:where(:not([data-slot])){cursor:grab}
   /* A ticket in the dependency chain is a Tenon Card that opens a task rather
      than one you carry, so it takes the pointer and not the hand. */
-  .tenon-card.chaincard{cursor:pointer}
-  .tenon-card:hover, .repitem:hover{border-color:var(--tenon-text-faint)}
+  .tenon-card:where(:not([data-slot])).chaincard{cursor:pointer}
+  .tenon-card:where(:not([data-slot])):hover, .repitem:hover{border-color:var(--tenon-text-faint)}
   /* A card with nothing to mark. The component leaves the stripe off rather
      than drawing it in the line colour, and that difference is the whole
      point of it: a grey stripe still reads as a mark. Queue rows are always
      like this, and so is a plan nobody needs to look at. */
-  .tenon-card.nostripe, .repitem.nostripe{border-left-width:1px; border-left-color:var(--tenon-stroke-default); padding-left:11px}
+  .tenon-card:where(:not([data-slot])).nostripe, .repitem.nostripe{border-left-width:1px; border-left-color:var(--tenon-stroke-default); padding-left:11px}
   /* The rows, in the component's order. 5px between them, and the few that
      carry a little more of their own. */
-  .tenon-card .tenon-card__head, .repitem .tenon-card__head{display:flex; align-items:baseline; gap:9px; min-width:0}
-  .tenon-card .tenon-card__lead, .repitem .tenon-card__lead{
+  .tenon-card:where(:not([data-slot])) .tenon-card__head:where(:not([data-slot])), .repitem .tenon-card__head:where(:not([data-slot])){display:flex; align-items:baseline; gap:9px; min-width:0}
+  .tenon-card:where(:not([data-slot])) .tenon-card__lead:where(:not([data-slot])), .repitem .tenon-card__lead:where(:not([data-slot])){
     flex:none; min-width:1.6em; font-size: var(--tenon-typography-size-sm); font-weight:680; color:var(--tenon-text-faint);
     font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
   }
-  .tenon-card .tenon-card__action, .repitem .tenon-card__action{flex:none; margin-left:auto}
-  .tenon-card .tenon-card__meta, .repitem .tenon-card__meta{
+  .tenon-card:where(:not([data-slot])) .tenon-card__action:where(:not([data-slot])), .repitem .tenon-card__action:where(:not([data-slot])){flex:none; margin-left:auto}
+  .tenon-card:where(:not([data-slot])) .tenon-card__meta:where(:not([data-slot])), .repitem .tenon-card__meta:where(:not([data-slot])){
     display:flex; flex-wrap:wrap; align-items:baseline; gap:4px;
     margin-top:9px; font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint);
   }
-  .tenon-card .tenon-card__summary, .repitem .tenon-card__summary{margin-top:11px; font-size: var(--tenon-typography-size-sm); line-height:1.5; color:var(--tenon-text-subtle)}
-  .tenon-card__eyebrow + .tenon-card__head{margin-top:5px}
+  .tenon-card:where(:not([data-slot])) .tenon-card__summary:where(:not([data-slot])), .repitem .tenon-card__summary:where(:not([data-slot])){margin-top:11px; font-size: var(--tenon-typography-size-sm); line-height:1.5; color:var(--tenon-text-subtle)}
+  .tenon-card__eyebrow:where(:not([data-slot])) + .tenon-card__head:where(:not([data-slot])){margin-top:5px}
   .tenon-card.dragging{opacity:.4}
   /* Pressed and held 600ms (TaskCard.tsx). While the pointer is down on a card,
      nothing on the page can be selected. The ring is a pseudo-element (::after,
@@ -2324,21 +2330,21 @@
      is made clear, and the stripe is drawn out over it, cut from a wider box so
      its corners follow the card's 9px curve. Four times the class so no state's
      border-color (hover, held) brings the grey back. */
-  .tenon-card.tenon-card--accent.tenon-card--accent.tenon-card--accent.tenon-card--accent{border-left-color:transparent}
-  .tenon-card.tenon-card--accent::before{
+  .tenon-card:where(:not([data-slot])).tenon-card--accent:where(:not([data-slot])).tenon-card--accent:where(:not([data-slot])).tenon-card--accent:where(:not([data-slot])).tenon-card--accent:where(:not([data-slot])){border-left-color:transparent}
+  .tenon-card:where(:not([data-slot])).tenon-card--accent:where(:not([data-slot]))::before{
     left:-4px; top:-1px; bottom:-1px; width:13px; border-radius:9px 0 0 9px; clip-path:inset(0 9px 0 0)
   }
-  .tenon-card.onething.tenon-card--accent::before{left:-3px}
+  .tenon-card:where(:not([data-slot])).onething.tenon-card--accent:where(:not([data-slot]))::before{left:-3px}
   /* Same as any other card — same width, radius, padding, shadow, left
      bucket-colour stripe — except the border colour and a faint accent tint
      behind it, so it reads as "the same card, just marked" rather than a
      different kind of card. */
-  .tenon-card.onething{
+  .tenon-card:where(:not([data-slot])).onething{
     border-color:color-mix(in srgb, var(--tenon-stroke-accent) 45%, transparent);
     border-left:3px solid var(--bc,var(--tenon-stroke-default));
     background:color-mix(in srgb, var(--tenon-background-accent) 6%, var(--tenon-background-raised));
   }
-  .tenon-card.onething:hover{border-color:color-mix(in srgb, var(--tenon-stroke-accent) 70%, transparent)}
+  .tenon-card:where(:not([data-slot])).onething:hover{border-color:color-mix(in srgb, var(--tenon-stroke-accent) 70%, transparent)}
   /* Fading is a fact about the task's own status, not about which column
      happens to be rendering it — these classes come from cardHTML off t.done
      and the task's real tier, so a card fades the same way in the board, the
@@ -2361,14 +2367,14 @@
   /* Hovering a column lifts every card in it, so a faded column can be read
      whole without hovering card by card. */
   .tenon-column:hover .tenon-card:is(.done,.waiting,.backlog,.todo){opacity:1}
-  .tenon-card .tenon-card__eyebrow{display:flex; align-items:center; gap:6px; margin-bottom:5px}
+  .tenon-card:where(:not([data-slot])) .tenon-card__eyebrow:where(:not([data-slot])){display:flex; align-items:center; gap:6px; margin-bottom:5px}
   .bucket{font-size: var(--tenon-typography-size-xs); font-weight:700; letter-spacing:.03em; text-transform:uppercase; color:var(--bc)}
   /* Author line, top right of the card on the eyebrow's row: plain muted text
      that truncates before it pushes the bucket name. */
-  .tenon-card .byline{margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  .tenon-card:where(:not([data-slot])) .byline{margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
     font-size: var(--tenon-typography-size-xs); font-weight:400; color:var(--tenon-text-subtle)}
-  .tenon-card .tenon-card__eyebrow .bucket{flex:none; max-width:70%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-  .tenon-card .tenon-card__eyebrow .right{margin-left:auto; display:flex; gap:5px; align-items:center}
+  .tenon-card:where(:not([data-slot])) .tenon-card__eyebrow:where(:not([data-slot])) .bucket{flex:none; max-width:70%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .tenon-card:where(:not([data-slot])) .tenon-card__eyebrow:where(:not([data-slot])) .right{margin-left:auto; display:flex; gap:5px; align-items:center}
   /* One size and one weight on every card. The task card's own 570 was the
      odd one out — the plan card had been redrawn at Semi Bold most recently
      and that is the weight the merge took, so a title reads the same whichever

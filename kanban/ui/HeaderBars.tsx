@@ -7,9 +7,21 @@
  * does comes back as a callback. These only draw. Class names, ids and the
  * `.on` / `.hidden` hooks are the strings' own, so board.css and the suites
  * that query them read it unchanged.
+ *
+ * Since 23 Dec 2026 the desktop bars are drawn with Binder's parts: the
+ * headline's chips are its tone badges and Remove its button, and the bucket
+ * strip and the chips beside it are its toggle chips, a strip drawn the way
+ * Binder's FilterChips draws one (web/src/components/FilterChips.tsx), with
+ * the count in a small grey cell. The bucket strip keeps Tenon's ToggleGroup
+ * class names and attributes as hooks. The phone's chrome below is chunk 7's
+ * and still Tenon's.
  */
-import { useRef, useState, type ReactNode } from 'react'
-import { Button, Modal, Tag, ToggleChip, ToggleGroup, type TagTone } from '@tiagopedras/tenon'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Modal, type TagTone } from '@tiagopedras/tenon'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { ToggleChip } from '@/components/ui/toggle-chip'
+import { ToneBadge, type ToneBadgeVariant } from '@/components/ui/tone-badge'
 import { InlineMd } from './InlineMd'
 
 export interface HeadlineChip { tone?: TagTone, text: string, title?: string, className?: string }
@@ -29,7 +41,7 @@ export function HeadlineBar({ model, onClear }: { model: HeadlineModel | null, o
   if (!model) {
     return (
       <>
-        <span className="hllabel">The one thing</span>
+        <span className="hllabel" data-mono="">The one thing</span>
         <span className="hlempty">
           Nothing set. Drag a card here, or open a task and press <strong>Make this the headline</strong>.
         </span>
@@ -38,13 +50,14 @@ export function HeadlineBar({ model, onClear }: { model: HeadlineModel | null, o
   }
   return (
     <>
-      <span className="hllabel">The one thing</span>
+      <span className="hllabel" data-mono="">The one thing</span>
       <div className="hlmain">
         <div className="hltitle"><InlineMd text={model.title} /></div>
         <div className="hlmeta">
-          <span className="hlwhere">{model.where}</span>
+          <span className="hlwhere" data-mono="">{model.where}</span>
           {model.chips.map((c, i) => (
-            <Tag key={i} tone={c.tone || 'neutral'} className={c.className} title={c.title}>{c.text}</Tag>
+            <ToneBadge key={i} variant={(c.tone || 'neutral') as ToneBadgeVariant}
+              className={cn('tenon-tag', `tenon-tag--${c.tone || 'neutral'}`, c.className)} title={c.title}>{c.text}</ToneBadge>
           ))}
         </div>
       </div>
@@ -53,6 +66,7 @@ export function HeadlineBar({ model, onClear }: { model: HeadlineModel | null, o
         {model.solved && <span className="hldone">solved — pick the next one</span>}
         <Button
           size="sm"
+          variant="outline"
           className="hlclear"
           id="hlClear"
           onClick={e => { e.stopPropagation(); onClear() }}
@@ -74,22 +88,34 @@ export interface FilterTab {
   className?: string
 }
 
-/** One strip of toggle pills: the bucket tabs and the theme tabs. Several can
- *  be on at once, so it is Tenon's ToggleGroup, not a SegmentedControl. */
+/** One strip of toggle chips: the bucket tabs and the theme tabs. Several can
+ *  be on at once. Each carries Tenon's ToggleGroup names and `data-value`, which
+ *  07-render-board.js and the suites find them by. */
 export function FilterTabs({ tabs, label, onToggle }: {
   tabs: FilterTab[]
   label: string
   onToggle: (key: string) => void
 }) {
   return (
-    <ToggleGroup
-      aria-label={label}
-      value={tabs.filter(t => t.on).map(t => t.key)}
-      onToggle={onToggle}
-      options={tabs.map(t => ({
-        value: t.key, label: t.label, count: t.count, colour: t.color, title: t.title, className: t.className,
-      }))}
-    />
+    <div role="group" aria-label={label} data-slot="filter-chips" className="tenon-toggle-group flex flex-wrap items-center gap-1">
+      {tabs.map(t => (
+        <ToggleChip
+          key={t.key}
+          pressed={t.on}
+          data-value={t.key}
+          title={t.title}
+          className={cn('tenon-toggle-group__option gap-2', t.on && 'tenon-toggle-group__option--on', t.className)}
+          style={t.color ? ({ '--tenon-toggle-colour': t.color } as CSSProperties) : undefined}
+          onClick={() => onToggle(t.key)}
+        >
+          {t.color && <i data-slot="filter-chip-dot" className="tenon-toggle-group__dot size-2 flex-none rounded-full bg-[var(--tenon-toggle-colour)]" aria-hidden="true" />}
+          {t.label}
+          {t.count !== undefined && (
+            <span data-slot="filter-chip-count" className="tenon-toggle-group__count min-w-[1.4em] bg-muted px-1 text-center text-xs font-medium text-muted-foreground tabular-nums">{t.count}</span>
+          )}
+        </ToggleChip>
+      ))}
+    </div>
   )
 }
 

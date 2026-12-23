@@ -1,19 +1,30 @@
-/* A task on the board: eyebrow, title, chips and a progress line, on Tenon's
- * `Card`.
+/* A task on the board: eyebrow, title, chips and a progress line, drawn as
+ * Binder's ItemCard (web/src/components/ui/item-card.tsx in Binder), the card
+ * on its Leads board, since 23 Dec 2026. It was Tenon's `Card` before.
+ *
+ * The markup is ItemCard's class lists and data-slot names written out here
+ * rather than the part itself, because the card keeps Tenon's class names on
+ * every part (`tenon-card`, `__head`, `__title`, `__tags`, `__body`): the
+ * suites, the press-and-hold focus and pa's glow (24-autosave-watching.js)
+ * find a card by them. With data-slot on the same element, Tenon 0's rules
+ * for them step aside (vite.config.ts, board.css). The bucket's colour is
+ * ItemCard's stripe down the left edge. Chips are Binder's tone badges, the
+ * outlined ones its outline Badge, each still carrying Tenon's `tenon-tag` or
+ * `tenon-pill` names for the same reason.
  *
  * `cardModel()` in 09-columns.js decides what a task says, and this draws it.
- * The pinned shapes in `test_board.mjs` (CARD_PARITY) were captured from the
- * string builder this replaced, and still check what is drawn here.
+ * The pinned shapes in `test_board.mjs` (CARD_PARITY) are what this draws.
  *
  * The title arrives as the plain string from todo.md and Tenon's `Markdown`
  * draws it (InlineMd.tsx), links and `[placeholder]` markers included. It sits
- * in one span, which the pinned string shapes do not have; the test steps
- * over it.
+ * in one span, which the test steps over.
  */
 import { useEffect, useRef, useState } from 'react'
-import type { DragEvent, KeyboardEvent, PointerEvent } from 'react'
-import { Card, Pill, Tag } from '@tiagopedras/tenon'
+import type { CSSProperties, DragEvent, KeyboardEvent, PointerEvent } from 'react'
 import type { PillTone, TagTone } from '@tiagopedras/tenon'
+import { cn } from '@/lib/utils'
+import { badgeVariants } from '@/components/ui/badge'
+import { ToneBadge, type ToneBadgeVariant } from '@/components/ui/tone-badge'
 import { InlineMd } from './InlineMd'
 import { beginHold, endFocus, OWN_PRESS, RELEASE_MS } from './hold'
 
@@ -94,22 +105,30 @@ export interface TaskCardProps {
   onHoldEnd?: (id: string, el: HTMLElement) => void
 }
 
+/* Tenon's tag tones as Binder's: the same names but for `soon`, which Tenon
+   never had, and a tone neither knows falls back to neutral. */
+const TONES = new Set<string>(['neutral', 'accent', 'success', 'warning', 'error', 'info', 'running', 'urgent', 'soon'])
+const toneOf = (t: string): ToneBadgeVariant => (TONES.has(t) ? t : 'neutral') as ToneBadgeVariant
+
 function ChipSpan({ c }: { c: Chip }) {
   const avatar = c.avatarHTML
     ? <span className="avatar" dangerouslySetInnerHTML={{ __html: c.avatarHTML }}
         {...(c.avatarOnly ? { role: 'img', 'aria-label': c.label || c.title } : {})} />
     : null
-  if (c.tone) return <Tag tone={c.tone} title={c.title}>{avatar}{c.text}</Tag>
-  /* Tenon's Pill is a span and takes no href, so the link carries the Pill's
-     own classes. stopPropagation keeps the click and the Enter key from
-     reaching the card, whose handlers would open it. */
-  if (c.pill && c.href) return (
-    <a className={['tenon-pill', `tenon-pill--${c.pill}`, c.cls].filter(Boolean).join(' ')}
-      href={c.href} target="_blank" rel="noopener noreferrer" title={c.title}
+  if (c.tone) return (
+    <ToneBadge variant={toneOf(c.tone)} className={`tenon-tag tenon-tag--${c.tone}`} title={c.title}>{avatar}{c.text}</ToneBadge>
+  )
+  /* The outlined chip, Binder's outline Badge. As a link it opens in a new
+     tab, and stopPropagation keeps the click and the Enter key from reaching
+     the card, whose handlers would open it. */
+  const pill = c.pill && cn(badgeVariants({ variant: 'outline' }), 'tenon-pill', `tenon-pill--${c.pill}`,
+    c.cls === 'startdate' && 'border-dashed text-muted-foreground', c.cls)
+  if (pill && c.href) return (
+    <a data-slot="badge" className={pill} href={c.href} target="_blank" rel="noopener noreferrer" title={c.title}
       onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>{avatar}{c.text}</a>
   )
-  if (c.pill) return (
-    <Pill tone={c.pill} className={c.cls} data-project={c.project} title={c.title}>{avatar}{c.text}</Pill>
+  if (pill) return (
+    <span data-slot="badge" className={pill} data-project={c.project} title={c.title}>{avatar}{c.text}</span>
   )
   return (
     <span className={c.cls} data-project={c.project} title={c.title}>{avatar}{c.text}</span>
@@ -156,43 +175,54 @@ export function TaskCard(props: TaskCardProps) {
   }
 
   const tags = (m.chips.length || m.when.length) ? (
-    <>
+    <div data-slot="item-card-tags" className="tenon-card__tags flex flex-wrap items-center gap-1.5">
       {m.chips.map((c, i) => <ChipSpan key={i} c={c} />)}
       {m.when.length ? (
-        <span className="meta-when">{m.when.map((c, i) => <ChipSpan key={i} c={c} />)}</span>
+        <span className="meta-when ml-auto flex items-center gap-1.5">{m.when.map((c, i) => <ChipSpan key={i} c={c} />)}</span>
       ) : null}
-    </>
+    </div>
   ) : null
 
   const byline = m.byline
-    ? <span className="byline" title={m.byline.title}>{m.byline.text}</span>
+    ? <span className="byline ml-auto min-w-0 truncate" title={m.byline.title}>{m.byline.text}</span>
     : null
   const eyebrow = (bucketLabel || byline) ? (
-    <>
-      {bucketLabel ? <span className="bucket">{bucketLabel}</span> : null}
+    <div data-slot="item-card-eyebrow" className="tenon-card__eyebrow flex items-center gap-1.5 text-xs text-muted-foreground">
+      {bucketLabel ? <span className="bucket max-w-[70%] flex-none truncate text-[var(--card-accent)]">{bucketLabel}</span> : null}
       {byline}
-    </>
-  ) : undefined
+    </div>
+  ) : null
 
   const p = m.progress
   const s = m.status
   const prog = !p ? null : (
-    <div className="prog">
+    <div className="prog mt-0 flex items-center gap-1.5">
       <span>{p.done + '/' + p.total + ' steps'}</span>
-      <span className="bar"><i style={{ width: p.pct + '%' }} /></span>
+      <span className="bar h-[3px] flex-1 overflow-hidden bg-border"><i className="block h-full bg-success-border" style={{ width: p.pct + '%' }} /></span>
     </div>
   )
   const run = !s ? null : (
-    <div className={'runline runline--' + s.tone} title={s.title || undefined}>{s.text}</div>
+    <div className={'runline runline--' + s.tone + ' mt-0 flex min-w-0 items-center gap-1.5'} title={s.title || undefined}>{s.text}</div>
   )
-  const body = !prog && !run ? null : <>{run}{prog}</>
+  const body = !prog && !run ? null : (
+    <div data-slot="item-card-meta" className="tenon-card__body flex flex-col gap-1 text-xs text-muted-foreground">{run}{prog}</div>
+  )
 
+  const draggableNow = still ? false : draggable
   return (
-    <Card
-      className={(m.cls + (dragging ? ' dragging' : '') + (held ? ' is-held spot-on' : '') + (fading && !held ? ' is-releasing' : '')).trim()}
-      accent={stripe}
-      draggable={still ? false : draggable}
-      dragging={dragging}
+    <article
+      data-slot="item-card"
+      data-dragging={dragging ? '' : undefined}
+      style={stripe ? ({ '--card-accent': stripe } as CSSProperties) : undefined}
+      className={cn(
+        'tenon-card relative flex flex-col gap-1.5 rounded-md bg-card p-4 text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 outline-none focus-visible:ring-3 focus-visible:ring-ring/30 dark:ring-foreground/10',
+        stripe && "before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--card-accent)] before:content-['']",
+        !still && 'cursor-pointer transition-shadow hover:ring-foreground/15',
+        draggableNow && 'cursor-grab active:cursor-grabbing',
+        'data-dragging:opacity-40',
+        m.cls, dragging && 'dragging', held && 'is-held spot-on', fading && !held && 'is-releasing',
+      )}
+      draggable={draggableNow}
       tabIndex={still ? undefined : 0}
       role={still ? undefined : 'button'}
       data-id={m.id}
@@ -206,10 +236,15 @@ export function TaskCard(props: TaskCardProps) {
         onDragStart(e, m.id)
       }}
       onDragEnd={still || !onDragEnd ? undefined : e => onDragEnd(e, m.id)}
-      eyebrow={eyebrow}
-      title={<InlineMd text={m.title} />}
-      tags={tags}
-      body={body}
-    />
+    >
+      {eyebrow}
+      <div data-slot="item-card-head" className="tenon-card__head flex min-w-0 items-baseline gap-2">
+        <div data-slot="item-card-title" className="tenon-card__title m-0 min-w-0 text-sm leading-tight font-medium">
+          <InlineMd text={m.title} />
+        </div>
+      </div>
+      {tags}
+      {body}
+    </article>
   )
 }

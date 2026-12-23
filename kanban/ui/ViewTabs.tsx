@@ -2,10 +2,10 @@
  * Binder) since 23 Dec 2026: the bar on the page's own fill with a line under
  * it, the views as line tabs with the current one underlined, and a small
  * ghost Sign out. The class lists are Binder's. The tenon-app-header names
- * stay on each part as hooks, for the tests and board.css, and Tenon 0's own
- * rules for them still apply wherever a class here sets nothing: the bar keeps
- * Tenon's height (--tenon-app-header-height), which the sticky filter row
- * under it is offset by. It was Tenon's AppHeader from 19 Nov 2026, and the
+ * stay on each part as hooks, for the tests and board.css. The bar carries
+ * data-slot, so Tenon 0's rules for it step aside (vite.config.ts), and it
+ * keeps Tenon's height (--tenon-app-header-height) by name, which the sticky
+ * filter row under it is offset by. It was Tenon's AppHeader from 19 Nov 2026, and the
  * view tabs alone, on SegmentedControl, from 26 Sep 2026, which is why the
  * file and the `ViewTabs` name are still what renderViewTabs() in
  * kanban/js/18-timeline.js mounts into #viewToggle: that script is untouched.
@@ -72,7 +72,7 @@ export function ViewTabs({ defs, value }: ViewTabsProps) {
   return (
     <header
       data-slot="app-header"
-      className="tenon-app-header sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-4 py-2 text-sm text-foreground md:flex-nowrap"
+      className="tenon-app-header sticky top-0 z-20 flex min-h-[var(--tenon-app-header-height)] flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-4 py-2 text-sm text-foreground md:flex-nowrap"
     >
       <div className="tenon-app-header__brand flex shrink-0 items-center [&_a]:flex">
         <Slot from="#hdrBrand" id="hdrBrandSlot" />

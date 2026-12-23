@@ -24,6 +24,7 @@
 @import "@tiagopedras/tenon-v1/theme.css";
 @import "./bridge.css";
 @import "./legacy-looks.css";
+@import "./board-looks.css";
 
 @source "../";
 @source "../../js";

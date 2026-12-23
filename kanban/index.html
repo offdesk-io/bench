@@ -184,7 +184,7 @@
           title="Rename, reorder, add or remove the columns (states) tasks move through">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 4h4v16h-4z"/></svg>
   </button>
-  <input type="search" id="q" placeholder="Search tasks…">
+  <input type="search" id="q" data-slot="input" placeholder="Search tasks…">
 </div>
 
 <!-- A second row, only ever visible under exactly one bucket tab: the themes
@@ -200,7 +200,7 @@
 <div class="headline hidden" id="headline"></div>
 
 <main id="main">
-  <div class="board hidden" id="board"></div>
+  <div class="board hidden" id="board" data-slot="board"></div>
   <!-- Move to column, Move to bucket, Delete — for whatever shift- or cmd/ctrl-
        clicking a card has put in state.selectedIds. Hidden until that holds
        something; built by renderBulkBar() in 19-drawer.js. -->
