@@ -650,24 +650,54 @@ const DRAWER_HIDDEN = { deps: true, chats: true, prompts: true, jira: true, chat
 /* The same for the sub-task panel: its Flags are off. */
 const SUBPANEL_HIDDEN = { flags: true };
 
+/* The drawer's sections are Binder's sheet sections (SheetSection in Binder's
+   web/src/components/ui/sheet-section.tsx): a chevron that turns a quarter
+   when open, the title, a quieter count and the buttons on the right, and a
+   rule above any section that follows another. SideSection in
+   kanban/ui/DrawerPanel.tsx draws the same markup for the sections React owns,
+   so the class lists here and there are one list written twice, in full, for
+   Tailwind to find. A subsection (inside Details or Outputs) has the same
+   head with its title as a field label (a span: the theme makes every h4
+   bold), and no rule. */
+const SECTION_CLASS = 'field sugg group/section block min-w-0 [[data-slot=sheet-section]+&]:border-t [[data-slot=sheet-section]+&]:border-t-border [[data-slot=sheet-section]+&]:pt-6';
+const SUBSECTION_CLASS = 'field sugg subsec group/subsection block min-w-0';
+const SECTION_HEAD_CLASS = 'flex min-w-0 items-center gap-1 text-foreground';
+const SECTION_SUMMARY_CLASS = "flex min-w-0 items-center gap-1 text-foreground cursor-pointer list-none rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden [&::marker]:content-['']";
+const SECTION_CHEVRON_PATH = 'M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z';
+function sectionChevron(sub, still){
+  const cls = sub
+    ? 'size-3.5 flex-none text-muted-foreground transition-transform duration-120 ease-[ease] motion-reduce:transition-none group-open/subsection:rotate-90'
+    : 'size-4 flex-none text-muted-foreground transition-transform duration-120 ease-[ease] motion-reduce:transition-none group-open/section:rotate-90';
+  return '<svg class="' + cls + (still ? ' invisible' : '') + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + SECTION_CHEVRON_PATH + '"></path></svg>';
+}
+function sectionTitle(label, sub){
+  return sub
+    ? '<span data-slot="sheet-subsection-title" class="min-w-0 text-xs leading-normal text-muted-foreground">' + esc(label) + '</span>'
+    : '<h3 data-slot="sheet-section-title" class="m-0 min-w-0 font-heading text-sm leading-normal font-semibold text-inherit">' + esc(label) + '</h3>';
+}
+
 /* A section that is only its title: Title, which is a heading with no fold. */
 function plainSection(label, body){
-  return '<div class="field sugg heading"><span>' + esc(label) + '</span>' + body + '</div>';
+  return '<div data-slot="sheet-section" class="' + SECTION_CLASS + ' heading">' +
+    '<div data-slot="sheet-section-head" class="' + SECTION_HEAD_CLASS + '">' + sectionChevron(false, true) + sectionTitle(label, false) + '</div>' +
+    body + '</div>';
 }
+
 function sideSection(label, key, body, count, sub, action){
   const k = 'sugg:' + key;
   /* A subsection with nothing in it but "None yet." has nothing to fold: no
      caret, always shown, the same heading. It gets its caret and its stored
      state back as soon as it has content (the panel is redrawn on every edit). */
   if (sub && /^<p class="empty">[^]*<\/p>$/.test(body) && !/<p/.test(body.slice(1))) {
-    return '<div class="field sugg subsec nocollapse" data-collapse="' + esc(k) + '"><span>' + esc(label) + '</span>' + body + '</div>';
+    return '<div data-slot="sheet-subsection" class="' + SUBSECTION_CLASS + ' nocollapse" data-collapse="' + esc(k) + '">' +
+      '<div data-slot="sheet-section-head" class="' + SECTION_HEAD_CLASS + '">' + sectionChevron(true, true) + sectionTitle(label, true) + '</div>' +
+      body + '</div>';
   }
-  return (sub ? '' : '<hr class="dsep">') +
-    '<details class="field sugg' + (sub ? ' subsec' : '') + '" data-collapse="' + esc(k) + '"' +
-    (sectionCollapsed(k) ? '' : ' open') + '>' +
-    '<summary>' + esc(label) +
-    (count > 1 ? ' <em class="sublabel">' + count + '</em>' : '') +
-    (action ? '<span class="sumaction">' + action + '</span>' : '') + '</summary>' +
+  return '<details data-slot="' + (sub ? 'sheet-subsection' : 'sheet-section') + '" class="' + (sub ? SUBSECTION_CLASS : SECTION_CLASS) + '"' +
+    ' data-collapse="' + esc(k) + '"' + (sectionCollapsed(k) ? '' : ' open') + '>' +
+    '<summary data-slot="sheet-section-head" class="' + SECTION_SUMMARY_CLASS + '">' + sectionChevron(sub, false) + sectionTitle(label, sub) +
+    (count > 1 ? '<em class="sublabel ml-1.5 flex-none text-xs not-italic text-muted-foreground tabular-nums">' + count + '</em>' : '') +
+    (action ? '<span data-slot="sheet-section-action" class="sumaction ml-auto flex flex-none items-center gap-2 whitespace-nowrap">' + action + '</span>' : '') + '</summary>' +
     body +
     '</details>';
 }

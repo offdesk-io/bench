@@ -25,6 +25,7 @@
 @import "./bridge.css";
 @import "./legacy-looks.css";
 @import "./board-looks.css";
+@import "./drawer-looks.css";
 
 @source "../";
 @source "../../js";

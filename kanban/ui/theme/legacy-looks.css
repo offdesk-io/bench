@@ -96,8 +96,10 @@
     @apply flex w-fit items-center justify-between gap-1.5 rounded-2xl border border-transparent bg-input/50 px-3 py-2 text-sm whitespace-nowrap transition-[color,box-shadow] duration-200 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 h-8 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40;
   }
   /* Textarea, without flex, field-sizing-content and resize-none: the board's
-     text boxes size and resize themselves, and that is behavior, not look. */
-  .field textarea {
+     text boxes size and resize themselves, and that is behavior, not look.
+     The drawer's Description reads as the textarea it turns into on a click. */
+  .field textarea,
+  .field .repdoc {
     @apply min-h-16 w-full rounded-2xl border border-transparent bg-input/50 px-2.5 py-2 text-base transition-[color,box-shadow] duration-200 outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40;
   }
 
@@ -123,12 +125,12 @@
     background-color: transparent;
     border-color: var(--border);
   }
-  :where(.theme-offdesk) :is(.field input[type="text"], .bkrow input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea) {
+  :where(.theme-offdesk) :is(.field input[type="text"], .bkrow input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea, .field .repdoc) {
     background-color: var(--card);
     border: 1px solid var(--field-line);
     border-radius: 0;
   }
-  :where(.theme-1984) :is(.field input[type="text"], .bkrow input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea) {
+  :where(.theme-1984) :is(.field input[type="text"], .bkrow input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea, .field .repdoc) {
     background-color: #000000;
     border-color: var(--edge);
   }
@@ -150,12 +152,6 @@
     background-color: revert-layer;
     border-color: revert-layer;
     color: revert-layer;
-  }
-  aside .dhead .btn {
-    height: revert-layer;
-    padding: revert-layer;
-    font-size: revert-layer;
-    font-weight: revert-layer;
   }
   .tenon-column__head .coledit {
     width: revert-layer;

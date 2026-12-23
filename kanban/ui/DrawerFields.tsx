@@ -12,6 +12,9 @@ import {
   StepSlider, TagChip, TagChipAdd, Calendar, DateButton, Dropdown, DragHandle, useReorder,
   type Step, type DropdownOption,
 } from '@tiagopedras/tenon'
+import { RiArrowRightSLine, RiCloseLine } from '@remixicon/react'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import { InlineMd } from './InlineMd'
 
 export interface StepFieldProps {
@@ -260,7 +263,7 @@ export function SubRows(p: SubRowsProps) {
   })
   return (
     <div
-      className="substeps"
+      className="substeps flex flex-col"
       id="f-subs"
       onDragStart={() => p.onDragState(true)}
       onDragEnd={() => p.onDragState(false)}
@@ -271,9 +274,16 @@ export function SubRows(p: SubRowsProps) {
         const guard = (e: { target: EventTarget }) =>
           (e.target as HTMLElement).closest('input, button, a, [data-tenon-grip], .subedit')
         return (
+          /* A row of a sheet's list, as Binder draws a contact under People:
+             no box of its own, a quiet fill on hover, its delete showing then. */
           <div
             key={s.line}
-            className={'sub' + (s.done ? ' checked' : '') + (s.opens ? ' opens' : '')}
+            data-slot="sub-row"
+            className={cn(
+              'sub group/sub flex min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-sm text-foreground hover:bg-muted',
+              'outline-none focus-visible:ring-3 focus-visible:ring-ring/30',
+              s.done && 'checked', s.opens && 'opens cursor-pointer',
+            )}
             data-line={s.line}
             data-sub={s.stableId || undefined}
             role={s.opens ? 'button' : undefined}
@@ -290,6 +300,7 @@ export function SubRows(p: SubRowsProps) {
             {!p.locked && <DragHandle {...it.handleProps} />}
             <input
               type="checkbox"
+              className="mt-0.5 size-4 flex-none accent-primary"
               data-line={s.line}
               checked={s.done}
               disabled={p.locked}
@@ -299,7 +310,7 @@ export function SubRows(p: SubRowsProps) {
             {p.editLine === s.line
               ? <SubEdit line={s.line} text={p.editText} chain={p.chain} onDone={p.onEditDone} />
               : (
-                <span className="subtext" data-line={s.line}>
+                <span className="subtext min-w-0 flex-1" data-line={s.line}>
                   <InlineMd text={s.title} />
                   {s.due && <em className={'mini ' + s.due.cls}>{s.due.label}</em>}
                   {s.status && <em className={'substatus ' + s.status.tone}>{s.status.label}</em>}
@@ -307,10 +318,13 @@ export function SubRows(p: SubRowsProps) {
                 </span>
               )}
             {!p.locked && (
-              <button type="button" className="subdel" data-line={s.line} title="Delete this subtask"
-                onClick={e => { e.stopPropagation(); p.onDelete(s.line) }}>×</button>
+              <Button
+                variant="ghost" size="icon-xs" data-line={s.line} title="Delete this subtask" aria-label="Delete this subtask"
+                className="subdel -my-0.5 text-muted-foreground opacity-0 group-hover/sub:opacity-100 focus-visible:opacity-100 hover:text-destructive"
+                onClick={e => { e.stopPropagation(); p.onDelete(s.line) }}
+              ><RiCloseLine /></Button>
             )}
-            {s.opens && <span className="subchev" aria-hidden="true">›</span>}
+            {s.opens && <RiArrowRightSLine aria-hidden="true" className="subchev size-4 flex-none text-muted-foreground group-hover/sub:text-foreground" />}
           </div>
         )
       })}

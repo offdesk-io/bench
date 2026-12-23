@@ -121,20 +121,23 @@ try {
     return ['details', 'sugg:subtasks'].every(k => top(k) && same(top(k), out)) &&
       !!top('sugg:subtasks').querySelector('#f-subs-host');
   })()`))
-  check('Title is the one heading that does not fold: white, same type as Outputs, no caret, no <details>', await evalJS(`(() => {
+  // Binder's SheetSection that does not fold: the chevron keeps its room, unseen.
+  check('Title is the one heading that does not fold: same type as Outputs, no visible caret, no <details>', await evalJS(`(() => {
     const t = document.querySelector('.dcol-main > div.field.sugg.heading'), o = document.querySelector('.dcol-side > details[data-collapse="sugg:outputs"] > summary');
     if (!t || t.closest('details') || t.querySelector('summary') || !t.querySelector('#f-title')) return false;
-    const a = getComputedStyle(t.querySelector(':scope > span')), b = getComputedStyle(o);
+    const caret = t.querySelector('[data-slot=sheet-section-head] > svg');
+    if (!caret || getComputedStyle(caret).visibility !== 'hidden') return false;
+    const a = getComputedStyle(t.querySelector('[data-slot=sheet-section-title]')), b = getComputedStyle(o.querySelector('[data-slot=sheet-section-title]'));
     return a.fontSize === b.fontSize && a.fontWeight === b.fontWeight && a.color === b.color && a.textTransform === b.textTransform;
   })()`))
   check('an empty subsection (None yet.) has no caret and no fold, and stays open', await evalJS(`(() => {
     const e = document.querySelector('.dcol-side [data-collapse="sugg:Message suggestions"]');
     return !!e && e.tagName === 'DIV' && !e.querySelector('summary') && e.querySelector('.empty').textContent === 'None yet.' &&
-      e.querySelector(':scope > span').textContent === 'Message suggestions' && !e.closest('details:not([open])');
+      e.querySelector('[data-slot=sheet-subsection-title]').textContent === 'Message suggestions' && !e.closest('details:not([open])');
   })()`))
-  // The text's left edge, whatever the heading is: the summary's text node or the plain heading's.
+  // The text's left edge, whatever the heading is: the title in a section's head, folding or not.
   const textLeft = sel => evalJS(`(() => {
-    const h = document.querySelector('${sel}'); const n = [...(h.matches('summary') ? h : h.querySelector(':scope > span')).childNodes].find(c => c.nodeType === 3 && c.textContent.trim());
+    const h = document.querySelector('${sel}'); const n = [...h.querySelector('[data-slot$=section-title]').childNodes].find(c => c.nodeType === 3 && c.textContent.trim());
     const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().left * 10) / 10;
   })()`)
   /* The drawer slides in over a transition, and a first frame that comes late leaves it
