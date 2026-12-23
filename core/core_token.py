@@ -16,9 +16,9 @@ vectors in core/test_core_token.py are the core's own.
 
 Who a token names, as the core sends it:
 
-    sub ana@example.com, agent pa            the PA, acting for Ana
-    sub ana@example.com, agent routine:r1    one of Ana's routines, as Ana
-    sub ana@example.com, agent helper        Ana's own agent, as Ana
+    sub amy@example.com, agent pa            the PA, acting for Amy
+    sub amy@example.com, agent routine:r1    one of Amy's routines, as Amy
+    sub amy@example.com, agent helper        Amy's own agent, as Amy
     sub agent:digest,    agent digest        an agent of the team
 
 A person sees the boards access.json lets them see, as a signed-in visitor
@@ -33,7 +33,7 @@ last signed in to Bench with are never used for a token. An agent of the team
 sees only boards whose access.json lists it under `agents`.
 What a request asks for is recorded as `by`: the person when the PA acts,
 `agent:<name>` for an agent of the team, and `<email> via <agent>` otherwise
-(`ana@example.com via routine:r1`), the way Binder records it.
+(`amy@example.com via routine:r1`), the way Binder records it.
 """
 
 import base64

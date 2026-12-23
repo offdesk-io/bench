@@ -812,7 +812,7 @@ def credit_agents(ds, entries, text):
 def credit_core(ds, entries):
     """Notes the cards the Offdesk core's requests change: the task an add
     made, by its new id, written as created by whoever the request acted for
-    and logged under who asked (`ana@example.com via routine:r1`). A change
+    and logged under who asked (`amy@example.com via routine:r1`). A change
     to a task already there (an entry with `op`) credits that task, named in
     `task`, as changed by them."""
     now = time.time()
@@ -4744,7 +4744,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # in a first save is the signer's, whatever the tab wrote on it.
         # A card an agent's request changed goes under the agent (take_credits).
         # Signed in, an assignee is a board person's email, but the PA and
-        # anyone typing hand over by name: `[to:: Jerome]`. A name on a line
+        # anyone typing hand over by name: `[to:: Joel]`. A name on a line
         # this save adds or changes becomes the one person on the board it
         # means; a name meaning nobody or more than one refuses the whole save,
         # naming the line and who it could be, rather than store a name no

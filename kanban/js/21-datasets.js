@@ -186,7 +186,7 @@ function personFullName(email){
   const known = (state.boardPeople || []).find(p => p.email === email);
   return cleanPersonName(own || (known && known.name) || state.authorNames[email] || '');
 }
-/* First name and last initial, "Jérôme D.", the way the owner's own notes
+/* First name and last initial, "Joël D.", the way the owner's own notes
    write a person; a one-word name as it is. */
 function shortName(full){
   const words = cleanPersonName(full).split(' ').filter(Boolean);
@@ -196,7 +196,7 @@ function shortName(full){
 /* How a person shows in words, anywhere: their short name, or the part of
    their email before the @ when they have none. Two people the board knows
    who come out the same get that part of the email in brackets as well, so
-   "Ana S. (ana)" and "Ana S. (ana.sousa)" stay two people. Something that is
+   "Amy S. (amy)" and "Amy S. (amy.sousa)" stay two people. Something that is
    not an email (an agent, pa, the Mac owner in the log) is its own name. */
 function personName(email){
   if (!email) return '';
@@ -233,7 +233,7 @@ async function loadBoardPeople(){
   } catch (err) { state.boardPeople = []; }
   if (state.doc) refreshView();
 }
-/* The card's short form, "by Jerome" or "edited by Ana", and the long one
+/* The card's short form, "by Joel" or "edited by Amy", and the long one
    for the task panel and the card's tooltip. '' with neither tag. */
 function authorShort(t){
   if (t.editedBy && t.editedBy !== t.createdBy) return 'edited by ' + personName(t.editedBy);
@@ -255,7 +255,7 @@ function namesMe(to){
 }
 function forMe(t){ return namesMe(t.to) || subSteps(t).some(s => namesMe(s.to)); }
 
-/* Names, and "Jerome edited 2 min ago" for the newest change by somebody
+/* Names, and "Joel edited 2 min ago" for the newest change by somebody
    other than whoever is asking. Called when the list loads, when the watcher
    brings in a change, and after a save the server merged. */
 async function loadActivity(){

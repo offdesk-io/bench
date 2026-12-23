@@ -14,7 +14,7 @@ READS = {"boards", "tasks", "task", "meeting"}
 WRITES = {"add", "tick", "edit", "note", "agenda", "add_sub", "edit_sub"}
 
 
-async def call(server, name, args, sub="ana@example.com", **kw):
+async def call(server, name, args, sub="amy@example.com", **kw):
     async with Client(server) as c:
         return await c.call_tool(name, args, meta=meta(sub, **kw) if sub else None)
 
@@ -43,7 +43,7 @@ async def test_the_tools_and_their_annotations(server):
 
 
 async def test_the_token_is_passed_through_with_x_board(server, seen, board):
-    tok = token("ana@example.com", "routine:r1")
+    tok = token("amy@example.com", "routine:r1")
     async with Client(server) as c:
         r = await c.call_tool("boards", {}, meta={"offdesk/token": tok})
     assert not r.is_error
@@ -117,8 +117,8 @@ async def test_task(server, board):
     assert out.splitlines()[0] == "Send the deck (aaaaaa), on work: Work, Doing"
     assert "Due: 2026-12-01" in out and "Links: binder:org/acme-studio, calls:call/x-1" in out
     assert "- Background in the shared folder." in out
-    assert "- [ ] s00001 Draft it, for ana@example.com" in out
-    assert "- [x] s00003 Book the room, for ana@example.com" in out
+    assert "- [ ] s00001 Draft it, for amy@example.com" in out
+    assert "- [x] s00003 Book the room, for amy@example.com" in out
     missing = await call(server, "task", {"board": "work", "id": "zzzzzz"})
     assert missing.is_error and "no task with id zzzzzz" in text(missing)
 
@@ -132,7 +132,7 @@ async def test_add_is_queued_and_todo_is_not_written(server, board):
     (entry,) = queue(board, "add-queue.json")
     assert out == ('Queued "Call Acme back" for Work, Backlog on work (id %s). It appears on the board when the '
                    'board next loads.' % entry["id"])
-    assert entry["by"] == "ana@example.com via routine:r1" and entry["refs"] == ["binder:org/acme-studio"]
+    assert entry["by"] == "amy@example.com via routine:r1" and entry["refs"] == ["binder:org/acme-studio"]
     assert open(os.path.join(board, "todo.md")).read() == TODO
 
 
@@ -153,7 +153,7 @@ async def test_tick_only_what_is_assigned_to_whoever_the_core_acts_for(server, b
     assert not r.is_error
     assert text(r) == ('Queued a tick of s00001 on "Send the deck". It is applied when the board next loads.')
     (entry,) = queue(board, "tick-queue.json")
-    assert entry["as"] == "ana@example.com" and entry["by"] == "ana@example.com via routine:r1"
+    assert entry["as"] == "amy@example.com" and entry["by"] == "amy@example.com via routine:r1"
     r = await call(server, "tick", {"board": "work", "sub": "s00002"})
     assert r.is_error and "assigned to rui@example.com" in text(r)
     r = await call(server, "tick", {"board": "work", "sub": "s00003"})
@@ -181,8 +181,8 @@ async def test_a_persons_pa_changes_any_task_as_them(server, board):
     assert not r.is_error and text(r).startswith('Queued deleting "Order badges"')
     q = queue(board, "add-queue.json")
     assert [e["op"] for e in q] == ["agenda", "edit", "sub_edit", "sub", "note", "delete"]
-    assert q[0]["task"] == "aaaaaa" and q[0]["as"] == "ana@example.com" and q[0]["by"] == "ana@example.com"
-    assert q[2]["by"] == "ana@example.com via local:laptop" and q[2]["sub"] == "s00002"
+    assert q[0]["task"] == "aaaaaa" and q[0]["as"] == "amy@example.com" and q[0]["by"] == "amy@example.com"
+    assert q[2]["by"] == "amy@example.com via local:laptop" and q[2]["sub"] == "s00002"
     assert open(os.path.join(board, "todo.md")).read() == TODO
 
 
@@ -212,7 +212,7 @@ MEETING = """
     - Budget
   - Previous agenda (2026-12-08):
     - Old topic
-  - [ ] Prep [to:: ana@example.com] `id:s00009`
+  - [ ] Prep [to:: amy@example.com] `id:s00009`
 """
 
 

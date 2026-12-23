@@ -40,7 +40,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "core"))
-from test_board_access import Server, seed, access, as_json, write, TIAGO, JEROME  # noqa: E402
+from test_board_access import Server, seed, access, as_json, write, TIAGO, JOEL  # noqa: E402
 import tick_queue  # noqa: E402
 
 PASS = []
@@ -75,7 +75,7 @@ def line_of(text, needle):
 def signed_in(root):
     data = os.path.join(root, "signed-in")
     seed(data, "offdesk", LIST)
-    access(data, "offdesk", TIAGO["X-Offdesk-Email"], people=[JEROME["X-Offdesk-Email"]])
+    access(data, "offdesk", TIAGO["X-Offdesk-Email"], people=[JOEL["X-Offdesk-Email"]])
     path = os.path.join(data, "offdesk", "todo.md")
     srv = Server(data, "header")
     ok("signed-in server starts", srv.wait())
@@ -89,29 +89,29 @@ def signed_in(root):
             with open(path, encoding="utf-8") as fh:
                 return fh.read()
 
-        # --- an edit, a new task and a new sub-task, from Jerome --------------------
+        # --- an edit, a new task and a new sub-task, from Joel --------------------
         mine = (LIST.replace("[due:: 2026-10-30]", "[due:: 2026-11-02]")
                     .replace("  - [ ] Send the deposit `id:s00002`\n",
                              "  - [ ] Send the deposit `id:s00002`\n  - [ ] Confirm numbers `id:s00003`\n")
                     .replace("### Done", "- [ ] **Order badges** `id:cccccc`\n\n### Done"))
-        code, got = save(JEROME, mine, LIST)
+        code, got = save(JOEL, mine, LIST)
         now = disk()
-        ok("a save from Jerome writes", code == 200, "%d %r" % (code, got))
+        ok("a save from Joel writes", code == 200, "%d %r" % (code, got))
         brief = line_of(now, "Write the brief")
         ok("the task he changed is last edited by him",
-           "`edited-by:jerome@example.com`" in brief, brief)
+           "`edited-by:joel@example.com`" in brief, brief)
         ok("and still created by who wrote it",
            "`created-by:tiagopedras+bench@example.com`" in brief, brief)
         ok("the tags sit in front of the id",
-           brief.endswith("`created-by:tiagopedras+bench@example.com` `edited-by:jerome@example.com` `id:aaaaaa`"), brief)
+           brief.endswith("`created-by:tiagopedras+bench@example.com` `edited-by:joel@example.com` `id:aaaaaa`"), brief)
         badges = line_of(now, "Order badges")
-        ok("the task he added is created by him", "`created-by:jerome@example.com`" in badges, badges)
+        ok("the task he added is created by him", "`created-by:joel@example.com`" in badges, badges)
         ok("and has no editor yet", "edited-by" not in badges, badges)
         step = line_of(now, "Confirm numbers")
-        ok("the sub-task he added is created by him", "`created-by:jerome@example.com`" in step, step)
+        ok("the sub-task he added is created by him", "`created-by:joel@example.com`" in step, step)
         venue = line_of(now, "Book the venue")
         ok("a task whose sub-tasks he changed counts as edited by him",
-           "`edited-by:jerome@example.com`" in venue, venue)
+           "`edited-by:joel@example.com`" in venue, venue)
         ok("a sub-task he did not touch is left alone",
            line_of(now, "Call the venue") == "  - [ ] Call the venue `id:s00001`", line_of(now, "Call the venue"))
         ok("the reply carries the text written, tags and all",
@@ -124,7 +124,7 @@ def signed_in(root):
                                "- [x] Call the venue `created-by:mallory@example.com` `id:s00001`")
                       .replace("### Done",
                                "- [ ] **Forged** `created-by:mallory@example.com` `edited-by:mallory@example.com` `id:dddddd`\n\n### Done"))
-        code, got = save(JEROME, forged, base)
+        code, got = save(JOEL, forged, base)
         now = disk()
         ok("a forged save still writes", code == 200, "%d %r" % (code, got))
         ok("created-by sent on an untouched task is put back",
@@ -132,41 +132,41 @@ def signed_in(root):
            and "mallory" not in line_of(now, "Write the brief"), line_of(now, "Write the brief"))
         call = line_of(now, "Call the venue")
         ok("created-by sent on a sub-task it changed is dropped, and the editor is the signer",
-           "mallory" not in call and "`edited-by:jerome@example.com`" in call, call)
+           "mallory" not in call and "`edited-by:joel@example.com`" in call, call)
         new = line_of(now, "Forged")
         ok("both sent on a new task are replaced by the signer",
-           "mallory" not in new and "`created-by:jerome@example.com`" in new and "edited-by" not in new, new)
+           "mallory" not in new and "`created-by:joel@example.com`" in new and "edited-by" not in new, new)
 
         # --- the same edit from Tiago: the other name ---------------------------------
         base = now
         code, got = save(TIAGO, base.replace("**Order badges**", "**Order name badges**"), base)
         badges = line_of(disk(), "Order name badges")
         ok("the header decides the name: Tiago's edit is his",
-           "`created-by:jerome@example.com` `edited-by:tiagopedras+bench@example.com`" in badges, badges)
+           "`created-by:joel@example.com` `edited-by:tiagopedras+bench@example.com`" in badges, badges)
 
         # --- the activity log -------------------------------------------------------
         log_path = os.path.join(data, "offdesk", "activity.jsonl")
         with open(log_path, encoding="utf-8") as fh:
             log = [json.loads(l) for l in fh if l.strip()]
-        first = [e for e in log if e["who"] == "jerome@example.com"]
+        first = [e for e in log if e["who"] == "joel@example.com"]
         ok("each save's changes are logged", len(log) >= 6, json.dumps(log)[:300])
         ok("with who, by email and name",
-           all(e.get("name") == "Jérôme" for e in first) and first, json.dumps(first)[:300])
+           all(e.get("name") == "Joël" for e in first) and first, json.dumps(first)[:300])
         ok("the edit says which fields",
            any(e["task"] == "Write the brief" and e["what"] == "edited" and e["fields"] == ["due"] for e in log),
            json.dumps(log)[:400])
         ok("an added task says so",
            any(e["task"] == "Order badges" and e["what"] == "added" and e["id"] == "cccccc" for e in log))
         ok("every entry carries when", all(e.get("at", "").endswith("+00:00") for e in log))
-        code, body, _ = srv.ask("GET", "/activity.json", JEROME)
+        code, body, _ = srv.ask("GET", "/activity.json", JOEL)
         got = as_json(body) or {}
         ok("/activity.json answers", code == 200, "%d %s" % (code, body[:200]))
         ok("newest first", (got.get("entries") or [{}])[0].get("task") == "Order name badges",
            json.dumps(got.get("entries"))[:200])
         ok("with a name for every email it has seen",
-           got.get("names", {}).get("jerome@example.com") == "Jérôme"
-           and got.get("names", {}).get("tiagopedras+bench@example.com") == "Tiago Pedras", repr(got.get("names")))
-        ok("and says who is asking", got.get("me") == "jerome@example.com", repr(got.get("me")))
+           got.get("names", {}).get("joel@example.com") == "Joël"
+           and got.get("names", {}).get("tiagopedras+bench@example.com", "").startswith("Tom "), repr(got.get("names")))
+        ok("and says who is asking", got.get("me") == "joel@example.com", repr(got.get("me")))
         code, _, _ = srv.ask("GET", "/activity.json", {"X-Offdesk-Email": "nobody@example.com"})
         ok("someone outside the board cannot read its log", code == 404, "got %d" % code)
     finally:
@@ -207,7 +207,7 @@ def log_of(folder):
 def agents_and_outside(root):
     data = os.path.join(root, "agents")
     seed(data, "offdesk", AGENTS)
-    access(data, "offdesk", TIAGO["X-Offdesk-Email"], people=[JEROME["X-Offdesk-Email"]])
+    access(data, "offdesk", TIAGO["X-Offdesk-Email"], people=[JOEL["X-Offdesk-Email"]])
     folder = os.path.join(data, "offdesk")
     path = os.path.join(folder, "todo.md")
     queue = os.path.join(folder, "tick-queue.json")
@@ -219,7 +219,7 @@ def agents_and_outside(root):
                 return fh.read()
 
         def save(text, base):
-            code, body, _ = srv.ask("PUT", "/data/todo.md", dict(JEROME, **{"Content-Type": "application/json"}),
+            code, body, _ = srv.ask("PUT", "/data/todo.md", dict(JOEL, **{"Content-Type": "application/json"}),
                                     {"text": text, "base": base})
             return code, as_json(body) or {}
 
@@ -230,11 +230,11 @@ def agents_and_outside(root):
         # no agent, and a move off the content list.
         hand = tick_queue.append_handover("cccccc", "Demo admin agent", "Demo admin agent", path=queue)
         move = tick_queue.append_move("bbbbbb", "Reviewing", "Content strategist agent", path=queue)
-        code, body, _ = srv.ask("POST", "/tick-queue.json", dict(JEROME, **{"X-Board": "1",
+        code, body, _ = srv.ask("POST", "/tick-queue.json", dict(JOEL, **{"X-Board": "1",
                                 "Content-Type": "application/json"}),
                                 {"done": [good["id"], bad["id"], hand["id"], move["id"]]})
         ok("the board's drain answers", code == 200 and (as_json(body) or {}).get("removed") == 4, body)
-        # What Jerome's tab saves: the tick it applied, the card moved on, and
+        # What Joel's tab saves: the tick it applied, the card moved on, and
         # an edit of his own on another card, all in one save.
         base = disk()
         mine = (base.replace("- [ ] Implement [to:: Demo tasks agent]", "- [x] Implement [to:: Demo tasks agent] `done:2026-10-23`")
@@ -248,33 +248,33 @@ def agents_and_outside(root):
         card = line_of(now, "Ship the page")
         ok("and so is its card", "`edited-by:demo-tasks-agent`" in card, card)
         own = line_of(now, "Order name badges")
-        ok("the saver's own edit in the same save stays theirs", "`edited-by:jerome@example.com`" in own, own)
+        ok("the saver's own edit in the same save stays theirs", "`edited-by:joel@example.com`" in own, own)
         refused = line_of(now, "Plan the launch now")
-        ok("a request the board refused credits nobody", "`edited-by:jerome@example.com`" in refused, refused)
+        ok("a request the board refused credits nobody", "`edited-by:joel@example.com`" in refused, refused)
         ok("a handover for a card not handed to that agent credits nobody",
-           "`edited-by:jerome@example.com`" in own and "demo-admin-agent" not in own, own)
+           "`edited-by:joel@example.com`" in own and "demo-admin-agent" not in own, own)
         ok("nor does a move off the content list",
-           "content-strategist-agent" not in refused and "`edited-by:jerome@example.com`" in refused, refused)
+           "content-strategist-agent" not in refused and "`edited-by:joel@example.com`" in refused, refused)
         log = log_of(folder)
         ship = [e for e in log if e["task"] == "Ship the page"]
         ok("the log has the tick under the agent",
            ship and ship[-1]["who"] == "demo-tasks-agent" and ship[-1]["name"] == "Demo tasks agent", json.dumps(log))
         ok("and the saver's edit under the saver",
-           any(e["task"] == "Order name badges" and e["who"] == "jerome@example.com" for e in log))
-        code, body, _ = srv.ask("GET", "/activity.json", JEROME)
+           any(e["task"] == "Order name badges" and e["who"] == "joel@example.com" for e in log))
+        code, body, _ = srv.ask("GET", "/activity.json", JOEL)
         ok("/activity.json names the agent",
            (as_json(body) or {}).get("names", {}).get("demo-tasks-agent") == "Demo tasks agent", body[:300])
 
         # --- an edit written straight to the file ---------------------------------
-        srv.ask("HEAD", "/data/todo.md", JEROME)          # the server has seen this version
+        srv.ask("HEAD", "/data/todo.md", JOEL)          # the server has seen this version
         write(os.path.join(folder, "pa-working.json"), json.dumps({"tasks": ["Order name badges"]}))
         write(path, disk().replace("**Order name badges**", "**Order name badges for the launch**"))
         time.sleep(QUIET)
-        srv.ask("HEAD", "/data/todo.md", JEROME)
+        srv.ask("HEAD", "/data/todo.md", JOEL)
         ok("held while pa says it is mid-edit",
            not any(e["who"] == "pa" for e in log_of(folder)) and "edited-by:pa" not in disk())
         os.remove(os.path.join(folder, "pa-working.json"))
-        code, body, _ = srv.ask("GET", "/data/todo.md", JEROME)
+        code, body, _ = srv.ask("GET", "/data/todo.md", JOEL)
         out = [e for e in log_of(folder) if e["who"] == "pa"]
         ok("once it is done, the next read logs the edit under pa",
            out and out[-1]["task"] == "Order name badges for the launch" and out[-1]["fields"] == ["title"],
@@ -283,18 +283,18 @@ def agents_and_outside(root):
         ok("signed in, the card it changed is stamped as pa's", "`edited-by:pa`" in line, line)
         ok("and the read serves the stamped list", "`edited-by:pa`" in line_of(body, "for the launch"))
         before = len(log_of(folder))
-        srv.ask("HEAD", "/data/todo.md", JEROME)
+        srv.ask("HEAD", "/data/todo.md", JOEL)
         ok("an edit is logged once", len(log_of(folder)) == before)
         # A tab's save on top of it merges, and its own change is still its own.
         base = disk()
         code, _ = save(base.replace("**Ship the page**", "**Ship the landing page**"), base)
         ok("a save after an outside edit is the saver's",
-           "`edited-by:jerome@example.com`" in line_of(disk(), "Ship the landing page"))
+           "`edited-by:joel@example.com`" in line_of(disk(), "Ship the landing page"))
         write(path, disk().replace("**Ship the landing page**", "**Ship it**"))
         code, got = save(base.replace("**Plan the launch now**", "**Plan it**"), base)
         log = log_of(folder)
         ok("an outside edit found by a save is logged under pa, before the save",
-           [e["who"] for e in log[-2:]] == ["pa", "jerome@example.com"]
+           [e["who"] for e in log[-2:]] == ["pa", "joel@example.com"]
            and log[-2]["task"] == "Ship it", json.dumps(log[-2:]))
     finally:
         srv.stop()

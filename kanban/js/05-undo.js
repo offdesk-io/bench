@@ -98,7 +98,7 @@ function autoStatus(msg){
   paintStatusAgo();
 }
 /* Something that happened at `at` rather than just now, read as one phrase:
-   "Jerome edited 2 min ago". */
+   "Joel edited 2 min ago". */
 function autoStatusAt(msg, at){
   statusAgo = { at, msg, painted: null, sep: ' ' };
   paintStatusAgo();

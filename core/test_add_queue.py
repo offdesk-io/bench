@@ -32,9 +32,9 @@ def main():
         ok("no file is an empty queue", add_queue.read(path) == [])
         now = dt.datetime(2026, 11, 26, 9, 30, 5, 123)
         e = add_queue.append({"title": "Send the deck", "column": "To do", "bucket": "Work", "due": "2026-12-01",
-                              "refs": ["binder:org/acme-ltd"]}, by="ana@example.com via routine:r1",
+                              "refs": ["binder:org/acme-ltd"]}, by="amy@example.com via routine:r1",
                              taken={"aaaaaa"}, path=path, now=now)
-        ok("an entry has its id, who and when", len(e["id"]) == 6 and e["by"] == "ana@example.com via routine:r1"
+        ok("an entry has its id, who and when", len(e["id"]) == 6 and e["by"] == "amy@example.com via routine:r1"
            and e["at"] == "2026-11-26T09:30:05", e)
         ok("and what was asked for", e["title"] == "Send the deck" and e["column"] == "To do"
            and e["bucket"] == "Work" and e["due"] == "2026-12-01" and e["refs"] == ["binder:org/acme-ltd"], e)
@@ -68,27 +68,27 @@ def main():
         os.remove(path)
         ok("a hundred may wait", add_queue.MAX_WAITING == 100)
         for i in range(100):
-            add_queue.append({"title": "T%d" % i, "column": "To do", "bucket": "Work"}, "ana@example.com", path=path)
+            add_queue.append({"title": "T%d" % i, "column": "To do", "bucket": "Work"}, "amy@example.com", path=path)
         try:
-            add_queue.append({"title": "one more", "column": "To do", "bucket": "Work"}, "ana@example.com", path=path)
+            add_queue.append({"title": "one more", "column": "To do", "bucket": "Work"}, "amy@example.com", path=path)
             ok("the hundred and first is refused", False)
         except add_queue.QueueFull:
             ok("the hundred and first is refused", len(add_queue.read(path)) == 100)
         first = add_queue.read(path)[0]["id"]
         add_queue.refuse({first: "gone"}, path, now=dt.datetime(2026, 11, 1, 9, 0))
         ok("a refused entry says when", add_queue.read(path)[0].get("refused_at") == "2026-11-01T09:00:00")
-        e = add_queue.append({"title": "room again", "column": "To do", "bucket": "Work"}, "ana@example.com",
+        e = add_queue.append({"title": "room again", "column": "To do", "bucket": "Work"}, "amy@example.com",
                              path=path, now=dt.datetime(2026, 11, 20, 9, 0))
         ok("a refused entry frees its place", e["title"] == "room again" and len(add_queue.read(path)) == 101)
         add_queue.remove([e["id"]], path)
-        add_queue.append({"title": "later", "column": "To do", "bucket": "Work"}, "ana@example.com",
+        add_queue.append({"title": "later", "column": "To do", "bucket": "Work"}, "amy@example.com",
                          path=path, now=dt.datetime(2026, 12, 1, 9, 1))
         ok("refused entries are pruned thirty days after they were refused",
            first not in [x["id"] for x in add_queue.read(path)], len(add_queue.read(path)))
 
         os.remove(path)
         threads = [threading.Thread(target=add_queue.append, args=({"title": "T%d" % i, "column": "To do",
-                                                                     "bucket": "Work"}, "ana@example.com"),
+                                                                     "bucket": "Work"}, "amy@example.com"),
                                     kwargs={"taken": set(), "path": path}) for i in range(20)]
         for t in threads:
             t.start()

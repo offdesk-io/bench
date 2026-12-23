@@ -48,10 +48,10 @@ def ok(label, cond, detail=""):
                                     (label + (" — " + detail if detail else "")))
 
 
-JEROME = {"email": "jerome@example.com", "name": "Jérôme", "teams": []}
+JOEL = {"email": "joel@example.com", "name": "Joël", "teams": []}
 
 
-SIGNED = {"X-Offdesk-Email": JEROME["email"], "X-Offdesk-Name": "J%C3%A9r%C3%B4me"}
+SIGNED = {"X-Offdesk-Email": JOEL["email"], "X-Offdesk-Name": "Jo%C3%ABl"}
 
 
 def put(base, body):
@@ -76,8 +76,8 @@ def first_save(base, folder):
         text = fh.read()
     ok("no forged author survives it", "mallory" not in text, text)
     ok("the task is created by whoever signed in",
-       "**Claimed** `created-by:jerome@example.com` `id:aaaaaa`" in text, text)
-    ok("and so is its sub-task", "A step `created-by:jerome@example.com` `id:s00001`" in text, text)
+       "**Claimed** `created-by:joel@example.com` `id:aaaaaa`" in text, text)
+    ok("and so is its sub-task", "A step `created-by:joel@example.com` `id:s00001`" in text, text)
 
 
 def tick_lock(base, folder):
@@ -183,7 +183,7 @@ def main():
     os.makedirs(folder)
     server.dataset_dir = lambda name=None: folder
     server.current_dataset = lambda: "fresh"
-    server.requester = lambda: JEROME
+    server.requester = lambda: JOEL
     server.AUTH = "header"
     httpd = server.BoardHTTPServer(("127.0.0.1", 0), server.Handler)
     base = "http://127.0.0.1:%d" % httpd.server_address[1]

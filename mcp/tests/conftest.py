@@ -37,9 +37,9 @@ TODO = """# To-do
 
 - [ ] **Send the deck** [impact:: high] [effort:: S] [due:: 2026-12-01] [lead:: acme-studio] [ref:: calls:call/x-1] `id:aaaaaa`
   - Background in the shared folder.
-  - [ ] Draft it [to:: ana@example.com] `id:s00001`
+  - [ ] Draft it [to:: amy@example.com] `id:s00001`
   - [ ] Check it [to:: rui@example.com] `id:s00002`
-  - [x] Book the room [to:: ana@example.com] `done:2026-11-20` `id:s00003`
+  - [x] Book the room [to:: amy@example.com] `done:2026-11-20` `id:s00003`
 
 ### To do
 
@@ -63,13 +63,13 @@ def b64(b: bytes) -> str:
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
-def token(sub: str = "ana@example.com", agent: str = "pa", exp=None, key: bytes = KEY) -> str:
+def token(sub: str = "amy@example.com", agent: str = "pa", exp=None, key: bytes = KEY) -> str:
     body = b64(json.dumps({"sub": sub, "agent": agent, "exp": exp or int(time.time()) + 300},
                           separators=(",", ":")).encode())
     return body + "." + b64(hmac.new(key, body.encode(), hashlib.sha256).digest())
 
 
-def meta(sub: str = "ana@example.com", **kw):
+def meta(sub: str = "amy@example.com", **kw):
     return {"offdesk/token": token(sub, **kw)}
 
 
@@ -126,14 +126,14 @@ def bench():
 
 @pytest.fixture
 def board(bench):
-    """The `work` board, fresh for each test, that Ana and the digest agent may see."""
+    """The `work` board, fresh for each test, that Amy and the digest agent may see."""
     folder = os.path.join(bench["data"], "work")
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(os.path.join(folder, "backups"))
     with open(os.path.join(folder, "todo.md"), "w", encoding="utf-8") as fh:
         fh.write(TODO)
     with open(os.path.join(folder, "access.json"), "w", encoding="utf-8") as fh:
-        json.dump({"owner": "owner@example.com", "people": ["ana@example.com"], "teams": [],
+        json.dump({"owner": "owner@example.com", "people": ["amy@example.com"], "teams": [],
                    "agents": ["digest"]}, fh)
     return folder
 

@@ -50,9 +50,9 @@ PASS = []
 FAIL = []
 
 TIAGO = {"X-Offdesk-Email": "tiagopedras+bench@example.com",
-         "X-Offdesk-Name": "Tiago%20Pedras", "X-Offdesk-Teams": "offdesk"}
-JEROME = {"X-Offdesk-Email": "jerome@example.com",
-          "X-Offdesk-Name": "J%C3%A9r%C3%B4me", "X-Offdesk-Teams": "offdesk,other"}
+         "X-Offdesk-Name": "Tom%20Parker", "X-Offdesk-Teams": "offdesk"}
+JOEL = {"X-Offdesk-Email": "joel@example.com",
+          "X-Offdesk-Name": "Jo%C3%ABl", "X-Offdesk-Teams": "offdesk,other"}
 OUTSIDER = {"X-Offdesk-Email": "nobody@example.com", "X-Offdesk-Name": "Nobody"}
 BOARD = {"X-Board": "1", "Content-Type": "application/json"}
 SECRET = "SECRET-OF-TIAGO"
@@ -195,15 +195,15 @@ def signed_in_checks(root):
         ok("an email that is not one is 401", code == 401, "got %d" % code)
 
         # --- who is signed in ---------------------------------------------------
-        code, body, _ = srv.ask("GET", "/whoami", JEROME)
+        code, body, _ = srv.ask("GET", "/whoami", JOEL)
         who = as_json(body) or {}
         ok("/whoami answers", code == 200, "got %d" % code)
-        ok("/whoami has the email", who.get("email") == "jerome@example.com", body)
-        ok("/whoami decodes the name", who.get("name") == "Jérôme", body)
+        ok("/whoami has the email", who.get("email") == "joel@example.com", body)
+        ok("/whoami decodes the name", who.get("name") == "Joël", body)
         ok("/whoami has the teams", who.get("teams") == ["offdesk", "other"], body)
-        code, body, _ = srv.ask("GET", "/owner.js", JEROME)
-        ok("owner.js names whoever is signed in", "J\\u00e9r\\u00f4me" in body, body)
-        code, body, _ = srv.ask("GET", "/profile-basics.json", JEROME)
+        code, body, _ = srv.ask("GET", "/owner.js", JOEL)
+        ok("owner.js names whoever is signed in", "Jo\\u00ebl" in body, body)
+        code, body, _ = srv.ask("GET", "/profile-basics.json", JOEL)
         ok("no profile setup for a visitor", (as_json(body) or {}).get("needs_setup") is False, body)
 
         # --- the Mac-only parts ---------------------------------------------------
@@ -238,7 +238,7 @@ def access(data, board, owner, people=(), teams=()):
 
 
 def seed_boards(data):
-    """Five boards: shared with the team, Tiago's own, Jerome's own, one from
+    """Five boards: shared with the team, Tiago's own, Joel's own, one from
     before sign-in, and one whose access.json does not parse."""
     seed(data, "offdesk")
     access(data, "offdesk", "tiagopedras+bench@example.com", teams=["offdesk"])
@@ -255,8 +255,8 @@ def seed_boards(data):
     for rel in ("attach-queue.json", "tick-queue.json"):
         write(os.path.join(t, rel), json.dumps([{"id": SECRET, "sub": SECRET}]))
     write(os.path.join(t, "buckets", "tasks", "tasks.md"), SECRET)
-    seed(data, "jerome-own")
-    access(data, "jerome-own", "jerome@example.com")
+    seed(data, "joel-own")
+    access(data, "joel-own", "joel@example.com")
     seed(data, "legacy")
     seed(data, "broken")
     write(os.path.join(data, "broken", "access.json"), "{not json")
@@ -291,51 +291,51 @@ def access_checks(root):
         # --- who sees what ------------------------------------------------------
         ok("Tiago sees the team board and his own", boards(srv, TIAGO) == ["offdesk", "tiago-own"],
            str(boards(srv, TIAGO)))
-        ok("Jerome sees his own and the team board", boards(srv, JEROME) == ["jerome-own", "offdesk"],
-           str(boards(srv, JEROME)))
+        ok("Joel sees his own and the team board", boards(srv, JOEL) == ["joel-own", "offdesk"],
+           str(boards(srv, JOEL)))
         ok("someone in no team with no board sees none", boards(srv, OUTSIDER) == [],
            str(boards(srv, OUTSIDER)))
 
         # --- the board on screen is each person's own ---------------------------
         code, _, _ = srv.ask("POST", "/dataset/select", dict(TIAGO, **BOARD), {"name": "tiago-own"})
         ok("Tiago switches to his own board", code == 200, "got %d" % code)
-        code, _, _ = srv.ask("POST", "/dataset/select", dict(JEROME, **BOARD), {"name": "tiago-own"})
-        ok("Jerome cannot switch to Tiago's board: 404", code == 404, "got %d" % code)
-        code, _, _ = srv.ask("POST", "/dataset/select", dict(JEROME, **BOARD), {"name": "jerome-own"})
+        code, _, _ = srv.ask("POST", "/dataset/select", dict(JOEL, **BOARD), {"name": "tiago-own"})
+        ok("Joel cannot switch to Tiago's board: 404", code == 404, "got %d" % code)
+        code, _, _ = srv.ask("POST", "/dataset/select", dict(JOEL, **BOARD), {"name": "joel-own"})
         code, body, _ = srv.ask("GET", "/datasets.json", TIAGO)
-        ok("Jerome switching leaves Tiago's board on screen",
+        ok("Joel switching leaves Tiago's board on screen",
            (as_json(body) or {}).get("current") == "tiago-own", body)
         with open(os.path.join(data, ".current")) as fh:
             ok("data/.current is left alone", fh.read() == "legacy")
-        jerome_file = board_access.user_path(data, "jerome@example.com")
+        joel_file = board_access.user_path(data, "joel@example.com")
         ok("each person's board is kept in data/users/, under a hash of the address",
-           os.path.isfile(jerome_file) and os.path.basename(jerome_file) != "jerome@example.com.json"
-           and json.load(open(jerome_file)).get("email") == "jerome@example.com")
+           os.path.isfile(joel_file) and os.path.basename(joel_file) != "joel@example.com.json"
+           and json.load(open(joel_file)).get("email") == "joel@example.com")
 
         # A hand-edited pointer at a board outside his access falls back.
-        write(jerome_file, json.dumps({"email": "jerome@example.com", "current": "tiago-own"}))
-        code, body, _ = srv.ask("GET", "/datasets.json", JEROME)
+        write(joel_file, json.dumps({"email": "joel@example.com", "current": "tiago-own"}))
+        code, body, _ = srv.ask("GET", "/datasets.json", JOEL)
         ok("a pointer at a board outside access falls back to one he sees",
-           (as_json(body) or {}).get("current") in ("jerome-own", "offdesk"), body)
+           (as_json(body) or {}).get("current") in ("joel-own", "offdesk"), body)
         # A file naming someone else is not his, whatever its name.
-        write(jerome_file, json.dumps({"email": "someone@example.com", "current": "offdesk"}))
+        write(joel_file, json.dumps({"email": "someone@example.com", "current": "offdesk"}))
         ok("a pointer file for another address is ignored",
-           board_access.read_current(data, "jerome@example.com") == "")
-        write(jerome_file, json.dumps({"email": "jerome@example.com", "current": "jerome-own"}))
+           board_access.read_current(data, "joel@example.com") == "")
+        write(joel_file, json.dumps({"email": "joel@example.com", "current": "joel-own"}))
 
-        # --- every read is Jerome's board, never Tiago's ------------------------
+        # --- every read is Joel's board, never Tiago's ------------------------
         leaks = []
         for path in BOARD_GETS:
-            code, body, _ = srv.ask("GET", path, JEROME)
+            code, body, _ = srv.ask("GET", path, JOEL)
             if SECRET in body:
                 leaks.append("%s (%d)" % (path, code))
-        ok("no read for Jerome carries Tiago's board", not leaks, ", ".join(leaks))
+        ok("no read for Joel carries Tiago's board", not leaks, ", ".join(leaks))
 
         # Paths that only become /data/<board>/ once cleaned, and data/ itself.
-        # A symlink inside Jerome's board, at Tiago's board and at a file in it.
-        os.symlink(os.path.join(data, "tiago-own"), os.path.join(data, "jerome-own", "sneak"))
-        os.symlink(os.path.join(data, "tiago-own", "todo.md"), os.path.join(data, "jerome-own", "sneak.md"))
-        users = os.path.relpath(jerome_file, data)
+        # A symlink inside Joel's board, at Tiago's board and at a file in it.
+        os.symlink(os.path.join(data, "tiago-own"), os.path.join(data, "joel-own", "sneak"))
+        os.symlink(os.path.join(data, "tiago-own", "todo.md"), os.path.join(data, "joel-own", "sneak.md"))
+        users = os.path.relpath(joel_file, data)
         for path in ("/kanban/../data/tiago-own/todo.md", "/%64ata/tiago-own/todo.md",
                      "//data/tiago-own/todo.md", "/data/../data/tiago-own/todo.md",
                      "/kanban/%2e%2e/data/tiago-own/todo.md", "/data/../" + users,
@@ -348,21 +348,21 @@ def access_checks(root):
                      "/data/todo.md%00.html", "/data/sneak/todo.md", "/data/sneak.md",
                      "/data/sneak/", "/data/./todo.md", "/data/.board.lock"):
             for method in ("GET", "HEAD"):
-                code, body, _ = srv.ask(method, path, JEROME)
+                code, body, _ = srv.ask(method, path, JOEL)
                 ok("path trick %s %s is not served" % (method, path),
                    code != 200 and SECRET not in body, "got %d" % code)
 
         # What the shared board serves from outside /data/, and nothing else.
         for path in ("/kanban/index.html", "/kanban/js/boot.js", "/kanban/board.css",
                      "/core/todo.js", "/kanban/demo.md"):
-            code, _, _ = srv.ask("GET", path, JEROME)
+            code, _, _ = srv.ask("GET", path, JOEL)
             ok("signed in: %s is served" % path, code == 200, "got %d" % code)
         for path in ("/kanban/server.py", "/README.md", "/core/settings.py", "/.git",
                      "/.git/HEAD", "/kanban/", "/kanban/js/", "/core/", "/kanban/ui/index.ts",
                      "/scripts/set-board-access.py", "/kanban/js/../server.py"):
-            code, _, _ = srv.ask("GET", path, JEROME)
+            code, _, _ = srv.ask("GET", path, JOEL)
             ok("signed in: %s is refused" % path, code == 404, "got %d" % code)
-        req = urllib.request.Request(srv.base + "/", headers=JEROME)
+        req = urllib.request.Request(srv.base + "/", headers=JOEL)
         opener = urllib.request.build_opener(type("NoRedirect", (urllib.request.HTTPRedirectHandler,),
                                                   {"redirect_request": lambda *a, **k: None}))
         try:
@@ -372,40 +372,40 @@ def access_checks(root):
         ok("signed in: / goes to the board", code == 302 and where == "/kanban/index.html", "%s %s" % (code, where))
 
         # Names, not paths on the server.
-        code, body, _ = srv.ask("GET", "/settings.json", JEROME)
+        code, body, _ = srv.ask("GET", "/settings.json", JOEL)
         got = as_json(body) or {}
         ok("settings name no server folder", "memory_root" not in got
            and all("/" not in v for v in (got.get("projects_roots") or {}).values()), body)
-        code, body, _ = srv.ask("GET", "/bucket-brief.json?bucket=1.%20Tasks", JEROME)
+        code, body, _ = srv.ask("GET", "/bucket-brief.json?bucket=1.%20Tasks", JOEL)
         ok("a brief's path is inside the list", (as_json(body) or {}).get("path") == "buckets/tasks/tasks.md", body)
-        code, body, _ = srv.ask("POST", "/bucket/scaffold", dict(JEROME, **BOARD), {"name": "Tasks"})
+        code, body, _ = srv.ask("POST", "/bucket/scaffold", dict(JOEL, **BOARD), {"name": "Tasks"})
         ok("a scaffolded brief is named inside the list",
            (as_json(body) or {}).get("brief") == "buckets/tasks/tasks.md", body)
-        code, body, _ = srv.ask("GET", "/streams.json", JEROME)
+        code, body, _ = srv.ask("GET", "/streams.json", JOEL)
         paths = [st.get("path", "") for st in (as_json(body) or {}).get("streams", [])]
         ok("streams name a folder, not a path", all("/" not in p for p in paths), str(paths))
-        code, body, _ = srv.ask("GET", "/agents-status.json", JEROME)
+        code, body, _ = srv.ask("GET", "/agents-status.json", JOEL)
         ok("signed in, no agent can run", (as_json(body) or {}).get("ready") is False, body)
 
-        # --- every write lands on Jerome's board, never Tiago's -------------------
+        # --- every write lands on Joel's board, never Tiago's -------------------
         before = snapshot(os.path.join(data, "tiago-own"))
         for path, body in BOARD_POSTS:
-            srv.ask("POST", path, dict(JEROME, **BOARD), body)
-        srv.ask("PUT", "/bucket-brief", dict(JEROME, **BOARD), {"bucket": "1. Tasks", "text": "mine"})
-        code, _, hdrs = srv.ask("GET", "/data/todo.md", JEROME)
+            srv.ask("POST", path, dict(JOEL, **BOARD), body)
+        srv.ask("PUT", "/bucket-brief", dict(JOEL, **BOARD), {"bucket": "1. Tasks", "text": "mine"})
+        code, _, hdrs = srv.ask("GET", "/data/todo.md", JOEL)
         code, _, _ = srv.ask("PUT", "/data/todo.md",
-                             dict(JEROME, **{"Content-Type": "text/markdown",
+                             dict(JOEL, **{"Content-Type": "text/markdown",
                                              "If-Unmodified-Since": hdrs.get("Last-Modified"),
                                              "If-Match": hdrs.get("X-Todo-Hash")}),
-                             "# To-do\n\n## 1. Tasks\n\n### To do\n\n- [ ] Jerome's\n".encode())
-        ok("Jerome's save lands", code == 200, "got %d" % code)
-        with open(os.path.join(data, "jerome-own", "todo.md")) as fh:
-            ok("on his own board", "Jerome's" in fh.read())
-        ok("no write by Jerome touched Tiago's board", snapshot(os.path.join(data, "tiago-own")) == before)
+                             "# To-do\n\n## 1. Tasks\n\n### To do\n\n- [ ] Joel's\n".encode())
+        ok("Joel's save lands", code == 200, "got %d" % code)
+        with open(os.path.join(data, "joel-own", "todo.md")) as fh:
+            ok("on his own board", "Joel's" in fh.read())
+        ok("no write by Joel touched Tiago's board", snapshot(os.path.join(data, "tiago-own")) == before)
 
-        code, _, _ = srv.ask("POST", "/dataset/access", dict(JEROME, **BOARD),
-                             {"name": "tiago-own", "people": ["jerome@example.com"]})
-        ok("Jerome cannot share Tiago's board: 404", code == 404, "got %d" % code)
+        code, _, _ = srv.ask("POST", "/dataset/access", dict(JOEL, **BOARD),
+                             {"name": "tiago-own", "people": ["joel@example.com"]})
+        ok("Joel cannot share Tiago's board: 404", code == 404, "got %d" % code)
 
         # --- someone with no board at all ---------------------------------------
         wrong = []
@@ -425,21 +425,21 @@ def access_checks(root):
             wrong.append("PUT /data/todo.md %d" % code)
         ok("with no board, every board route is a 404", not wrong, ", ".join(wrong))
         ok("and nothing was written for them", not os.path.exists(os.path.join(data, ".no-list")))
-        code, body, _ = srv.ask("GET", "/settings.json", JEROME)
+        code, body, _ = srv.ask("GET", "/settings.json", JOEL)
         roots = (as_json(body) or {}).get("projects_roots") or {}
         ok("settings name no board outside access", "tiago-own" not in roots and "offdesk" in roots, body)
 
         # --- making a board -------------------------------------------------------
-        code, _, _ = srv.ask("POST", "/datasets", dict(JEROME, **BOARD), {"name": "J Notes"})
-        ok("Jerome makes a personal board", code == 200, "got %d" % code)
+        code, _, _ = srv.ask("POST", "/datasets", dict(JOEL, **BOARD), {"name": "J Notes"})
+        ok("Joel makes a personal board", code == 200, "got %d" % code)
         got = json.load(open(os.path.join(data, "j-notes", "access.json")))
-        ok("personal: only its owner", got == {"owner": "jerome@example.com", "people": [], "teams": []}, str(got))
+        ok("personal: only its owner", got == {"owner": "joel@example.com", "people": [], "teams": []}, str(got))
         ok("Tiago does not see it", "j-notes" not in boards(srv, TIAGO))
-        code, _, _ = srv.ask("POST", "/datasets", dict(JEROME, **BOARD),
+        code, _, _ = srv.ask("POST", "/datasets", dict(JOEL, **BOARD),
                              {"name": "J Team", "sharing": {"kind": "shared", "teams": ["offdesk"]}})
-        ok("Jerome makes a board shared with his team", code == 200, "got %d" % code)
+        ok("Joel makes a board shared with his team", code == 200, "got %d" % code)
         ok("Tiago sees it", "j-team" in boards(srv, TIAGO))
-        code, _, _ = srv.ask("POST", "/datasets", dict(JEROME, **BOARD),
+        code, _, _ = srv.ask("POST", "/datasets", dict(JOEL, **BOARD),
                              {"name": "J People", "sharing": {"kind": "shared", "people": ["Tiagopedras+bench@example.com"]}})
         ok("a board shared with a named person", code == 200 and "j-people" in boards(srv, TIAGO), "got %d" % code)
         for name, sharing, want in (("Elsewhere", {"kind": "shared", "teams": ["secret-team"]}, 400),
@@ -447,7 +447,7 @@ def access_checks(root):
                                     ("Odd", {"kind": "everyone"}, 400),
                                     ("users", None, 400),
                                     ("tiago-own", None, 409)):
-            code, _, _ = srv.ask("POST", "/datasets", dict(JEROME, **BOARD),
+            code, _, _ = srv.ask("POST", "/datasets", dict(JOEL, **BOARD),
                                  {"name": name, "sharing": sharing} if sharing else {"name": name})
             ok("refused: %s" % name, code == want, "got %d" % code)
         ok("a refused board makes no folder",
@@ -456,25 +456,25 @@ def access_checks(root):
            json.load(open(os.path.join(data, "tiago-own", "access.json")))["owner"] == "tiagopedras+bench@example.com")
 
         # --- changing who sees a board -------------------------------------------
-        srv.ask("POST", "/dataset/select", dict(JEROME, **BOARD), {"name": "offdesk"})
-        code, body, _ = srv.ask("GET", "/dataset/access.json", JEROME)
-        ok("Jerome reads the team board's sharing, not as owner",
+        srv.ask("POST", "/dataset/select", dict(JOEL, **BOARD), {"name": "offdesk"})
+        code, body, _ = srv.ask("GET", "/dataset/access.json", JOEL)
+        ok("Joel reads the team board's sharing, not as owner",
            code == 200 and (as_json(body) or {}).get("mine") is False, body)
-        code, _, _ = srv.ask("POST", "/dataset/access", dict(JEROME, **BOARD), {"teams": [], "people": []})
+        code, _, _ = srv.ask("POST", "/dataset/access", dict(JOEL, **BOARD), {"teams": [], "people": []})
         ok("only the owner changes sharing: 403", code == 403, "got %d" % code)
         code, body, _ = srv.ask("POST", "/dataset/access", dict(TIAGO, **BOARD),
-                                {"name": "tiago-own", "people": ["jerome@example.com"]})
-        ok("Tiago shares his board with Jerome", code == 200, body)
-        ok("Jerome now sees it", "tiago-own" in boards(srv, JEROME))
+                                {"name": "tiago-own", "people": ["joel@example.com"]})
+        ok("Tiago shares his board with Joel", code == 200, body)
+        ok("Joel now sees it", "tiago-own" in boards(srv, JOEL))
         code, _, _ = srv.ask("POST", "/dataset/access", dict(TIAGO, **BOARD),
                              {"name": "tiago-own", "teams": ["other"]})
         ok("the owner cannot share with a team he is not in", code == 400, "got %d" % code)
         srv.ask("POST", "/dataset/access", dict(TIAGO, **BOARD), {"name": "tiago-own"})
-        ok("and makes it personal again", "tiago-own" not in boards(srv, JEROME))
+        ok("and makes it personal again", "tiago-own" not in boards(srv, JOEL))
 
         # --- a board from before sign-in ------------------------------------------
         ok("a board with no access.json is seen by nobody",
-           "legacy" not in boards(srv, TIAGO) and "legacy" not in boards(srv, JEROME))
+           "legacy" not in boards(srv, TIAGO) and "legacy" not in boards(srv, JOEL))
         ok("nor is one whose access.json does not parse", "broken" not in boards(srv, TIAGO))
         env = dict(os.environ, TODOS_DATA_ROOT=data)
         script = os.path.join(ROOT, "scripts", "set-board-access.py")
@@ -484,7 +484,7 @@ def access_checks(root):
         ok("the script refuses a board that is not there", run("nothere", "--owner", "a@b.io").returncode == 2)
         r = run("legacy", "--owner", "tiagopedras+bench@example.com", "--team", "offdesk")
         ok("the script sets a board's access", r.returncode == 0, r.stderr)
-        ok("and Jerome sees it through his team", "legacy" in boards(srv, JEROME))
+        ok("and Joel sees it through his team", "legacy" in boards(srv, JOEL))
         r = run("legacy", "--person", "x@example.com")
         got = json.load(open(os.path.join(data, "legacy", "access.json")))
         ok("a later run keeps the owner and adds", got["owner"] == "tiagopedras+bench@example.com"
@@ -498,7 +498,7 @@ def access_checks(root):
     try:
         got = boards(srv, None)
         ok("Mac: every board is visible, access.json or not",
-           all(n in got for n in ("broken", "jerome-own", "legacy", "offdesk", "tiago-own")), str(got))
+           all(n in got for n in ("broken", "joel-own", "legacy", "offdesk", "tiago-own")), str(got))
         code, body, _ = srv.ask("GET", "/datasets.json")
         ok("Mac: data/.current is the board on screen", (as_json(body) or {}).get("current") == "legacy", body)
         code, _, _ = srv.ask("POST", "/datasets", BOARD, {"name": "Mac List"})
@@ -547,43 +547,43 @@ def profile_checks(root):
     seed(data, "offdesk")
     access(data, "offdesk", "tiagopedras+bench@example.com", teams=["offdesk"])
     shared = os.path.join(data, "profile.md")
-    write(shared, "# PA profile\n\n## About\n\n- Name: Tiago/Jerome\n- Country: GB\n\n"
+    write(shared, "# PA profile\n\n## About\n\n- Name: Tiago/Joel\n- Country: GB\n\n"
                   "## Writing\n\n- Spelling: British English\n")
     shared_before = open(shared, encoding="utf-8").read()
-    jerome_file = board_access.profile_path(data, JEROME["X-Offdesk-Email"])
+    joel_file = board_access.profile_path(data, JOEL["X-Offdesk-Email"])
     tiago_file = board_access.profile_path(data, TIAGO["X-Offdesk-Email"])
     srv = Server(data, "header")
     ok("profile server starts", srv.wait())
     try:
-        code, body, _ = srv.ask("GET", "/profile-basics.json", JEROME)
+        code, body, _ = srv.ask("GET", "/profile-basics.json", JOEL)
         got = as_json(body) or {}
-        ok("profile: before saving, the name is the sign-in's", code == 200 and got.get("name") == "Jérôme", body)
+        ok("profile: before saving, the name is the sign-in's", code == 200 and got.get("name") == "Joël", body)
         ok("profile: before saving, the rest is the shared profile", got.get("country") == "GB"
            and got.get("sections", {}).get("writing") == "- Spelling: British English", body)
         ok("profile: signed in, no path is offered", "facts_file" not in got.get("about", {"facts_file": 1})
            and "setup" not in got.get("sections", {"setup": 1}) and "setup" not in got.get("hints", {"setup": 1}), body)
         ok("profile: signed in, nothing to set up", got.get("needs_setup") is False, body)
 
-        code, body, _ = srv.ask("PUT", "/profile-basics.json", dict(JEROME, **BOARD), body={
-            "name": "Jerome", "country": "PT", "region": "",
-            "about": {"addressing": "Salut Jerome"},
+        code, body, _ = srv.ask("PUT", "/profile-basics.json", dict(JOEL, **BOARD), body={
+            "name": "Joel", "country": "PT", "region": "",
+            "about": {"addressing": "Salut Joel"},
             "sections": {"writing": "- Spelling: French", "habits": "- Deferring: builds straight away"}})
         got = as_json(body) or {}
-        ok("profile: a person saves their own", code == 200 and got.get("name") == "Jerome"
+        ok("profile: a person saves their own", code == 200 and got.get("name") == "Joel"
            and got.get("country") == "PT", "%d %s" % (code, body))
-        ok("profile: it lands beside their user record", os.path.isfile(jerome_file))
-        text = open(jerome_file, encoding="utf-8").read() if os.path.isfile(jerome_file) else ""
-        ok("profile: in the - Key: value format", "- Name: Jerome" in text and "- Country: PT" in text
-           and "- How to address them: Salut Jerome" in text and "- Spelling: French" in text, text)
+        ok("profile: it lands beside their user record", os.path.isfile(joel_file))
+        text = open(joel_file, encoding="utf-8").read() if os.path.isfile(joel_file) else ""
+        ok("profile: in the - Key: value format", "- Name: Joel" in text and "- Country: PT" in text
+           and "- How to address them: Salut Joel" in text and "- Spelling: French" in text, text)
         ok("profile: the shared profile is untouched",
            open(shared, encoding="utf-8").read() == shared_before)
 
-        code, body, _ = srv.ask("GET", "/profile-basics.json", JEROME)
+        code, body, _ = srv.ask("GET", "/profile-basics.json", JOEL)
         got = as_json(body) or {}
-        ok("profile: reading it back gives their own", got.get("name") == "Jerome"
-           and got.get("about", {}).get("addressing") == "Salut Jerome"
+        ok("profile: reading it back gives their own", got.get("name") == "Joel"
+           and got.get("about", {}).get("addressing") == "Salut Joel"
            and got.get("sections", {}).get("habits") == "- Deferring: builds straight away", body)
-        code, body, _ = srv.ask("GET", "/holiday-countries.json", JEROME)
+        code, body, _ = srv.ask("GET", "/holiday-countries.json", JOEL)
         ok("profile: the regions offered follow their own country", "PT" in (as_json(body) or {}).get("regions", {"PT": 1})
            or (as_json(body) or {}).get("regions") == {}, body)
 
@@ -618,7 +618,7 @@ def profile_checks(root):
     try:
         code, body, _ = srv.ask("GET", "/profile-basics.json")
         got = as_json(body) or {}
-        ok("profile: Mac reads the shared profile, paths and all", got.get("name") == "Tiago/Jerome"
+        ok("profile: Mac reads the shared profile, paths and all", got.get("name") == "Tiago/Joel"
            and "facts_file" in got.get("about", {}) and "setup" in got.get("sections", {}), body)
         code, body, _ = srv.ask("PUT", "/profile-basics.json", BOARD, body={
             "name": "Tiago", "about": {"facts_file": "~/facts.md"}, "sections": {"setup": "- Bench repo: ~/bench"}})
@@ -627,7 +627,7 @@ def profile_checks(root):
         ok("profile: Mac wrote data/profile.md", "- Name: Tiago" in text and "- Facts file: ~/facts.md" in text
            and "- Bench repo: ~/bench" in text, text)
         ok("profile: Mac left the person's file alone",
-           "- Name: Jerome" in open(jerome_file, encoding="utf-8").read())
+           "- Name: Joel" in open(joel_file, encoding="utf-8").read())
     finally:
         srv.stop()
 

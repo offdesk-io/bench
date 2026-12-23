@@ -92,8 +92,8 @@ Who is who on this list.
 
 | Name | Role | Team | Reports to | Pronouns |
 | --- | --- | --- | --- | --- |
-| **Ana** | Lead Designer | Web | Anu | she |
-| Anu | Manager | Web | | |
+| **Amy** | Lead Designer | Web | Ari | she |
+| Ari | Manager | Web | | |
 
 Some prose between the tables.
 
@@ -145,8 +145,8 @@ def in_process(root):
         # --- people: no file yet -----------------------------------------------
         code, got = request(base, "GET", "/people.json")
         ok("no people.md reads as nobody", code == 200 and got == {"people": []}, "%s %s" % (code, got))
-        rows = [{"name": "Ana", "role": "Lead Designer", "team": "Web", "reports_to": "Anu", "notes": "she/her"},
-                {"name": "Anu", "role": "Manager", "team": "Web", "reports_to": "", "notes": ""}]
+        rows = [{"name": "Amy", "role": "Lead Designer", "team": "Web", "reports_to": "Ari", "notes": "she/her"},
+                {"name": "Ari", "role": "Manager", "team": "Web", "reports_to": "", "notes": ""}]
         code, got = request(base, "PUT", "/people", {"people": rows}, FROM_BOARD)
         ok("people.md is created when it is missing", code == 200 and os.path.isfile(os.path.join(tmp, "people.md")),
            "%s %s" % (code, got))
@@ -160,15 +160,15 @@ def in_process(root):
         with open(os.path.join(tmp, "people.md"), "w", encoding="utf-8") as fh:
             fh.write(PEOPLE_MD)
         code, got = request(base, "GET", "/people.json")
-        ana = got["people"][0]
-        ok("name and role still come back", ana["name"] == "Ana" and ana["role"] == "Lead Designer", str(ana))
-        ok("with team and reports_to read from the header", ana["team"] == "Web" and ana["reports_to"] == "Anu", str(ana))
-        ok("the confusable-names table is not read as people", [p["name"] for p in got["people"]] == ["Ana", "Anu"])
-        rows = [{"name": "Ana", "role": "Principal Designer", "team": "Web", "reports_to": "Anu", "notes": "on leave"},
-                {"name": "Anu", "role": "Manager", "team": "Web", "reports_to": "", "notes": ""},
-                {"name": "Bo", "role": "Engineer", "team": "Dev", "reports_to": "Anu", "notes": ""}]
+        amy = got["people"][0]
+        ok("name and role still come back", amy["name"] == "Amy" and amy["role"] == "Lead Designer", str(amy))
+        ok("with team and reports_to read from the header", amy["team"] == "Web" and amy["reports_to"] == "Ari", str(amy))
+        ok("the confusable-names table is not read as people", [p["name"] for p in got["people"]] == ["Amy", "Ari"])
+        rows = [{"name": "Amy", "role": "Principal Designer", "team": "Web", "reports_to": "Ari", "notes": "on leave"},
+                {"name": "Ari", "role": "Manager", "team": "Web", "reports_to": "", "notes": ""},
+                {"name": "Bo", "role": "Engineer", "team": "Dev", "reports_to": "Ari", "notes": ""}]
         code, got = request(base, "PUT", "/people", {"people": rows}, FROM_BOARD)
-        ok("the people table can be rewritten", code == 200 and [p["name"] for p in got["people"]] == ["Ana", "Anu", "Bo"],
+        ok("the people table can be rewritten", code == 200 and [p["name"] for p in got["people"]] == ["Amy", "Ari", "Bo"],
            "%s %s" % (code, got))
         with open(os.path.join(tmp, "people.md"), encoding="utf-8") as fh:
             after = fh.read()
@@ -176,9 +176,9 @@ def in_process(root):
            after.startswith("# People\n\nWho is who on this list.\n\n| Name | Role | Team | Reports to | Pronouns | Notes |")
            and "\nSome prose between the tables.\n\n## Often confused\n\n| Name | Not to be confused with |\n"
                "| --- | --- |\n| Dave | David |\n\nThe end.\n" in after, after)
-        ok("a column the file already had is kept", "| she |" in after and "**Ana**" in after, after)
+        ok("a column the file already had is kept", "| she |" in after and "**Amy**" in after, after)
         ok("a changed role is written", "Principal Designer" in after and "| Lead Designer |" not in after)
-        ok("a new person is added", "| Bo | Engineer | Dev | Anu |" in after, after)
+        ok("a new person is added", "| Bo | Engineer | Dev | Ari |" in after, after)
         code, _ = request(base, "PUT", "/people", {"people": [{"name": "A"}, {"name": "A"}]}, FROM_BOARD)
         ok("a person listed twice is refused", code == 400, "got %s" % code)
         code, _ = request(base, "PUT", "/people", {"people": [{"name": " "}]}, FROM_BOARD)
@@ -213,7 +213,7 @@ def in_process(root):
         ok("a linked people.md saves", code == 200, "%s %s" % (code, got))
         ok("the link is still a link", os.path.islink(link))
         with open(target, encoding="utf-8") as fh:
-            ok("and the file it points at holds the save", "| Bo | Engineer | Dev | Anu |" in fh.read())
+            ok("and the file it points at holds the save", "| Bo | Engineer | Dev | Ari |" in fh.read())
         ok("with no temp file left in either folder",
            not [f for d in (tmp, real) for f in os.listdir(d) if f.endswith(".tmp")])
         os.remove(link)
@@ -226,17 +226,17 @@ def in_process(root):
         code, got = request(base, "GET", "/context.json")
         ok("a board with no context.md reads as empty text", code == 200 and got["text"] == "" and got["exists"] is False,
            "%s %s" % (code, got))
-        code, got = request(base, "PUT", "/context", {"text": "Ana is away.\n"}, FROM_BOARD)
+        code, got = request(base, "PUT", "/context", {"text": "Amy is away.\n"}, FROM_BOARD)
         ok("the context can be saved", code == 200 and got.get("ok") is True, "%s %s" % (code, got))
         code, got = request(base, "GET", "/context.json")
-        ok("and reads back", got["text"] == "Ana is away.\n" and got["exists"] is True, str(got))
+        ok("and reads back", got["text"] == "Amy is away.\n" and got["exists"] is True, str(got))
         ok("in context.md beside the list", os.path.isfile(os.path.join(tmp, "context.md")))
         code, _ = request(base, "PUT", "/context", {"text": "x"}, {"Content-Type": "application/json"})
         ok("a context write not from the board is refused", code == 403, "got %s" % code)
         code, _ = request(base, "PUT", "/context", {"nope": 1}, FROM_BOARD)
         ok("a context write with no text is refused", code == 400, "got %s" % code)
         code, got = request(base, "GET", "/memory.json")
-        ok("memory.json carries it", got["context"] == {"text": "Ana is away.\n", "exists": True}, str(got.get("context")))
+        ok("memory.json carries it", got["context"] == {"text": "Amy is away.\n", "exists": True}, str(got.get("context")))
         os.remove(os.path.join(tmp, "context.md"))
 
         # --- memory.json --------------------------------------------------------
@@ -268,7 +268,7 @@ def in_process(root):
         ok("with a memory folder and no copy in it, about reads the list's own",
            code == 200 and got["text"] == "A studio of four.\n\nWe build things.", "%s %s" % (code, got))
         code, got = request(base, "GET", "/people.json")
-        ok("and so do people", [p["name"] for p in got["people"]] == ["Ana", "Anu"], str(got))
+        ok("and so do people", [p["name"] for p in got["people"]] == ["Amy", "Ari"], str(got))
         code, got = request(base, "PUT", "/about", {"text": "Moved."}, FROM_BOARD)
         ok("an about save with a memory folder answers", code == 200, "%s %s" % (code, got))
         with open(os.path.join(there, "about.md"), encoding="utf-8") as fh:
@@ -278,17 +278,17 @@ def in_process(root):
         code, got = request(base, "GET", "/about.json")
         ok("the memory folder's copy is read from then on", got["text"] == "Moved.", str(got))
         code, got = request(base, "PUT", "/people", {"people": rows}, FROM_BOARD)
-        ok("a people save with a memory folder answers", code == 200 and [p["name"] for p in got["people"]] == ["Ana", "Anu", "Bo"],
+        ok("a people save with a memory folder answers", code == 200 and [p["name"] for p in got["people"]] == ["Amy", "Ari", "Bo"],
            "%s %s" % (code, got))
         with open(os.path.join(there, "people.md"), encoding="utf-8") as fh:
             moved = fh.read()
         ok("lands in the memory folder, keeping the rest of the file it was read from",
-           "| Bo | Engineer | Dev | Anu |" in moved and "## Often confused" in moved, moved)
+           "| Bo | Engineer | Dev | Ari |" in moved and "## Often confused" in moved, moved)
         with open(os.path.join(tmp, "people.md"), encoding="utf-8") as fh:
             ok("and the list's own people.md is not written", fh.read() == PEOPLE_MD)
         code, got = request(base, "GET", "/memory.json")
         ok("memory.json reads both from the memory folder",
-           got["about"]["text"] == "Moved." and [p["name"] for p in got["people"]] == ["Ana", "Anu", "Bo"], str(got))
+           got["about"]["text"] == "Moved." and [p["name"] for p in got["people"]] == ["Amy", "Ari", "Bo"], str(got))
         code, got = request(base, "PUT", "/context", {"text": "Moved context."}, FROM_BOARD)
         ok("a context save with a memory folder answers", code == 200, "%s %s" % (code, got))
         with open(os.path.join(there, "context.md"), encoding="utf-8") as fh:
@@ -426,7 +426,7 @@ TEAM_MD = """# People
 | Name | Role | Team | Reports to | Notes |
 | --- | --- | --- | --- | --- |
 | owner@example.com | Lead | Core |  | Owner's old note |
-| Ana | Client |  |  | Old note on Ana |
+| Amy | Client |  |  | Old note on Amy |
 """
 
 
@@ -461,37 +461,37 @@ def team_checks(root):
             srv.ask("GET", "/whoami", who)
         got, body = team(OTHER)
         ok("signed in, the accounts come first, then everyone else",
-           list(got) == ["owner@example.com", "other@example.com", "Ana"], body[:300])
+           list(got) == ["owner@example.com", "other@example.com", "Amy"], body[:300])
         ok("an account row says so, and so does a row with none",
            got["owner@example.com"]["account"] is True and got["other@example.com"]["account"] is True
-           and got["Ana"]["account"] is False, body[:300])
+           and got["Amy"]["account"] is False, body[:300])
         ok("an account with no lines of its own shows what people.md had", got["owner@example.com"]["role"] == "Lead")
         ok("people.md's old notes are not shown to someone else", "Old note" not in body and "Owner's old note" not in body)
         got, _ = team(OWNER)
         ok("they are shown to the board's owner as theirs",
-           got["owner@example.com"]["notes"] == "Owner's old note" and got["Ana"]["notes"] == "Old note on Ana")
+           got["owner@example.com"]["notes"] == "Owner's old note" and got["Amy"]["notes"] == "Old note on Amy")
 
         # Notes written into people.md while the server runs (by hand, or a
         # copy from before) leave it before the first read, whichever it is.
         for how in ("/people.json", "/data/people.md", "/memory.json"):
             with open(people_md, "w", encoding="utf-8") as fh:
-                fh.write(TEAM_MD.replace("Old note on Ana", "Fresh note on Ana via " + how))
+                fh.write(TEAM_MD.replace("Old note on Amy", "Fresh note on Amy via " + how))
             code, body, _ = srv.ask("GET", how, dict(OTHER))
             ok("someone else reading %s sees no note people.md held" % how,
                code == 200 and "Fresh note" not in body and "Owner's old note" not in body, "%d %s" % (code, body[:300]))
             ok("  and the file keeps none after it", "Fresh note" not in read_file(people_md), read_file(people_md))
         got, _ = team(OWNER)
         ok("the owner has each one, after the note they already had",
-           got["Ana"]["notes"] == "Old note on Ana / Fresh note on Ana via /people.json / "
-                                  "Fresh note on Ana via /data/people.md / Fresh note on Ana via /memory.json"
-           and got["owner@example.com"]["notes"] == "Owner's old note", got["Ana"]["notes"])
+           got["Amy"]["notes"] == "Old note on Amy / Fresh note on Amy via /people.json / "
+                                  "Fresh note on Amy via /data/people.md / Fresh note on Amy via /memory.json"
+           and got["owner@example.com"]["notes"] == "Owner's old note", got["Amy"]["notes"])
         code, body, _ = srv.ask("HEAD", "/data/people.md", dict(OTHER))
         ok("reading people.md moves nothing twice", got == team(OWNER)[0], body)
 
         # The other person tries to remove the owner and rewrite their role.
         code, body = put(OTHER, [
             {"name": "other@example.com", "role": "Boss", "team": "", "reports_to": "", "notes": "Me, myself"},
-            {"name": "Ana", "role": "Client", "team": "Acme", "reports_to": "", "notes": "Other's note on Ana"},
+            {"name": "Amy", "role": "Client", "team": "Acme", "reports_to": "", "notes": "Other's note on Amy"},
             {"name": "Bob", "role": "Supplier", "team": "", "reports_to": "", "notes": ""}])
         ok("a team save signed in goes through", code == 200, "%d %s" % (code, body[:200]))
         got, body = team(OTHER)
@@ -499,12 +499,12 @@ def team_checks(root):
         ok("and nobody else can change an account's role", got["owner@example.com"]["role"] == "Lead"
            and got["other@example.com"]["role"] == "", body[:300])
         ok("a row with no account is edited and added as on the Mac",
-           got["Ana"]["team"] == "Acme" and got["Bob"]["role"] == "Supplier", body[:300])
+           got["Amy"]["team"] == "Acme" and got["Bob"]["role"] == "Supplier", body[:300])
         ok("the saver reads back their own notes",
-           got["Ana"]["notes"] == "Other's note on Ana" and got["other@example.com"]["notes"] == "Me, myself")
+           got["Amy"]["notes"] == "Other's note on Amy" and got["other@example.com"]["notes"] == "Me, myself")
         text = read_file(people_md)
         ok("people.md has every row, accounts included",
-           all(n in text for n in ("owner@example.com", "other@example.com", "| Ana |", "| Bob |")), text)
+           all(n in text for n in ("owner@example.com", "other@example.com", "| Amy |", "| Bob |")), text)
         ok("and none of the saver's notes", "Other's note" not in text and "Me, myself" not in text, text)
         ok("a save leaves no notes in people.md", "Old note" not in text and "Owner's old note" not in text, text)
         got, body = team(OWNER)
@@ -528,17 +528,17 @@ def team_checks(root):
         code, body = put(OWNER, rows)
         ok("the owner's save goes through", code == 200, "%d %s" % (code, body[:200]))
         text = read_file(people_md)
-        ok("and leaves no notes in people.md", "Owner's old note" not in text and "Old note on Ana" not in text, text)
+        ok("and leaves no notes in people.md", "Owner's old note" not in text and "Old note on Amy" not in text, text)
         got, _ = team(OWNER)
         ok("the owner keeps them as their own",
-           got["owner@example.com"]["notes"] == "Owner's old note" and got["Ana"]["notes"].startswith("Old note on Ana"))
+           got["owner@example.com"]["notes"] == "Owner's old note" and got["Amy"]["notes"].startswith("Old note on Amy"))
         got, body = team(OTHER)
         ok("and the other person's notes are as they left them",
-           got["Ana"]["notes"] == "Other's note on Ana" and "Owner's old note" not in body)
+           got["Amy"]["notes"] == "Other's note on Amy" and "Owner's old note" not in body)
         ok("each person's notes are kept apart from the board", "Old note" not in "".join(
             read_file(os.path.join(dp, f)) for dp, _, fs in os.walk(os.path.join(data, "team")) for f in fs
             if f.endswith((".md", ".json"))))
-        code, _ = put(OTHER, [{"name": "Ana", "notes": "x" * 1001}])
+        code, _ = put(OTHER, [{"name": "Amy", "notes": "x" * 1001}])
         ok("a note over a thousand characters is refused", code == 400)
     finally:
         srv.stop()
@@ -556,13 +556,13 @@ def team_checks(root):
         ok("on the Mac the team is people.md's rows as they were",
            got.get("people") == [{"name": "owner@example.com", "role": "Lead", "team": "Core", "reports_to": "",
                                   "notes": "Owner's old note"},
-                                 {"name": "Ana", "role": "Client", "team": "", "reports_to": "", "notes": "Old note on Ana"}],
+                                 {"name": "Amy", "role": "Client", "team": "", "reports_to": "", "notes": "Old note on Amy"}],
            body[:400])
         ok("and the profile has no account lines",
            not set(got.get("profile", {}).get("about", {})) & {"role", "team", "reports_to"}, body[:400])
-        code, body, _ = srv.ask("PUT", "/people", BOARD, {"people": [{"name": "Ana", "notes": "New note"}]})
+        code, body, _ = srv.ask("PUT", "/people", BOARD, {"people": [{"name": "Amy", "notes": "New note"}]})
         ok("a Mac save writes notes into people.md and removes whoever was left out", code == 200
-           and "| Ana |" in read_file(os.path.join(mac, "team", "people.md"))
+           and "| Amy |" in read_file(os.path.join(mac, "team", "people.md"))
            and "New note" in read_file(os.path.join(mac, "team", "people.md"))
            and "owner@example.com" not in read_file(os.path.join(mac, "team", "people.md")), body[:200])
     finally:

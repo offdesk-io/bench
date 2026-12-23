@@ -89,7 +89,7 @@
       "agent": ""
     },
     {
-      "to": "jerome@example.com",
+      "to": "joel@example.com",
       "agent": ""
     },
     {
@@ -1630,7 +1630,7 @@
       "roundTrip": "- [ ] **No theme at all, the way every task looked before today** [impact:: low]"
     },
     {
-      "line": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0001`",
+      "line": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:joel@example.com` `edited-by:amy@example.com` `id:au0001`",
       "expect": {
         "done": false,
         "title": "Written and changed by two people",
@@ -1658,14 +1658,14 @@
         "archived": "",
         "extra": [],
         "doing": false,
-        "createdBy": "jerome@example.com",
-        "editedBy": "ana@example.com",
+        "createdBy": "joel@example.com",
+        "editedBy": "amy@example.com",
         "refs": []
       },
-      "roundTrip": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0001`"
+      "roundTrip": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:joel@example.com` `edited-by:amy@example.com` `id:au0001`"
     },
     {
-      "line": "- [ ] **Only ever touched by its writer** `created-by:Jerome@Example.com` `id:au0002`",
+      "line": "- [ ] **Only ever touched by its writer** `created-by:Joel@Example.com` `id:au0002`",
       "expect": {
         "done": false,
         "title": "Only ever touched by its writer",
@@ -1693,14 +1693,14 @@
         "archived": "",
         "extra": [],
         "doing": false,
-        "createdBy": "jerome@example.com",
+        "createdBy": "joel@example.com",
         "editedBy": "",
         "refs": []
       },
-      "roundTrip": "- [ ] **Only ever touched by its writer** `created-by:jerome@example.com` `id:au0002`"
+      "roundTrip": "- [ ] **Only ever touched by its writer** `created-by:joel@example.com` `id:au0002`"
     },
     {
-      "line": "- [ ] **The other syntax reads too** [edited-by:: ana@example.com]",
+      "line": "- [ ] **The other syntax reads too** [edited-by:: amy@example.com]",
       "expect": {
         "done": false,
         "title": "The other syntax reads too",
@@ -1729,10 +1729,10 @@
         "extra": [],
         "doing": false,
         "createdBy": "",
-        "editedBy": "ana@example.com",
+        "editedBy": "amy@example.com",
         "refs": []
       },
-      "roundTrip": "- [ ] **The other syntax reads too** `edited-by:ana@example.com`"
+      "roundTrip": "- [ ] **The other syntax reads too** `edited-by:amy@example.com`"
     },
     {
       "line": "- [ ] **An unknown tag still rides along after the authors** `created-by:a@b.c` `id:au0003` `mystery:7`",
@@ -1772,7 +1772,7 @@
       "roundTrip": "- [ ] **An unknown tag still rides along after the authors** `created-by:a@b.c` `id:au0003` `mystery:7`"
     },
     {
-      "line": "- [ ] **Given to a person by email** [impact:: med] [to:: jerome@example.com] `id:pe0001`",
+      "line": "- [ ] **Given to a person by email** [impact:: med] [to:: joel@example.com] `id:pe0001`",
       "expect": {
         "done": false,
         "title": "Given to a person by email",
@@ -1783,7 +1783,7 @@
         "time": "",
         "start": "",
         "doneOn": "",
-        "to": "jerome@example.com",
+        "to": "joel@example.com",
         "theme": "",
         "lead": "",
         "urgent": false,
@@ -1804,7 +1804,7 @@
         "editedBy": "",
         "refs": []
       },
-      "roundTrip": "- [ ] **Given to a person by email** [impact:: med] [to:: jerome@example.com] `id:pe0001`"
+      "roundTrip": "- [ ] **Given to a person by email** [impact:: med] [to:: joel@example.com] `id:pe0001`"
     },
     {
       "line": "- [ ] **A due time beside the date** [due:: 2026-11-02] [time:: 15:00] `id:tm0001`",
@@ -2132,7 +2132,7 @@
       "roundTrip": "- [ ] **An empty reference is kept as written** `id:rf0003` [ref:: ]"
     },
     {
-      "line": "- [ ] **A ref swallowing an assignee** [ref:: binder:org/acme [to:: ana@example.com] `id:rf0004`",
+      "line": "- [ ] **A ref swallowing an assignee** [ref:: binder:org/acme [to:: amy@example.com] `id:rf0004`",
       "expect": {
         "done": false,
         "title": "A ref swallowing an assignee",
@@ -2159,14 +2159,14 @@
         "cancelled": "",
         "archived": "",
         "extra": [
-          "[ref:: binder:org/acme [to:: ana@example.com]"
+          "[ref:: binder:org/acme [to:: amy@example.com]"
         ],
         "doing": false,
         "createdBy": "",
         "editedBy": "",
         "refs": []
       },
-      "roundTrip": "- [ ] **A ref swallowing an assignee** `id:rf0004` [ref:: binder:org/acme [to:: ana@example.com]"
+      "roundTrip": "- [ ] **A ref swallowing an assignee** `id:rf0004` [ref:: binder:org/acme [to:: amy@example.com]"
     },
     {
       "line": "- [ ] **A ref swallowing an author** [ref:: binder:org/acme[created-by:: a@example.com] `id:rf0005`",
@@ -2426,6 +2426,76 @@
         ]
       },
       "roundTrip": "- [ ] **The id may hold these** [ref:: calls:call/2026-11-20_a.b~c%20@d+e] `id:rf0011`"
+    },
+    {
+      "line": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:joel@example.com` `edited-by:amy@example.com` `id:au0001`",
+      "expect": {
+        "done": false,
+        "title": "Written and changed by two people",
+        "bold": true,
+        "impact": "",
+        "effort": "",
+        "due": "2026-11-01",
+        "time": "",
+        "start": "",
+        "doneOn": "",
+        "to": "",
+        "theme": "",
+        "lead": "",
+        "urgent": false,
+        "week": false,
+        "slug": "",
+        "blockedBy": [],
+        "rank": null,
+        "tlrank": null,
+        "headline": "",
+        "chat": "",
+        "repeat": "",
+        "stableId": "au0001",
+        "cancelled": "",
+        "archived": "",
+        "extra": [],
+        "doing": false,
+        "createdBy": "joel@example.com",
+        "editedBy": "amy@example.com",
+        "refs": []
+      },
+      "roundTrip": "- [ ] **Written and changed by two people** [due:: 2026-11-01] `created-by:joel@example.com` `edited-by:amy@example.com` `id:au0001`"
+    },
+    {
+      "line": "- [ ] **The other syntax reads too** [edited-by:: amy@example.com]",
+      "expect": {
+        "done": false,
+        "title": "The other syntax reads too",
+        "bold": true,
+        "impact": "",
+        "effort": "",
+        "due": "",
+        "time": "",
+        "start": "",
+        "doneOn": "",
+        "to": "",
+        "theme": "",
+        "lead": "",
+        "urgent": false,
+        "week": false,
+        "slug": "",
+        "blockedBy": [],
+        "rank": null,
+        "tlrank": null,
+        "headline": "",
+        "chat": "",
+        "repeat": "",
+        "stableId": "",
+        "cancelled": "",
+        "archived": "",
+        "extra": [],
+        "doing": false,
+        "createdBy": "",
+        "editedBy": "amy@example.com",
+        "refs": []
+      },
+      "roundTrip": "- [ ] **The other syntax reads too** `edited-by:amy@example.com`"
     }
   ],
   "docs": [
@@ -3681,8 +3751,8 @@
     {
       "why": "a step carries who wrote it and who last changed it, the way a task does",
       "lines": [
-        "- [ ] **Shared task** `created-by:jerome@example.com` `id:au0010`",
-        "  - [ ] Step two people touched `created-by:jerome@example.com` `edited-by:ana@example.com` `id:au0011`"
+        "- [ ] **Shared task** `created-by:joel@example.com` `id:au0010`",
+        "  - [ ] Step two people touched `created-by:joel@example.com` `edited-by:amy@example.com` `id:au0011`"
       ],
       "steps": [
         {
@@ -3707,8 +3777,8 @@
           "doing": false,
           "cancelled": "",
           "archived": "",
-          "createdBy": "jerome@example.com",
-          "editedBy": "ana@example.com",
+          "createdBy": "joel@example.com",
+          "editedBy": "amy@example.com",
           "extra": [],
           "refs": [],
           "inherits": {

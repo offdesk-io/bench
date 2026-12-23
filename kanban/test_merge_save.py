@@ -37,7 +37,7 @@ import threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "core"))
-from test_board_access import Server, seed, access, as_json, write, TIAGO, JEROME  # noqa: E402
+from test_board_access import Server, seed, access, as_json, write, TIAGO, JOEL  # noqa: E402
 import todo  # noqa: E402
 
 PASS = []
@@ -221,11 +221,11 @@ def main():
 
         data = os.path.join(root, "signed-in")
         seed(data, "offdesk", LIST)
-        access(data, "offdesk", TIAGO["X-Offdesk-Email"], people=[JEROME["X-Offdesk-Email"]])
+        access(data, "offdesk", TIAGO["X-Offdesk-Email"], people=[JOEL["X-Offdesk-Email"]])
         srv = Server(data, "header")
         ok("signed-in server starts", srv.wait())
         try:
-            checks(srv, os.path.join(data, "offdesk", "todo.md"), JEROME, "signed in")
+            checks(srv, os.path.join(data, "offdesk", "todo.md"), JOEL, "signed in")
         finally:
             srv.stop()
     finally:

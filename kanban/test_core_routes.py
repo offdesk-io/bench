@@ -70,9 +70,9 @@ TODO = """# To-do
 
 - [ ] **Send the deck** [impact:: high] [effort:: S] [due:: 2026-12-01] [lead:: acme-studio] [ref:: calls:call/x-1] `id:aaaaaa`
   - Background in the shared folder.
-  - [ ] Draft it [to:: ana@example.com] `id:s00001`
+  - [ ] Draft it [to:: amy@example.com] `id:s00001`
   - [ ] Check it [to:: rui@example.com] `id:s00002`
-  - [x] Book the room [to:: ana@example.com] `done:2026-11-20` `id:s00003`
+  - [x] Book the room [to:: amy@example.com] `done:2026-11-20` `id:s00003`
   - [ ] Ask the digest [to:: agent:digest] `id:s00004`
   - [ ] Nobody's step `id:s00005`
 
@@ -104,7 +104,7 @@ def b64(b):
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
-def token(sub="ana@example.com", agent="pa", exp=None, key=KEY, teams=None):
+def token(sub="amy@example.com", agent="pa", exp=None, key=KEY, teams=None):
     claims = {"sub": sub, "agent": agent, "exp": exp or int(time.time()) + 300}
     if teams is not None:
         claims["teams"] = teams
@@ -112,7 +112,7 @@ def token(sub="ana@example.com", agent="pa", exp=None, key=KEY, teams=None):
     return body + "." + b64(hmac.new(key, body.encode(), hashlib.sha256).digest())
 
 
-def bearer(sub="ana@example.com", agent="pa", **kw):
+def bearer(sub="amy@example.com", agent="pa", **kw):
     return {"Authorization": "Bearer " + token(sub, agent, **kw)}
 
 
@@ -120,7 +120,7 @@ def setup(data):
     seed(data, "work", TODO)
     seed(data, "private", "# To-do\n\n## 1. Mine\n\n### To do\n\n- [ ] **Secret** `id:eeeeee`\n")
     seed(data, "open", "# To-do\n\n## 1. Open\n\n### To do\n\n- [ ] **Shared** `id:ffffff`\n")
-    board_access.write(os.path.join(data, "work"), {"owner": "owner@example.com", "people": ["ana@example.com"],
+    board_access.write(os.path.join(data, "work"), {"owner": "owner@example.com", "people": ["amy@example.com"],
                                                     "teams": [], "agents": ["digest", "helper"]})
     board_access.write(os.path.join(data, "private"), {"owner": "owner@example.com", "people": [], "teams": []})
     board_access.write(os.path.join(data, "open"), {"owner": "owner@example.com", "people": [],
@@ -139,7 +139,7 @@ def token_checks(srv, data):
     for name, headers in (("no token", {}), ("a bad one", bearer(key=b"x" * 32)),
                           ("an expired one", bearer(exp=int(time.time()) - 5)),
                           ("not a bearer", {"Authorization": "Basic " + token()}),
-                          ("sign-in headers instead", {"X-Offdesk-Email": "ana@example.com",
+                          ("sign-in headers instead", {"X-Offdesk-Email": "amy@example.com",
                                                        "X-Offdesk-Teams": "offdesk"})):
         code, _, _ = srv.ask("GET", "/offdesk/boards.json", headers)
         ok("/offdesk/ with %s is 401" % name, code == 401, "got %d" % code)
@@ -156,7 +156,7 @@ def read_checks(srv, data):
     code, body, _ = srv.ask("GET", "/offdesk/boards.json", bearer())
     got = as_json(body) or {}
     names = [b["name"] for b in got.get("boards", [])]
-    ok("Ana sees the board that names her, and no other", code == 200 and names == ["work"], body)
+    ok("Amy sees the board that names her, and no other", code == 200 and names == ["work"], body)
     work = got["boards"][0] if got.get("boards") else {}
     ok("with its buckets and their columns",
        [b["name"] for b in work.get("buckets", [])] == ["Work", "Home"]
@@ -179,7 +179,7 @@ def read_checks(srv, data):
     ok("another agent sees none", (as_json(body) or {}).get("boards") == [], body)
 
     code, body, _ = srv.ask("GET", "/offdesk/tasks.json?board=private", bearer())
-    ok("a board outside Ana's access is a 404", code == 404, "got %d" % code)
+    ok("a board outside Amy's access is a 404", code == 404, "got %d" % code)
     code, body2, _ = srv.ask("GET", "/offdesk/tasks.json?board=nothing", bearer())
     ok("the same as one that does not exist", code == 404 and as_json(body) == as_json(body2), body2)
 
@@ -211,8 +211,8 @@ def read_checks(srv, data):
     subs = t.get("subtasks") or []
     ok("its sub-tasks with ids, who and whether done",
        [(s["id"], s["to"], s["done"]) for s in subs] == [
-           ("s00001", "ana@example.com", False), ("s00002", "rui@example.com", False),
-           ("s00003", "ana@example.com", True), ("s00004", "agent:digest", False), ("s00005", "", False)], subs)
+           ("s00001", "amy@example.com", False), ("s00002", "rui@example.com", False),
+           ("s00003", "amy@example.com", True), ("s00004", "agent:digest", False), ("s00005", "", False)], subs)
     ok("an open task is not cancelled", t.get("cancelled") == "" and t.get("done_on") == "", t)
     code, body, _ = srv.ask("GET", "/offdesk/tasks.json?board=work&column=cancelled&done=1", bearer())
     ok("by column, Cancelled: the task under the heading and the one still carrying the old tag",
@@ -236,12 +236,12 @@ def add_checks(srv, data):
     queue = os.path.join(data, "work", "add-queue.json")
     body = {"board": "work", "title": "Call Acme back", "bucket": "work", "column": "backlog",
             "due": "2026-12-03", "refs": ["binder:org/acme-studio"]}
-    code, got, _ = srv.ask("POST", "/offdesk/add", dict(bearer("ana@example.com", "routine:r1"), **BOARD), body)
+    code, got, _ = srv.ask("POST", "/offdesk/add", dict(bearer("amy@example.com", "routine:r1"), **BOARD), body)
     e = as_json(got) or {}
     ok("an add is queued", code == 202 and e.get("queued") is True and len(e.get("id", "")) == 6, got)
     q = json.load(open(queue))
     ok("in add-queue.json, with who asked as <email> via the routine",
-       len(q) == 1 and q[0]["by"] == "ana@example.com via routine:r1" and q[0]["title"] == "Call Acme back"
+       len(q) == 1 and q[0]["by"] == "amy@example.com via routine:r1" and q[0]["title"] == "Call Acme back"
        and q[0]["bucket"] == "Work" and q[0]["column"] == "Backlog" and q[0]["refs"] == ["binder:org/acme-studio"]
        and q[0]["id"] == e.get("id"), q)
     ok("todo.md is not written", read(os.path.join(data, "work", "todo.md")) == before)
@@ -282,7 +282,7 @@ def add_checks(srv, data):
     ok("past a hundred waiting on a board, an add is 429", code == 429 and "100" in got, "got %d %s" % (code, got))
     json.dump(json.load(open(queue))[:2], open(queue, "w"))
     seed(data, "solo", "# To-do\n\n## 1. Only\n\n### To do\n\n- [ ] **One** `id:gggggg`\n")
-    board_access.write(os.path.join(data, "solo"), {"owner": "ana@example.com", "people": [], "teams": []})
+    board_access.write(os.path.join(data, "solo"), {"owner": "amy@example.com", "people": [], "teams": []})
     code, got, _ = srv.ask("POST", "/offdesk/add", dict(bearer(), **BOARD), {"board": "solo", "title": "Two"})
     ok("a board with one bucket needs none named", code == 202, "got %d %s" % (code, got))
     ids = [x["id"] for x in json.load(open(os.path.join(data, "solo", "add-queue.json")))]
@@ -292,13 +292,13 @@ def add_checks(srv, data):
 def tick_checks(srv, data):
     before = read(os.path.join(data, "work", "todo.md"))
     queue = os.path.join(data, "work", "tick-queue.json")
-    code, got, _ = srv.ask("POST", "/offdesk/tick", dict(bearer("ana@example.com", "routine:r1"), **BOARD),
+    code, got, _ = srv.ask("POST", "/offdesk/tick", dict(bearer("amy@example.com", "routine:r1"), **BOARD),
                            {"board": "work", "sub": "S00001"})
     q = json.load(open(queue)) if os.path.exists(queue) else []
-    ok("Ana's routine asks to tick Ana's sub-task: queued", code == 202 and (as_json(got) or {}).get("queued"), got)
-    ok("in tick-queue.json, acting as Ana, recorded as via the routine",
-       len(q) == 1 and q[0]["sub"] == "s00001" and q[0]["as"] == "ana@example.com"
-       and q[0]["by"] == "ana@example.com via routine:r1", q)
+    ok("Amy's routine asks to tick Amy's sub-task: queued", code == 202 and (as_json(got) or {}).get("queued"), got)
+    ok("in tick-queue.json, acting as Amy, recorded as via the routine",
+       len(q) == 1 and q[0]["sub"] == "s00001" and q[0]["as"] == "amy@example.com"
+       and q[0]["by"] == "amy@example.com via routine:r1", q)
     ok("todo.md is not written", read(os.path.join(data, "work", "todo.md")) == before)
     for why, sub, who, want in (("someone else's", "s00002", bearer(), 403),
                                 ("nobody's", "s00005", bearer(), 403),
@@ -342,14 +342,14 @@ def change_checks(srv, data):
         return code, got, json.load(open(queue))[-1] if os.path.exists(queue) else {}
 
     code, got, e = ask({"op": "agenda", "task": "AAAAAA", "topic": "Buy  milk", "context": "For the office."})
-    ok("Ana's PA adds an agenda topic: queued with the task's id, as Ana",
+    ok("Amy's PA adds an agenda topic: queued with the task's id, as Amy",
        code == 202 and e["op"] == "agenda" and e["task"] == "aaaaaa" and e["topic"] == "Buy milk"
-       and e["context"] == "For the office." and e["as"] == "ana@example.com" and e["by"] == "ana@example.com"
+       and e["context"] == "For the office." and e["as"] == "amy@example.com" and e["by"] == "amy@example.com"
        and (as_json(got) or {}).get("task") == "Send the deck", got)
-    code, got, e = ask({"op": "edit", "task": "bbbbbb", "column": "doing", "due": "", "impact": "high", "to": "ana"})
+    code, got, e = ask({"op": "edit", "task": "bbbbbb", "column": "doing", "due": "", "impact": "high", "to": "amy"})
     ok("an edit may move a task into Doing, clear its date and give it to a board person by name",
        code == 202 and e["column"] == "Doing" and e["bucket"] == "Work" and e["due"] == "" and e["impact"] == "high"
-       and e["to"] == "ana@example.com", got)
+       and e["to"] == "amy@example.com", got)
     code, got, e = ask({"op": "edit", "task": "dddddd", "column": "Done"})
     ok("or into Done", code == 202 and e["column"] == "Done" and e["bucket"] == "Home", got)
     code, got, e = ask({"op": "edit", "task": "dddddd", "column": "cancelled"})
@@ -364,14 +364,14 @@ def change_checks(srv, data):
        code == 202 and e["sub"] == "s00002" and e["task"] == "aaaaaa" and e["done"] is True, got)
     code, got, e = ask({"op": "note", "task": "cccccc", "text": "Waiting on the quote."})
     ok("a note", code == 202 and e["text"] == "Waiting on the quote.", got)
-    code, got, e = ask({"op": "delete", "task": "cccccc"}, bearer("ana@example.com", "local:laptop"))
-    ok("a delete, here from Ana's key, recorded as via it",
-       code == 202 and e["op"] == "delete" and e["by"] == "ana@example.com via local:laptop", got)
+    code, got, e = ask({"op": "delete", "task": "cccccc"}, bearer("amy@example.com", "local:laptop"))
+    ok("a delete, here from Amy's key, recorded as via it",
+       code == 202 and e["op"] == "delete" and e["by"] == "amy@example.com via local:laptop", got)
     ok("todo.md is not written", read(os.path.join(data, "work", "todo.md")) == before)
     queued = len(json.load(open(queue)))
     ok("each one was queued", queued == start + 8, queued)
     for why, body, who, want in (
-            ("from a routine", {"op": "note", "task": "aaaaaa", "text": "x"}, bearer("ana@example.com", "routine:r1"), 403),
+            ("from a routine", {"op": "note", "task": "aaaaaa", "text": "x"}, bearer("amy@example.com", "routine:r1"), 403),
             ("from an agent of the team", {"op": "note", "task": "aaaaaa", "text": "x"}, bearer("agent:digest", "digest"), 403),
             ("an op Bench does not know", {"op": "archive", "task": "aaaaaa"}, None, 400),
             ("a key the op does not take", {"op": "note", "task": "aaaaaa", "text": "x", "due": "2026-12-01"}, None, 400),
@@ -400,9 +400,9 @@ def board_drain_checks(srv, data):
     queue = os.path.join(data, "_test", "add-queue.json")
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "core"))
     import add_queue
-    a = add_queue.append({"title": "One", "column": "To do", "bucket": "Tasks"}, "ana@example.com", path=queue)
-    b = add_queue.append({"title": "Two", "column": "To do", "bucket": "Gone"}, "ana@example.com", path=queue)
-    c = add_queue.append({"title": "Three", "column": "To do", "bucket": "Tasks"}, "ana@example.com", path=queue)
+    a = add_queue.append({"title": "One", "column": "To do", "bucket": "Tasks"}, "amy@example.com", path=queue)
+    b = add_queue.append({"title": "Two", "column": "To do", "bucket": "Gone"}, "amy@example.com", path=queue)
+    c = add_queue.append({"title": "Three", "column": "To do", "bucket": "Tasks"}, "amy@example.com", path=queue)
     code, got, _ = srv.ask("GET", "/add-queue.json")
     ok("the board reads what waits", [x["id"] for x in as_json(got) or []] == [a["id"], b["id"], c["id"]], got)
     code, got, _ = srv.ask("POST", "/add-queue.json", None, {"done": [a["id"]], "refused": {b["id"]: "no bucket"}})
@@ -417,9 +417,9 @@ def board_drain_checks(srv, data):
     ok("a body that is not {done, refused} is 400", code == 400, "got %d" % code)
     import tick_queue
     tq = os.path.join(data, "_test", "tick-queue.json")
-    t1 = tick_queue.append("s00001", "ana@example.com", path=tq)
-    t2 = tick_queue.append("s00002", "ana@example.com", path=tq)
-    t3 = tick_queue.append("s00003", "ana@example.com", path=tq)
+    t1 = tick_queue.append("s00001", "amy@example.com", path=tq)
+    t2 = tick_queue.append("s00002", "amy@example.com", path=tq)
+    t3 = tick_queue.append("s00003", "amy@example.com", path=tq)
     code, got, _ = srv.ask("POST", "/tick-queue.json", BOARD, {"done": [t1["id"]], "refused": [t2["id"]]})
     ok("the tick queue's drain route clears what was dealt with and what was refused",
        code == 200 and [e["id"] for e in tick_queue.read(tq)] == [t3["id"]], got)
@@ -436,15 +436,15 @@ def queued_save_checks(root):
     data = os.path.join(root, "queued-save")
     seed(data, "work", TODO)
     board_access.write(os.path.join(data, "work"), {"owner": "owner@example.com", "teams": [], "agents": [],
-                                                    "people": ["ana@example.com", "rui@example.com"]})
+                                                    "people": ["amy@example.com", "rui@example.com"]})
     with open(os.path.join(data, ".current"), "w") as fh:
         fh.write("work")
     folder = os.path.join(data, "work")
     todo_md, aq, tq = (os.path.join(folder, n) for n in ("todo.md", "add-queue.json", "tick-queue.json"))
     new = add_queue.append({"title": "Queued badge order", "column": "To do", "bucket": "Work"},
-                           "ana@example.com via routine:r1", path=aq, acting_for="ana@example.com")
-    other = add_queue.append({"title": "Not in this save", "column": "To do", "bucket": "Work"}, "ana@example.com", path=aq)
-    gone = add_queue.append({"title": "Into a gone bucket", "column": "To do", "bucket": "Gone"}, "ana@example.com", path=aq)
+                           "amy@example.com via routine:r1", path=aq, acting_for="amy@example.com")
+    other = add_queue.append({"title": "Not in this save", "column": "To do", "bucket": "Work"}, "amy@example.com", path=aq)
+    gone = add_queue.append({"title": "Into a gone bucket", "column": "To do", "bucket": "Gone"}, "amy@example.com", path=aq)
     tick = tick_queue.append("s00002", "rui@example.com via routine:r2", path=tq, assignee="rui@example.com")
     owner = {"X-Offdesk-Email": "owner@example.com", "X-Offdesk-Name": "Owner", "Content-Type": "application/json"}
     srv = Server(data, "header", HERE_ROOT)
@@ -470,7 +470,7 @@ def queued_save_checks(root):
         now = open(todo_md, encoding="utf-8").read()
         added = next((l for l in now.split("\n") if "Queued badge order" in l), "")
         ok("the task it added is created by whoever the request acted for (credit_core)",
-           "`created-by:ana@example.com`" in added and "owner@example.com" not in added, added)
+           "`created-by:amy@example.com`" in added and "owner@example.com" not in added, added)
         card = next((l for l in now.split("\n") if "Send the deck" in l), "")
         ok("the card the tick changed is edited by whoever the tick acted for", "`edited-by:rui@example.com`" in card, card)
         code, _, _ = srv.ask("POST", "/add-queue.json", dict(owner, **{"X-Board": "1"}),
@@ -501,7 +501,7 @@ def main():
             code, _, _ = srv.ask("GET", "/datasets.json", bearer())
             ok("outside /offdesk/ a token is not a sign-in", code == 401, "got %d" % code)
             code, body, _ = srv.ask("GET", "/datasets.json", dict(bearer(key=b"x" * 32), **{
-                "X-Offdesk-Email": "ana@example.com"}))
+                "X-Offdesk-Email": "amy@example.com"}))
             ok("and a bad one beside sign-in headers changes nothing", code == 200, "got %d" % code)
         finally:
             srv.stop()
