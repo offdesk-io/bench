@@ -112,6 +112,23 @@
 /* The bucket's name is its colour; the rest of the eyebrow is muted. */
 [data-slot="item-card-eyebrow"] .bucket { font-weight: 600; }
 
+/* How the card shows its bucket, chosen by <html data-cardmark> (set from ?cardmark= by the script at the top of
+ * index.html): a dot in the bucket's colour beside its name, or the stripe down the left edge. The card draws the
+ * stripe with ::before whatever the mode, so the dot version only takes it away. The dot is the name's ::before, so
+ * the markup is the same in both. */
+html:not([data-cardmark="stripe"]) [data-slot="item-card"]::before { content: none; }
+html[data-cardmark="stripe"] [data-slot="item-card-eyebrow"] .bucket::before { content: none; }
+[data-slot="item-card-eyebrow"] .bucket::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background-color: var(--card-accent);
+    vertical-align: 0.5px;
+}
+
 /* Pressed and held (TaskCard.tsx, board.css): the glow and the gradient ring are board.css's, on any card. On this
  * one, which has no border and keeps its stripe inside its edge, the ring sits evenly 1px out, where the other cards'
  * border ends, and the corners stay the theme's. */

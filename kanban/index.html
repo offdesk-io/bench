@@ -48,6 +48,13 @@
       root.classList.toggle(c, want.indexOf(c) !== -1);
     });
   }
+  /* How a card shows its bucket: a small dot beside the bucket's name (the
+     default), or ?cardmark=stripe for the stripe down the card's left edge.
+     Read once, here; the card CSS in theme/board-looks.css does the switching. */
+  try {
+    root.setAttribute('data-cardmark',
+      new URLSearchParams(location.search).get('cardmark') === 'stripe' ? 'stripe' : 'dot');
+  } catch (e) { root.setAttribute('data-cardmark', 'dot'); }
   apply();
   new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   os.addEventListener('change', apply);

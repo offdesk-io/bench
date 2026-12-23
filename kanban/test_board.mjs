@@ -594,7 +594,14 @@ await evalJS(`closeDrawer(); window.__holds = [];
   renderBoard();`)
 const holdCard = `document.querySelector('#board .tenon-card[data-id="bd0002"]')`
 /* Binder's ItemCard since 23 Dec 2026: no border, and the bucket's stripe a
-   3px mark inside the card's left edge. */
+   3px mark inside the card's left edge.
+   The stripe is the ?cardmark=stripe version; the dot is the default (below). */
+check('with no ?cardmark the page script sets data-cardmark="dot"', await evalJS(`document.documentElement.dataset.cardmark`) === 'dot')
+check('and ?cardmark=stripe sets "stripe", read once at load', await evalJS(`new Promise(res => {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:300px;height:200px;left:-9999px';
+  f.onload = () => { const v = f.contentDocument.documentElement.dataset.cardmark; f.remove(); res(v) };
+  f.src = '/kanban/index.html?cardmark=stripe'; document.body.appendChild(f) })`) === 'stripe')
+await evalJS(`document.documentElement.dataset.cardmark = 'stripe'`)
 check('at rest the stripe runs down the card\'s left edge, and the card has no border', await evalJS(
   `(() => { const el = ${holdCard}, cs = getComputedStyle(el), b = getComputedStyle(el, '::before');
     return parseFloat(cs.borderLeftWidth) === 0 && parseFloat(cs.borderTopWidth) === 0 &&
@@ -616,6 +623,19 @@ check('the held ring is the card plus 2px each way, over the bucket stripe', awa
       getComputedStyle(el).borderLeftColor === 'rgba(0, 0, 0, 0)' &&
       Math.abs(parseFloat(a.left) + parseFloat(getComputedStyle(el).borderLeftWidth) + 1) < 0.5 &&
       parseFloat(b.left) === -parseFloat(getComputedStyle(el).borderLeftWidth) && getComputedStyle(el).outlineStyle === 'none'; })()`))
+/* The default, and what the page script sets without ?cardmark=stripe: the stripe is gone and the bucket's name
+   carries a dot in the bucket's colour. Same markup, so the same card from the React component in the matrix preview. */
+await evalJS(`document.documentElement.dataset.cardmark = 'dot'`)
+check('in the dot version the card draws no stripe', await evalJS(
+  `getComputedStyle(${holdCard}, '::before').content === 'none'`))
+check('and a bucket name carries a dot in its colour; the stripe version has none', await evalJS(
+  `(() => { const card = document.createElement('div'); card.setAttribute('data-slot', 'item-card');
+    card.style.setProperty('--card-accent', 'rgb(1, 2, 3)'); card.innerHTML = '<div data-slot="item-card-eyebrow"><span class="bucket">B</span></div>';
+    document.body.appendChild(card); const b = card.querySelector('.bucket');
+    const dot = getComputedStyle(b, '::before'); const ok = dot.content !== 'none' && dot.backgroundColor === 'rgb(1, 2, 3)' &&
+      parseFloat(dot.width) === 7 && dot.borderRadius.indexOf('50%') === 0;
+    document.documentElement.dataset.cardmark = 'stripe'; const off = getComputedStyle(b, '::before').content === 'none';
+    document.documentElement.dataset.cardmark = 'dot'; card.remove(); return ok && off })()`))
 await evalJS(`window.__eff = el => { let o = 1; for (; el; el = el.parentElement) o *= +getComputedStyle(el).opacity; return o }`)
 check('the rest of the page dims while a card is held, and the held card does not', await evalJS(
   `(() => { const other = document.querySelector('#board .tenon-card[data-id="bd0001"]');
