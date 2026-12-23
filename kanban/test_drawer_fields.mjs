@@ -105,7 +105,7 @@ try {
     if (els.some(e => !e)) return false;
     for (let i = 1; i < els.length; i++) if (!(els[i-1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
     const last = [...d.children].pop();
-    return last.querySelector('.tagchips') && !last.matches('details') && !d.querySelector('details:not([data-collapse=notes]), hr.dsep');
+    return last.querySelector('.tagchips') && !last.matches('details') && !d.querySelector('details:not([data-collapse=notes])');
   })()`))
   check('Bucket, Theme and Description are the first three things in Details', await evalJS(`(() => {
     const d = ${dsel}, kids = [...d.querySelectorAll(':scope > .field')];
@@ -147,7 +147,11 @@ try {
   const emptyLeft = await textLeft('.dcol-side [data-collapse="sugg:Message suggestions"]')
   const titleLeft = await textLeft('.dcol-main > div.field.sugg.heading')
   const detailsLeft = await textLeft('.dcol-main > details[data-collapse="details"] > summary')
-  check('Title starts where the folding top-level headings do', titleLeft === detailsLeft, titleLeft + ' vs ' + detailsLeft)
+  /* Changed 23 Dec 2026 (it was: starts where the folding headings do). Title does not fold, so it keeps no room for
+     an arrow, and its label is flush left like the field labels under Details. */
+  const bucketLeft = await evalJS(`(() => { const n = [...document.querySelector('.dcol-main details[data-collapse="details"] .field > span').childNodes].find(c => c.nodeType === 3);
+    const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().left * 10) / 10 })()`)
+  check('Title starts where the field labels do, with no room kept for an arrow', titleLeft === bucketLeft && titleLeft < detailsLeft, titleLeft + ' vs ' + bucketLeft + ' (Details ' + detailsLeft + ')')
   await evalJS(`__t().body.push('  - Suggested message: "Hello"'); openDrawer(__t().id)`)
   await wait(300)
   await settled()

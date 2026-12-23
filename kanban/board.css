@@ -2545,10 +2545,6 @@
     .dcol-main{flex:1.15 1 0}
     .dcol-side{flex:1 1 0}
   }
-  /* Each side-column section leads with a rule meant to separate it from the
-     one above — the same markup used in the single-column stack. First in a
-     column, there is nothing above it to separate from. */
-  .dcol > hr.dsep:first-child{display:none}
   /* Delete and Close sit in the same group as Make headline, so they are drawn
      to its metrics rather than to the page-wide .btn ones — three buttons on
      one line at two heights reads as an accident. Only the box is shared: each
@@ -2634,7 +2630,6 @@
      off screen. The label becomes the <summary>: clicking it is the whole
      interaction, and the browser's own show/hide does the rest, so nothing
      here has to track which section is open beyond a CSS arrow. */
-  .dsep{border:none; border-top:1px solid var(--tenon-stroke-default); margin:0}
   details.field > summary:where(:not([data-slot])), details.sugg > summary:where(:not([data-slot])){
     cursor:pointer; list-style:none; display:flex; align-items:center; gap:5px;
   }
@@ -2652,7 +2647,7 @@
        title -> first line     8px   --tenon-dimension-100
        item  -> item           8px   --tenon-dimension-100   (cards in a list)
        subsection -> subsection 12px --tenon-dimension-150
-       section -> section      25px  12px + the 1px .dsep rule + 12px,
+       section -> section      25px  12px + the section's 1px rule + 12px,
                                       --tenon-dimension-150, the .dcol gap
      Top level is larger than a subsection, and the rule sits evenly between
      two top-level sections. A <details> is a flex column with a gap (see
