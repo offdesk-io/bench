@@ -23,9 +23,15 @@
  * bare globals, but taking them as arguments keeps the component testable
  * without a board around it, and makes the dependency visible in one place
  * instead of buried at the point of use.
+ *
+ * Since 23 Dec 2026 the list is one panel of a sheet, as Binder's lists are
+ * (components/sheet-panel.tsx), and each folder a row of it under a hairline
+ * (theme/overview-looks.css). The column's hooks and the row's classes stay.
  */
 import type { ReactNode } from 'react'
-import { Alert, Column, ColumnEmpty, Spinner } from '@tiagopedras/tenon'
+import { Alert, Spinner } from '@tiagopedras/tenon'
+import { SheetPanel } from '@/components/sheet-panel'
+import { BoardEmpty } from '@/components/board-column'
 import { InlineMd } from './InlineMd'
 
 export interface ProjectSummary {
@@ -97,7 +103,7 @@ function ProjectItem(props: {
     <article className="repitem projitem" data-project={p.name}>
       <button className="rephead">
         <span className="reptitle">{p.external ? p.name.split('/').pop() : p.name}</span>
-        <span className={'tag ' + tagClass}>{tagLabel}</span>
+        <span className={'tag ' + tagClass} data-slot="badge">{tagLabel}</span>
       </button>
       <code className="pcpath">{(p.external ? '' : 'data/projects/') + p.name + '/'}</code>
       <div className="repmeta">
@@ -143,6 +149,7 @@ export function ProjectsView(props: ProjectsViewProps) {
       Sort{' '}
       <select
         id="projectSort"
+        className="h-7 min-w-0 border border-input bg-background px-2 text-xs text-foreground"
         title="Sort projects"
         value={sort}
         onChange={e => onSortChange(e.target.value)}
@@ -152,17 +159,13 @@ export function ProjectsView(props: ProjectsViewProps) {
     </label>
   )
 
-  /* --pcols:1 so the single track keeps the board's own 322px floor and then
-     takes whatever width is going, rather than a six-column row with five
-     empty tracks in it. */
   return (
-    <div className="lists pview" style={{ ['--pcols' as string]: 1 }}>
-      <Column
+    <div data-slot="projects" data-sheet="" className="pvsheet">
+      <SheetPanel
         id="projectsCol"
-        titleAs="h3"
         title="Projects"
         className="reportsview projectsview"
-        sort={sortControl}
+        actions={sortControl}
         count={projects ? projects.length : ''}
         desc={
           <>
@@ -172,9 +175,9 @@ export function ProjectsView(props: ProjectsViewProps) {
             it yet, or the work it names is already finished and ticked off.
           </>
         }
-        bodyClassName=""
-        children={<div id="projectsOut">{body}</div>}
-      />
+      >
+        <div id="projectsOut" className="sheetrows">{body}</div>
+      </SheetPanel>
     </div>
   )
 }
@@ -184,13 +187,10 @@ export function ProjectsView(props: ProjectsViewProps) {
    — no sort, no count, no fetch. */
 export function ProjectsEmpty(props: { message?: string }) {
   return (
-    <div className="lists pview" style={{ ['--pcols' as string]: 1 }}>
-      <Column
-        titleAs="h3"
-        title="Projects"
-        className="reportsview"
-        children={<ColumnEmpty boxed>{props.message || 'No file loaded yet.'}</ColumnEmpty>}
-      />
+    <div data-slot="projects" data-sheet="" className="pvsheet">
+      <SheetPanel title="Projects" className="reportsview">
+        <BoardEmpty>{props.message || 'No file loaded yet.'}</BoardEmpty>
+      </SheetPanel>
     </div>
   )
 }

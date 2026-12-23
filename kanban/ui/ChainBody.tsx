@@ -3,14 +3,16 @@
  *
  * `chainSection()` in 10-reference-sections.js still works out which tasks are
  * blocked, ranks them by what is riding on them and finds each blocker; this
- * draws the answer. Each ticket is Tenon's `Card` with the board's `chaincard`
- * class kept on it, since the arrows, the dashed edge on a blocker and the
- * strikethrough on a finished one are that class's rules. A click on a ticket
- * opens the task through the `data-open` attribute, which one delegated
- * listener on `#lists` reads.
+ * draws the answer. Each ticket is drawn as Binder's ItemCard, as the board's
+ * cards are since 23 Dec 2026, keeping Tenon's `tenon-card` and the board's
+ * `chaincard` class, which the drawer's own blockers share (19-drawer.js).
+ * The Matrix's look for them is in theme/overview-looks.css, under `.mview`,
+ * so the drawer keeps its own. A click on a ticket opens the task through the
+ * `data-open` attribute, which one delegated listener on `#lists` reads.
  */
 import type { CSSProperties } from 'react'
-import { Card, ColumnEmpty } from '@tiagopedras/tenon'
+import { cn } from '@/lib/utils'
+import { BoardEmpty } from '@/components/board-column'
 import { InlineMd } from './InlineMd'
 
 export interface ChainTicket {
@@ -34,38 +36,37 @@ export interface ChainEntry {
 
 function Ticket({ t, role }: { t: ChainTicket, role: 'dep' | 'target' }) {
   const missing = !t.id
-  const cls = 'chaincard' + (role === 'dep' ? ' dep' : ' target') + (missing ? ' missing' : '') + (t.done ? ' done' : '')
-  /* The tooltip goes on a wrapper that draws nothing, because `Card` spends
-     its own `title` prop on the card's title and has no way to set the HTML
-     attribute. `display: contents` keeps the card a direct child of the flex
-     row it sits in, and a tooltip still shows over everything inside it. */
   return (
-    <span title={missing ? 'No task carries this slug' : 'Open this task'} style={{ display: 'contents' }}>
-      <Card
-        as="div"
-        className={cls}
-        style={{ ['--bc' as string]: t.color } as CSSProperties}
-        data-open={t.id}
-      >
-        {missing ? (
-          <span className="chaintitle">{'#' + t.slug + ' missing'}</span>
-        ) : (
-          <>
-            <span className="chaintitle">
-              <InlineMd text={t.title} />
-              {t.done ? ' \u2713' : ''}
-            </span>
-            <div className="chainwhere">{t.where}</div>
-          </>
-        )}
-      </Card>
-    </span>
+    <div
+      data-slot="item-card"
+      className={cn(
+        'tenon-card chaincard flex min-w-0 flex-col gap-0.5 rounded-md border-0 bg-card px-3 py-2.5 text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10',
+        role, missing && 'missing bg-destructive/10 ring-destructive/30', t.done && 'done',
+        role === 'target' && 'shadow-none ring-0',
+        !missing && role === 'dep' && 'cursor-pointer hover:ring-foreground/20',
+      )}
+      style={{ ['--bc' as string]: t.color, ['--card-accent' as string]: t.color } as CSSProperties}
+      data-open={t.id}
+      title={missing ? 'No task carries this slug' : 'Open this task'}
+    >
+      {missing ? (
+        <span className="chaintitle">{'#' + t.slug + ' missing'}</span>
+      ) : (
+        <>
+          <span data-slot="item-card-title" className="chaintitle font-medium">
+            <InlineMd text={t.title} />
+            {t.done ? ' \u2713' : ''}
+          </span>
+          <div className="chainwhere">{t.where}</div>
+        </>
+      )}
+    </div>
   )
 }
 
 export function ChainBody({ entries }: { entries: ChainEntry[] }) {
   if (!entries.length) {
-    return <ColumnEmpty>Nothing carries a <code>blocked-by:</code> tag.</ColumnEmpty>
+    return <BoardEmpty>Nothing carries a <code>blocked-by:</code> tag.</BoardEmpty>
   }
   return (
     <>

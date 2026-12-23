@@ -19,7 +19,8 @@
  * Five columns until 19 Sep 2026, then seven, then three when Context and
  * Delegate to Claude went and Reports became a tab. Four now: Tasks finished
  * is back, leading the row at twice a reference column's width, and Written
- * reports stays on the Reports tab. What
+ * reports stays on the Reports tab. Since 23 Dec 2026 they are panels of one
+ * grid in a sheet, under a row of figures, in Binder's Overview look. What
  * they hold is kanban/test_reports.mjs's; what this suite adds about them is
  * that they are there, that they fold like the rest, and that the row's tracks
  * counted them.
@@ -124,14 +125,37 @@ check('the four columns are drawn, in reading order', await evalJS(`
 `) === 'Tasks finished|Big rocks|This week|Quick wins',
   await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
 
-/* The row is Tenon's fill board: four columns, sharing the width by their grow. */
-await evalJS(`window.__cols = () => [...document.querySelectorAll('.tenon-board--fill > .tenon-column')]`)
-check('the row is a fill board of four columns', await evalJS(`
-  __cols().length === 4 && getComputedStyle(document.querySelector('.tenon-board--fill')).display === 'flex'
-`))
-check('and Tasks finished grows twice as fast as a reference column', await evalJS(`
-  __cols().map(c => getComputedStyle(c).flexGrow).join(',')
-`) === '2,1,1,1', await evalJS(`__cols().map(c => getComputedStyle(c).flexGrow).join(',')`))
+/* Since 23 Dec 2026 the row is one grid of four panels in Overview's sheet,
+   under a row of figures, as Binder's Overview is. It was Tenon's fill board,
+   four flex columns sharing the width by their grow. */
+await evalJS(`window.__cols = () => [...document.querySelectorAll('.tenon-board > .tenon-column')]`)
+check('the row is one grid of four panels, in the sheet under the figures', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board'), sheet = row?.closest('[data-sheet]');
+  const figs = sheet?.querySelector('[aria-label="Figures"]');
+  return __cols().length === 4 && getComputedStyle(row).display === 'grid' && !!figs &&
+    figs.compareDocumentPosition(row) === Node.DOCUMENT_POSITION_FOLLOWING;
+})()`))
+check('the figures lead with what got done, then one per reference panel, in their order', await evalJS(`
+  [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.firstElementChild.textContent).join('|')
+`) === 'Tasks finished|Big rocks|This week|Quick wins', await evalJS(`
+  [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.firstElementChild.textContent).join('|')`))
+check('and Tasks finished takes two of the row\'s five tracks at desktop width', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board');
+  return getComputedStyle(row).gridTemplateColumns.split(' ').length + '/' +
+    __cols().map(c => getComputedStyle(c).gridColumnEnd).join(',');
+})()`) === '5/span 2,auto,auto,auto', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board');
+  return getComputedStyle(row).gridTemplateColumns + ' / ' + __cols().map(c => getComputedStyle(c).gridColumnEnd).join(',');
+})()`))
+/* Tiago, 23 Dec 2026: a grid with no space between its cards, as the rest. In
+   the OFFDESK theme, the one this page opens in, the panels' shared edge is
+   the row's 1px gap over the line colour. */
+check('in the OFFDESK theme the panels share one hairline: a 1px gap and no edge of their own', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board'), cs = getComputedStyle(row);
+  return document.documentElement.classList.contains('theme-offdesk') && cs.columnGap === '1px' && cs.rowGap === '1px' &&
+    __cols().every(c => getComputedStyle(c).boxShadow === 'none');
+})()`), await evalJS(`(() => { const cs = getComputedStyle(document.querySelector('.tenon-board'));
+  return document.documentElement.className + ' / ' + cs.columnGap + ' / ' + __cols().map(c => getComputedStyle(c).boxShadow).join(' | ') })()`))
 
 /* Context lives on the Memory page and Delegate to Claude is not drawn. */
 check('Overview has no Context column and no Delegate to Claude panel', await evalJS(`
@@ -142,12 +166,13 @@ check('Written reports is not here, it has the Reports page', await evalJS(`
   !/Written reports/.test(document.querySelector('#lists').textContent)
 `))
 
-/* Two reference columns and the gap between them, so the wide column lines up
-   with the pair beside it when the row is down to its floors. */
-check('Tasks finished stops at two reference floors and the gap between them', await evalJS(`
-  (() => { const w = __cols().map(c => parseFloat(getComputedStyle(c).minWidth));
-    return w[0] === 2 * w[1] + 16 && w[1] === w[2] && w[2] === w[3] && w[1] > 300 })()
-`), await evalJS(`__cols().map(c => getComputedStyle(c).minWidth).join(',')`))
+/* Two reference panels and the gap between them, so the wide panel lines up
+   with the pair beside it. */
+check('Tasks finished is exactly two reference panels and the gap between them wide', await evalJS(`
+  (() => { const w = __cols().map(c => c.getBoundingClientRect().width);
+    const gap = parseFloat(getComputedStyle(document.querySelector('.tenon-board')).columnGap);
+    return Math.abs(w[0] - (2 * w[1] + gap)) < 1 && Math.abs(w[1] - w[2]) < 1 && Math.abs(w[2] - w[3]) < 1 && w[1] > 200 })()
+`), await evalJS(`__cols().map(c => c.getBoundingClientRect().width.toFixed(1)).join(',')`))
 
 check('a hint with a tag in it renders the tag as code, not literal backticks', await evalJS(`
   document.querySelector('.tenon-board .tenon-column:nth-child(3) .tenon-column__desc code')?.textContent

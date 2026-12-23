@@ -110,7 +110,8 @@ export interface TaskCardProps {
 const TONES = new Set<string>(['neutral', 'accent', 'success', 'warning', 'error', 'info', 'running', 'urgent', 'soon'])
 const toneOf = (t: string): ToneBadgeVariant => (TONES.has(t) ? t : 'neutral') as ToneBadgeVariant
 
-function ChipSpan({ c }: { c: Chip }) {
+/* Exported for Overview's reference cards (OverviewBodies.tsx), which carry the same chips. */
+export function ChipSpan({ c }: { c: Chip }) {
   const avatar = c.avatarHTML
     ? <span className="avatar" dangerouslySetInnerHTML={{ __html: c.avatarHTML }}
         {...(c.avatarOnly ? { role: 'img', 'aria-label': c.label || c.title } : {})} />
