@@ -13,6 +13,8 @@ function delegatedToAgent(t){
 }
 
 function matches(t, tierName){
+  // A draft from a column's Add button has no card until it is settled.
+  if (state.draft && t.id === state.draft.id) return false;
   // Scoring a task the owner has already finished is busywork, so done ones never
   // count as needing it however they are tagged.
   if (state.unscoredOnly && (t.done || !unscored(t))) return false;

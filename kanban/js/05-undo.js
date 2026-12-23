@@ -54,7 +54,10 @@ function updateUndoButton(){
    Reload from disk already does. Fresh ids mean the drawer can't stay open on
    whatever was showing, same as any other reparse. */
 function undo(){
-  if (state.locked || !undoStack.length) return;
+  if (state.locked) return;
+  // A draft is settled first, so a titled one is the step this takes back.
+  if (state.draft) closeDrawer();
+  if (!undoStack.length) return;
   clearTimeout(undoTimer);
   undoTimer = null;
   const text = undoStack.pop();

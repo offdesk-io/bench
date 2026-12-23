@@ -1249,19 +1249,72 @@ function dropTask(id, tierName, zone, clientY){
 }
 
 /* `title` is given when the owner has already written it (the first-task input
-   on an empty board, one call per line): the task is made and no drawer opens. */
+   on an empty board, one call per line): the task is made and no drawer opens.
+
+   Without one, which is a column's Add button, the drawer opens on a draft
+   (state.draft). The draft sits in the document so every field in the drawer
+   finds it with locate() as it would any task, but nothing else sees it: its
+   card is left off the board (matches()), markDirty() is a no-op, saveFile()
+   and the watcher wait, and no undo step is taken. settleDraft() ends it when
+   the drawer closes or another task opens: with a title it becomes a card, as
+   one undo step; without one it goes, and the document is as it was before
+   the button was pressed. */
 function addTask(tierName, title){
   if (state.locked) return;
+  if (!title && state.draft) settleDraft(true);
+  // Burst closed here, so the step a draft becomes undoes to exactly this.
+  if (!title) { clearTimeout(undoTimer); undoTimer = null; undoBaseline = serializeDoc(state.doc); }
+  const tiersBefore = new Set();
+  state.doc.buckets.forEach(b => b.tiers.forEach(x => tiersBefore.add(x)));
   const tier = ensureTier(defaultAddBucket(), tierName);
-  const t = { id: uid(), done:false, title: title || 'New task', bold:true, impact:'', effort:'', due:'', to:'',
+  const t = { id: uid(), done:false, title: title || '', bold:true, impact:'', effort:'', due:'', to:'',
               urgent:false, week:false, slug:'', blockedBy:[], rank:null, extra:[], body:[], raw:'', dirty:true };
   tier.tasks.push(t);
-  markDirty(); refreshView();
-  if (title) return t;
+  if (title) { markDirty(); refreshView(); return t; }
+  state.draft = { id: t.id, baseline: undoBaseline, tiersBefore };
   state.newTaskId = t.id;
   state.addOpener = { id: t.id, tier: tierName };   // closeDrawer() hands focus back to this column's Add button
   openDrawer(t.id, true);
   return t;
+}
+
+/* The open draft's task, or null. */
+function draftTask(){
+  const loc = state.draft && state.doc && locate(state.draft.id);
+  return loc ? loc.task : null;
+}
+
+/* Ends the draft. keep: a draft with a title becomes a card, marked dirty as one
+   undo step back to the board before Add. Otherwise, and always without a
+   title, it is taken out along with any column ensureTier() made for it, and
+   whatever else it touched from the drawer (the headline moving to it, say)
+   is put back by reparsing the text from before Add. Nothing was marked dirty,
+   so nothing is saved either way until markDirty() says so here. Returns the
+   kept task, or null. */
+function settleDraft(keep){
+  const d = state.draft;
+  if (!d) return null;
+  state.draft = null;
+  if (state.newTaskId === d.id && !keep) state.newTaskId = null;
+  const loc = state.doc && locate(d.id);
+  const title = loc ? loc.task.title.trim() : '';
+  if (keep && title) {
+    loc.task.title = title;
+    loc.task.dirty = true;
+    clearTimeout(undoTimer); undoTimer = null; undoBaseline = d.baseline;
+    markDirty(); refreshView();
+    return loc.task;
+  }
+  if (!state.doc) return null;
+  if (loc) loc.tier.tasks.splice(loc.index, 1);
+  state.doc.buckets.forEach(b => { b.tiers = b.tiers.filter(x => d.tiersBefore.has(x) || x.tasks.length); });
+  if (serializeDoc(state.doc) !== d.baseline) {
+    const queued = state.doc.queued;
+    state.doc = parseDoc(d.baseline);
+    if (queued) state.doc.queued = queued;
+  }
+  refreshView();
+  return null;
 }
 
 /* Taking work back off Claude has to take the prompt with it.

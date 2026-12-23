@@ -155,8 +155,9 @@ async function watchOnce(){
      is the fallback for a server from before X-Todo-Hash existed. */
   const moved = (hash && state.diskHash) ? hash !== state.diskHash : stamp !== state.diskStamp;
   if (!moved) { state.diskStamp = stamp; state.diskHash = hash; return; }
-  // Asked again on the next tick, once the field is left.
-  if (editingNow()) return;
+  // Asked again on the next tick, once the field is left, or once a draft from
+  // a column's Add button is settled: a reload would drop it.
+  if (editingNow() || state.draft) return;
 
   /* Unsaved work here as well: saved now, which merges it with the file on
      the server and brings this tab up to what was written. Only the same

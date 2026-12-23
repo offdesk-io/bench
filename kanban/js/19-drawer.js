@@ -1267,6 +1267,12 @@ function clearDrawerBody(){
 }
 
 function openDrawer(id, focusTitle){
+  /* Another task opening ends a draft from a column's Add button, as closing
+     the drawer would. Its own sub-tasks keep it open. */
+  if (state.draft) {
+    const sub = !locate(id) && locateSub(id);
+    if ((sub ? sub.loc.task.id : id) !== state.draft.id) settleDraft(true);
+  }
   const loc = locate(id);
   if (!loc) {
     /* Not a task, so it may be the id written on a sub-task's line. Its task
@@ -1299,6 +1305,7 @@ function openDrawer(id, focusTitle){
   // may change — every field below is disabled and nothing is wired to it.
   const ro = state.locked;
   const fresh = state.newTaskId === id && !ro;
+  const draftNow = !!state.draft && state.draft.id === id;
   // Same list as the board, Done included: a ticked-off task is in the Done
   // column there, so the panel says the same thing rather than hiding it in a
   // tick box that has nothing to do with the other columns.
@@ -1339,8 +1346,9 @@ function openDrawer(id, focusTitle){
      The help line truncates rather than wrapping when the drawer is narrow, and
      the read-only one is the sentence worth reading. */
   mountDrawerHead({
-    title: ro ? 'View task (read-only)' : fresh && t.title === 'New task' ? 'New task' : 'Edit task',
-    help: (ro ? 'Read-only — from a backup, nothing here can be changed.' : 'Changes save automatically') +
+    title: ro ? 'View task (read-only)' : fresh && !t.title.trim() ? 'New task' : 'Edit task',
+    help: (ro ? 'Read-only — from a backup, nothing here can be changed.'
+              : draftNow ? 'Saved when you close, once it has a title' : 'Changes save automatically') +
           (authorLong(t) ? ' · ' + authorLong(t) : ''),
     headline: {
       on: !!t.headline,
@@ -1374,7 +1382,7 @@ function openDrawer(id, focusTitle){
       markDirty(); refreshView(); openDrawer(id);
     }
   };
-  const canStart = !proj && !ro && !state.demo && !listFolder;
+  const canStart = !proj && !ro && !state.demo && !listFolder && !draftNow;
   const startLinks = canStart
     ? '<div class="dlinks"><button type="button" class="btn outline small" id="f-projstart">Start a project</button>' +
       '<button type="button" class="btn outline small" id="f-projpick">Use an existing folder</button></div>' +
@@ -1433,7 +1441,7 @@ function openDrawer(id, focusTitle){
       (bucketAgentOfTask(t) || agentOf(t.to)
         ? '<span class="help">The bucket’s agent does the work. Plan first, it waits for your yes to the plan; free rein, it starts straight away. You review what it makes.</span>'
         : '') +
-      (!DRAWER_HIDDEN.chatwith && chat.available() && !ro
+      (!DRAWER_HIDDEN.chatwith && chat.available() && !ro && !draftNow
         ? '<button type="button" class="btn outline small" id="f-chatwith">New chat with this task</button>'
         : ''),
     /* Read-only — the `repeat:` tag is set by the pa skill, never typed into
@@ -1493,7 +1501,7 @@ function openDrawer(id, focusTitle){
 
   $('#f-title').oninput  = e => {
     t.title = e.target.value; touch();
-    if (fresh) $('#drawerTitle').textContent = t.title && t.title !== 'New task' ? 'Edit task' : 'New task';
+    if (fresh) $('#drawerTitle').textContent = t.title.trim() ? 'Edit task' : 'New task';
   };
   $('#f-to').onchange = e => {
     const was = agentOf(t.to);
@@ -2028,6 +2036,7 @@ function drawerSections(){
 }
 
 function closeDrawer(){
+  settleDraft(true);
   const opener = state.addOpener;
   state.addOpener = null;
   state.openTask = null;
@@ -2461,6 +2470,7 @@ document.addEventListener('click', e => {
 
 $('#del').onclick = () => {
   if (state.locked) return;
+  if (state.draft) { settleDraft(false); closeDrawer(); return; }   // nothing made yet, nothing to ask
   const loc = state.openTask && locate(state.openTask);
   if (!loc) return;
   if (!confirm('Delete "' + loc.task.title + '"? This removes it from todo.md when you save.')) return;
@@ -2478,7 +2488,21 @@ document.addEventListener('keydown', e => {
     else if (!state.openTask && !state.openProject && state.selectedIds.size) clearSelection();
     else closeDrawer();
   }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    // Saving a draft with a title makes its card, and the drawer stays on it.
+    const d = draftTask();
+    if (d && d.title.trim()) {
+      const back = document.activeElement && document.activeElement.id;
+      const t = settleDraft(true);
+      if (t) {
+        openDrawer(t.id);
+        const el = back && document.getElementById(back);
+        if (el) { el.focus(); if (el.tagName === 'INPUT' && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); }
+      }
+    }
+    saveFile();
+  }
   // Not while a field has focus — cmd/ctrl+Z there means "undo my last few
   // keystrokes", which the browser already does natively on that one field.
   // Hijacking it for a whole-document undo would be a surprise, not a fix.

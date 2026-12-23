@@ -722,7 +722,9 @@ function finishTask(t){
 }
 
 function markDirty(){
-  if (state.locked) return;
+  // A draft from a column's Add button changes nothing until it is settled
+  // (settleDraft(), 18-timeline.js), which marks it then.
+  if (state.locked || state.draft) return;
   noteUndo();
   applyDirty();
 }

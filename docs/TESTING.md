@@ -93,6 +93,16 @@ Done can each be looked at while they last. `saveFile` is stubbed and every
 other write is torn out of `fetch`. It tells the board a chat engine is there,
 so unlike `test_chats.mjs` it passes from a worktree.
 
+**`kanban/test_add_draft.mjs`** is a column's Add button end to end, and it
+saves for real: unlocked, with the real autosave and watcher, on the runner's
+`_test` list, which it reads from disk (`BOARD_DATA_ROOT`). Add opens the drawer
+on a draft (`addTask()`, `settleDraft()` in `18-timeline.js`), and what it pins
+is that a draft closed empty leaves the file byte for byte as it was, with no
+undo step, while one closed with a title is one card and one undo step. That
+can only be asked of the file itself, so it refuses to run outside the runner.
+It covers the keyboard, Escape, the faded area, ⌘S, an outside edit arriving
+while a draft is open, and the phone at 400px.
+
 **`kanban/test_projects.mjs`** covers both halves of the Projects view — the tab
 listing every folder under `data/projects/`, and the drawer that shows what's
 inside one, describes it, and says when it was last touched. It stubs

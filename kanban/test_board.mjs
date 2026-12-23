@@ -319,10 +319,12 @@ check('every column that can be added to ends in an Add task button named for it
       cs.borderTopStyle !== 'dashed' && cs.borderTopColor === 'rgba(0, 0, 0, 0)' && b.matches('[data-slot=column-add]')
   })
 })()`), await evalJS(`JSON.stringify([...document.querySelectorAll('#board .tenon-column')].map(c => { const b = c.querySelector('[data-slot=column-add]'); return [c.dataset.tier, b && b.getAttribute('aria-label'), b && getComputedStyle(b).borderTopStyle] }))`))
-await evalJS(`document.querySelector('#board .tenon-column[data-tier="To do"] .addbtn').click()`)
+await evalJS(`window.__beforeAdd = document.querySelectorAll('#board .tenon-column[data-tier="To do"] .tenon-card').length;
+  document.querySelector('#board .tenon-column[data-tier="To do"] .addbtn').click()`)
 await wait(150)
-check('+ Add task puts a new card in that column', await evalJS(`__titles('To do')`).then(t => t.includes('New task')))
-check('the new card\'s title has focus', await evalJS(`document.activeElement && document.activeElement.id === 'f-title'`))
+check('+ Add task opens the drawer and puts no card in the column yet', await evalJS(`$('#drawer').classList.contains('open') && !!state.draft &&
+  document.querySelectorAll('#board .tenon-column[data-tier="To do"] .tenon-card').length === window.__beforeAdd`))
+check('its Title has focus', await evalJS(`document.activeElement && document.activeElement.id === 'f-title'`))
 await evalJS(`closeDrawer()`)
 await wait(100)
 check('closing the form hands focus back to that column\'s Add button', await evalJS(`document.activeElement && document.activeElement.dataset.add === 'To do'`))

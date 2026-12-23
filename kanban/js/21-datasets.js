@@ -796,6 +796,9 @@ async function saveFile(auto, forceBackup){
     return;
   }
   if (state.locked || !state.doc || !state.dirty) return;
+  // A draft from a column's Add button is in the document, unfinished. The
+  // save waits for the drawer to close (settleDraft()).
+  if (state.draft) return;
   // A folder opened on the hosted page: written by the page itself.
   if (listFolder) return saveToFolder(auto);
   // The server has moved to another list since this one was read. Saving would
