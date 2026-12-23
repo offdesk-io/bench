@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import fs from 'node:fs'
 
@@ -8,6 +9,12 @@ import fs from 'node:fs'
  * would be deferred past every one of them, so the bundle this config writes is
  * an IIFE that hangs one global, `BoardUI`, and is loaded with an ordinary
  * <script src> like everything else. Nothing about the existing page changes.
+ *
+ * It was a lib build until the shadcn parts came in, 23 Dec 2026. A lib build
+ * inlines every file its CSS points at, so each font would have gone into
+ * board-ui.css as base64, every subset of every weight. An application build
+ * with one entry and an IIFE output writes the same one script and one
+ * stylesheet, and the fonts as files beside them.
  *
  * Output goes to kanban/dist/, which the server already serves as a static path
  * under the repo root — so there is no route to add and no server restart in
@@ -38,10 +45,30 @@ function tenonCss() {
           console.warn(`@tiagopedras/tenon is not installed, so the board will have no ${f === 'tenon.css' ? 'colours' : 'cards'}. Run npm install.`)
           continue
         }
-        fs.copyFileSync(from, path.resolve(__dirname, 'kanban/dist', f))
+        fs.writeFileSync(path.resolve(__dirname, 'kanban/dist', f), inLegacyLayer(fs.readFileSync(from, 'utf8')))
       }
     },
   }
+}
+
+/* Each copy goes into the `legacy` cascade layer, the one board.css is in
+ * (kanban/index.html names the order), so the theme's bridge and the shadcn
+ * parts' classes outrank Tenon 0's the way they outrank the board's. An
+ * @import cannot sit inside a layer block, so any leading @import moves in
+ * front of it and names the layer itself, except Google's Inter, which
+ * tenon.css asks for and nothing draws in any more: the faces come with
+ * Tenon 1, from the bundle. */
+function inLegacyLayer(css: string): string {
+  /* The address is matched whole, quotes included, because Google's font
+     addresses carry semicolons of their own (wght@400;500). */
+  const lead = /^\s*@import\s+(url\((?:'[^']*'|"[^"]*"|[^)]*)\)|'[^']*'|"[^"]*")\s*;/
+  const imports: string[] = []
+  let rest = css
+  for (let m = lead.exec(rest); m; m = lead.exec(rest)) {
+    if (!m[1].includes('fonts.googleapis.com')) imports.push(`@import ${m[1]} layer(legacy);\n`)
+    rest = rest.slice(m[0].length)
+  }
+  return `${imports.join('')}@layer legacy{\n${rest.trim()}\n}\n`
 }
 
 /* The Agents view is PACKAGES/agents-engine/react, the same component the
@@ -58,25 +85,41 @@ const agentsUi = fs.existsSync(path.join(AGENTS_UI, 'index.ts'))
  * that path: the build is given it the way the server is (scripts/
  * deploy-on-server.sh reads it from Bench's env file). Unset is the root. The
  * board's own requests take the base from the server at run time (benchUrl()
- * in kanban/js/01-markdown-model.js); this is for any address the bundle itself
- * would write, and a lib build inlines its assets today, so it writes none. */
+ * in kanban/js/01-markdown-model.js); this is for any address the script itself
+ * would write, and it writes none. The stylesheet's are relative to it, below. */
 const BENCH_BASE = process.env.BENCH_BASE || ''
+
+const SHADCN_UI = path.resolve(__dirname, 'kanban/ui')
 
 export default defineConfig({
   base: BENCH_BASE ? BENCH_BASE + '/' : '/',
-  plugins: [react(), tenonCss()],
+  plugins: [react(), tailwindcss(), tenonCss()],
+  /* No public/ folder to copy into kanban/dist/: everything there is built. */
+  publicDir: false,
+  /* Where board-ui.css finds the fonts and anything else it points at: beside
+     itself, by a relative address. kanban/dist/ is served at /kanban/dist/ here
+     and at BENCH_BASE/kanban/dist/ on the server, and neither is the base, so
+     an address built from the base would miss. server.py serves files directly
+     in kanban/dist/ and no deeper, which is why assets get no folder of their
+     own. */
+  experimental: {
+    renderBuiltUrl: (_file, { hostType }) => (hostType === 'css' ? { relative: true } : undefined),
+  },
   resolve: {
-    alias: { '@tiagopedras/agents-engine/react': agentsUi },
+    /* `@/` is kanban/ui/, the path the shadcn parts in kanban/ui/components/ui/
+       import from (components.json names it), so a part copied from Binder
+       needs no edit to its imports. */
+    alias: { '@tiagopedras/agents-engine/react': agentsUi, '@': SHADCN_UI },
     /* That folder has no node_modules, so its imports of React and Tenon are
      * resolved from here, which also keeps the bundle to one copy of each. */
     dedupe: ['react', 'react-dom', '@tiagopedras/tenon'],
   },
-  /* Not optional, and not something the app-style build would have needed.
-     Vite substitutes process.env.NODE_ENV for an application build but leaves
-     it alone in lib mode, so without this the bundle carries React's
-     *development* build and ten live references to `process` — which does not
-     exist in a browser, so the board would throw on load rather than degrade.
-     Checked by kanban/ui/test_primitives.mjs, which greps the built file. */
+  /* Vite substitutes process.env.NODE_ENV for an application build, which this
+     is again, but left it alone while this was a lib build, and the bundle
+     then carried React's *development* build and ten live references to
+     `process` — which does not exist in a browser, so the board would throw on
+     load rather than degrade. Kept so a return to lib mode cannot bring that
+     back. Checked by kanban/ui/test_primitives.mjs, which greps the built file. */
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
   },
@@ -87,20 +130,29 @@ export default defineConfig({
        by a literal src, and a hash would mean index.html changing on every
        build — which is exactly the kind of churn that makes a diff unreadable.
        Cache-busting is the board's own '?t=' + Date.now() convention. */
-    lib: {
-      entry: path.resolve(__dirname, 'kanban/ui/index.ts'),
-      name: 'BoardUI',
-      formats: ['iife'],
-      fileName: () => 'board-ui.js',
-    },
     /* React is bundled in rather than left external. The alternative is two
        more <script> tags in a fixed order before this one, which is one more
        ordering rule for a page that already depends on 28 of them. */
     sourcemap: true,
-    /* The one stylesheet the bundle carries, the Agents view's, at a fixed
-       name beside board-ui.js for the same reason the script has one. */
+    /* One stylesheet for the whole bundle: Tailwind, the shadcn parts' needs
+       and the Agents view's rules. Split per chunk, an IIFE build would inject
+       its CSS from the script instead of writing a file the page can link. */
+    cssCodeSplit: false,
     rollupOptions: {
-      output: { assetFileNames: (info) => (info.name?.endsWith('.css') ? 'board-ui.css' : '[name][extname]') },
+      input: path.resolve(__dirname, 'kanban/ui/index.ts'),
+      /* Keep every export: an application build drops an entry's exports by
+         default, and those exports are BoardUI. A lib build did this itself. */
+      preserveEntrySignatures: 'strict',
+      output: {
+        format: 'iife',
+        name: 'BoardUI',
+        entryFileNames: 'board-ui.js',
+        /* An IIFE is one file, so anything imported lazily goes into it. */
+        inlineDynamicImports: true,
+        /* The stylesheet at a fixed name beside board-ui.js for the same
+           reason the script has one; fonts and the rest by their own names. */
+        assetFileNames: (info) => (info.name?.endsWith('.css') ? 'board-ui.css' : '[name][extname]'),
+      },
     },
   },
 })

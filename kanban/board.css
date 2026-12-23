@@ -1,3 +1,9 @@
+/* Everything in this file is in the `legacy` cascade layer (kanban/index.html
+   names the order), below Tailwind's utilities and above its reset, so a
+   restyled screen's classes win over the rules here. Add new rules inside the
+   block, above the closing brace at the end; one outside it would outrank
+   every layer. kanban/ui/test_primitives.mjs checks nothing is outside. */
+@layer legacy {
   /* ================= tokens =================================================
      There are none here any more. Every colour, shadow and radius this file
      reads comes from Tenon, linked ahead of this stylesheet in index.html and
@@ -16,6 +22,15 @@
      ------------------------------------------------------------------------- */
 
 *{box-sizing:border-box}
+  /* What the board took from the browser's own defaults and Tailwind's reset
+     (the base layer, below this one) now takes away. Found by comparing every
+     element's computed style before and after the reset came in, 23 Dec 2026;
+     each goes when its screen is restyled. In :where(), so they weigh what the
+     browser's own rules weighed and any other rule in this file still wins. */
+  :where(p.help){margin-block:1em}
+  :where(label.toggle input[type="checkbox"]){margin:3px 3px 3px 4px}
+  :where(code, kbd, samp, pre){font-family:var(--mono-font, monospace)}
+  :where(.start h2){font-weight:bold}
   html,body{height:100%}
   body{
     margin:0; color:var(--tenon-text-default);
@@ -3233,3 +3248,5 @@ body.signed-in #runAgentBtn{display:none !important}
   .memrow{grid-template-columns:1fr 1fr}
   .memrow__end{grid-column:1 / -1; justify-self:start}
 }
+
+} /* @layer legacy. Nothing below this line: see the top of the file. */

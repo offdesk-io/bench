@@ -143,6 +143,15 @@ Two rules for every view in `kanban/ui/`:
 - **Orchestration stays in `kanban/js/`.** Fetch, error branch, sort preference,
   anything reading `state.doc` — handed to the component as props.
 
+**The look** is Tenon 1's theme (`@tiagopedras/tenon-v1`, the one Binder
+uses), compiled with Tailwind from `kanban/ui/theme/index.css` and chosen by
+classes on `<html>` that the script at the top of `index.html` keeps in step
+with `data-theme`. `board.css` and Tenon 0 sit in the `legacy` cascade layer,
+`theme/bridge.css` points Tenon 0's variables at Tenon 1's, and
+`theme/legacy-looks.css` gives the string-built `.btn`, `.tag`, fields and
+menus the shadcn parts' class lists. New rules in `board.css` go inside its
+`@layer legacy { }` block.
+
 `kanban/ui/test_primitives.mjs` and `test_board.mjs` hold markup parity: change
 what a card shows in `cardModel()` (`09-columns.js`), and how `TaskCard` (React)
 draws it, together. `test_board.mjs` pins shapes (`CARD_PARITY`) captured from

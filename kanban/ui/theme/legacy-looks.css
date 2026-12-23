@@ -1,0 +1,171 @@
+/* The look of the shadcn parts, given to the classes the string-built half of
+ * the board already writes. kanban/js/ builds its buttons, tags, fields and
+ * menus as HTML text, so it cannot use <Button> or <Badge>; these rules apply
+ * the parts' own class lists to its classes instead, so one place decides
+ * what a button looks like for both halves.
+ *
+ * Each list is copied from the part named above it, in components/ui/, with
+ * three kinds of class left out: group/ markers, which @apply cannot take;
+ * Base UI's positioning (--anchor-width and the rest), which a menu drawn as a
+ * string never gets; and the open and close animations, which hang off data-
+ * attributes the string-built menu does not set. Change a part's classes and
+ * change its list here.
+ *
+ * In the components layer, above `legacy`, so these win over board.css
+ * wherever both set something, including a board.css rule for a variant or a
+ * place this file does not name: layer outranks specificity. The rules at the
+ * end hand those back to board.css with `revert-layer`, property by property,
+ * so a colored tag keeps its color and a button sized for its bar keeps its
+ * size. A new board.css rule of that kind needs a line there too.
+ */
+@layer components {
+  /* Button, base and the outline variant at the default size. A plain .btn has
+     an edge and the page's fill, which is Binder's outline button. */
+  .btn {
+    @apply inline-flex shrink-0 items-center justify-center rounded-2xl border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4;
+    @apply border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-transparent dark:hover:bg-input/30;
+    @apply h-8 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5;
+  }
+  /* Variants. Each starts by taking back the outline variant's edge and fill,
+     since a cva variant replaces the outline one where these add to it. */
+  .btn.primary {
+    @apply border-transparent dark:bg-primary;
+    @apply bg-primary text-primary-foreground hover:bg-primary/80;
+  }
+  .btn.ghost {
+    @apply border-transparent bg-transparent dark:bg-transparent;
+    @apply hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50;
+  }
+  .btn.danger {
+    @apply border-transparent;
+    @apply bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40;
+  }
+  /* .outline and .dashed were .btn without the panel fill. Binder's outline
+     button is already that in dark, and has no dashed edge of its own. */
+  .btn.outline,
+  .btn.dashed {
+    @apply bg-transparent;
+  }
+  .btn.dashed {
+    @apply border-dashed;
+  }
+  /* Pressed, as an open menu's button is. */
+  .btn.on {
+    @apply bg-muted text-foreground;
+  }
+  /* Approve and send back. Binder has no green button: approving is the main
+     action, so it is the default variant, and sending back is destructive. */
+  .btn.agree {
+    @apply border-transparent dark:bg-primary;
+    @apply bg-primary text-primary-foreground hover:bg-primary/80;
+  }
+  .btn.reject {
+    @apply border-transparent;
+    @apply bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40;
+  }
+  /* Button size sm. */
+  .btn.small,
+  .btn.mini {
+    @apply h-7 gap-1 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2;
+  }
+
+  /* Button, ghost variant, size icon-sm (28px, the size .iconbtn already was). */
+  .iconbtn {
+    @apply inline-flex shrink-0 items-center justify-center rounded-2xl border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4;
+    @apply hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50;
+    @apply size-7;
+  }
+
+  /* Badge, secondary variant: a quiet fill, as .tag was. */
+  .tag {
+    @apply inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-2xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!;
+    @apply bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80;
+  }
+
+  /* Input, for the drawer's and settings' one-line fields, by the same
+     selectors board.css uses, so a checkbox in a .field is left alone. */
+  .field input[type="text"],
+  .field input[type="date"],
+  .field input[type="time"] {
+    @apply h-8 w-full min-w-0 rounded-2xl border border-transparent bg-input/50 px-2.5 py-1 text-base transition-[color,box-shadow] duration-200 outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40;
+  }
+  /* Select's trigger, on the native <select>. */
+  .field select {
+    @apply flex w-fit items-center justify-between gap-1.5 rounded-2xl border border-transparent bg-input/50 px-3 py-2 text-sm whitespace-nowrap transition-[color,box-shadow] duration-200 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 h-8 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40;
+  }
+  /* Textarea, without flex, field-sizing-content and resize-none: the board's
+     text boxes size and resize themselves, and that is behavior, not look. */
+  .field textarea {
+    @apply min-h-16 w-full rounded-2xl border border-transparent bg-input/50 px-2.5 py-2 text-base transition-[color,box-shadow] duration-200 outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40;
+  }
+
+  /* Dropdown menu: the header's Lists menu and the column filter. */
+  .dropdown-panel {
+    @apply min-w-32 overflow-x-hidden overflow-y-auto rounded-2xl bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/5 outline-none dark:ring-foreground/10;
+  }
+  /* An item takes the highlight on hover, where Base UI's item takes it on
+     focus because it moves focus to the item under the pointer. */
+  .dropdown-item {
+    @apply relative flex min-h-7 cursor-default items-center gap-2 rounded-xl px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4;
+  }
+  .dropdown-label {
+    @apply px-2 py-1 text-xs text-muted-foreground;
+  }
+
+  /* Tenon 1's OFFDESK and 1984 restyle shadcn's own parts by their data-slot
+     (an outline button with no fill, a field on the panel fill with a darker
+     line, a menu held by a 1px line), which the string-built markup does not
+     carry. The same rules, for its classes. In :where(), so each weighs what
+     the rule above it weighs and a variant still wins. */
+  :where(.theme-offdesk) .btn {
+    background-color: transparent;
+    border-color: var(--border);
+  }
+  :where(.theme-offdesk) :is(.field input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea) {
+    background-color: var(--card);
+    border: 1px solid var(--field-line);
+    border-radius: 0;
+  }
+  :where(.theme-1984) :is(.field input[type="text"], .field input[type="date"], .field input[type="time"], .field select, .field textarea) {
+    background-color: #000000;
+    border-color: var(--edge);
+  }
+  :where(.theme-offdesk) .dropdown-panel {
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  :where(.theme-1984) .dropdown-panel {
+    box-shadow: 0 0 0 1px var(--edge);
+  }
+
+  /* Back to board.css: the variants and places it colors or sizes for itself. */
+  .tag:is(.due.soon, .due.over, .unblocks, .startdate, .session, .impact-high, .projlive, .projcompleted, .projorphan),
+  .backupsview .tag {
+    background-color: revert-layer;
+    border-color: revert-layer;
+    color: revert-layer;
+  }
+  .lockbar .btn {
+    background-color: revert-layer;
+    border-color: revert-layer;
+    color: revert-layer;
+  }
+  aside .dhead .btn {
+    height: revert-layer;
+    padding: revert-layer;
+    font-size: revert-layer;
+    font-weight: revert-layer;
+  }
+  .tenon-column__head .coledit {
+    width: revert-layer;
+    height: revert-layer;
+  }
+  .colfilter .dropdown-panel {
+    min-width: revert-layer;
+  }
+  /* The Column field's select shows only on a phone, in place of the slider,
+     and Tenon 0 switches it with display, which the trigger's flex would
+     otherwise win. */
+  .field select.tenon-step-slider__select {
+    display: revert-layer;
+  }
+}

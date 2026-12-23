@@ -13,6 +13,46 @@
 <link rel="icon" href="/kanban/brand/favicon-32.png" type="image/png" sizes="32x32" media="(prefers-color-scheme: light)">
 <link rel="icon" href="/kanban/brand/favicon-32-dark.png" type="image/png" sizes="32x32" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="/kanban/brand/apple-touch-icon.png">
+<!-- Which stylesheet gives way to which, set before any of them loads: the
+     order a layer is first named in is its rank for the whole page. Tailwind's
+     theme and reset (base) sit lowest, so the reset gives way to anything the
+     board's own styles set. `legacy` is board.css and Tenon 0's two
+     stylesheets, each wrapped in @layer legacy (board.css by hand, Tenon's by
+     the vite build as it copies them). `bridge` points Tenon 0's variables at
+     Tenon 1's (kanban/ui/theme/bridge.css). The shadcn parts' classes
+     (components, utilities) sit above, so a screen restyled with them wins
+     wherever it sets something. `properties` is Tailwind's own, for browsers
+     without @property. Anything outside a layer, Tenon 1's theme rules,
+     chat.css and the Agents view's rules, outranks all of it. -->
+<style>@layer properties, theme, base, legacy, bridge, components, utilities;</style>
+<!-- Tenon 1's theme is a pair of classes on <html>; the board's appearance is
+     data-theme, which js/00-os-appearance.js sets from the OFFDESK OS. This
+     keeps the classes in step with it, from before the first paint and on
+     every change:
+       no data-theme (System)  theme-offdesk, light or dark as the computer is
+       offdesk / offdesk-dark  theme-offdesk light / dark
+       light / dark            plain light / dark
+       1984                    theme-1984 dark
+     board.css and Tenon 0 still read data-theme, so it stays as it is. -->
+<script>
+(function () {
+  var root = document.documentElement;
+  var os = window.matchMedia('(prefers-color-scheme: dark)');
+  var THEMES = {
+    'offdesk': ['theme-offdesk', 'light'], 'offdesk-dark': ['theme-offdesk', 'dark'],
+    'light': ['light'], 'dark': ['dark'], '1984': ['theme-1984', 'dark']
+  };
+  function apply() {
+    var want = THEMES[root.getAttribute('data-theme')] || ['theme-offdesk', os.matches ? 'dark' : 'light'];
+    ['theme-offdesk', 'theme-1984', 'light', 'dark'].forEach(function (c) {
+      root.classList.toggle(c, want.indexOf(c) !== -1);
+    });
+  }
+  apply();
+  new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  os.addEventListener('change', apply);
+})();
+</script>
 <!-- Tenon, the design system. Copied out of the installed package into
      kanban/dist/ by the vite build, beside board-ui.js, so the one path works
      both here and on Vercel, where there is no server and no node_modules.
@@ -32,9 +72,11 @@
      DEMO_URL is: the page is served at / on Vercel and at /kanban/ locally, and a
      relative href would only resolve in one of the two. -->
 <link rel="stylesheet" href="/kanban/board.css">
-<!-- The Agents view's own stylesheet, from PACKAGES/agents-engine/react, which
-     vite writes beside board-ui.js. Every rule in it sits under .agents-ui, so
-     it reaches nothing of the board's. -->
+<!-- What the bundle carries: Tailwind and what the shadcn parts need, in the
+     layers named above, and the Agents view's own stylesheet, from
+     PACKAGES/agents-engine/react, every rule of which sits under .agents-ui, so
+     it reaches nothing of the board's. vite writes it beside board-ui.js, with
+     any font it points at beside it. -->
 <link rel="stylesheet" href="/kanban/dist/board-ui.css">
 </head>
 <body class="tenon-app-page">

@@ -12,10 +12,9 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
-    "@fontsource-variable/dm-sans": "5.3.1",
-    "@fontsource-variable/inter": "5.3.2",
     "@remixicon/react": "4.9.0",
     "@tiagopedras/tenon": "github:tiagopedras/tenon#v0.26.0",
+    "@tiagopedras/tenon-v1": "file:../../../PACKAGES/tenon/.worktrees/tenon-v1/tiagopedras-tenon-1.0.0.tgz",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "react": "19.3.1",
@@ -26,6 +25,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
+    "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "4.3.4",

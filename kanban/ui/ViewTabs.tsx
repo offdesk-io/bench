@@ -1,9 +1,14 @@
-/* The top bar, drawn with Tenon's AppHeader since 19 Nov 2026: the bar, the
- * tab pill, the page background (`tenon-app-page` on <body>) and Sign out all
- * come from Tenon's classes rather than board.css. It was the view tabs alone,
- * on SegmentedControl, from 26 Sep 2026, which is why the file and the
- * `ViewTabs` name are still what renderViewTabs() in kanban/js/18-timeline.js
- * mounts into #viewToggle: that script is untouched.
+/* The top bar, Binder's app header (web/src/components/ui/app-header.tsx in
+ * Binder) since 23 Dec 2026: the bar on the page's own fill with a line under
+ * it, the views as line tabs with the current one underlined, and a small
+ * ghost Sign out. The class lists are Binder's. The tenon-app-header names
+ * stay on each part as hooks, for the tests and board.css, and Tenon 0's own
+ * rules for them still apply wherever a class here sets nothing: the bar keeps
+ * Tenon's height (--tenon-app-header-height), which the sticky filter row
+ * under it is offset by. It was Tenon's AppHeader from 19 Nov 2026, and the
+ * view tabs alone, on SegmentedControl, from 26 Sep 2026, which is why the
+ * file and the `ViewTabs` name are still what renderViewTabs() in
+ * kanban/js/18-timeline.js mounts into #viewToggle: that script is untouched.
  *
  * The bar's other parts are still static HTML in index.html, because the
  * classic scripts bind them by id as they load, a script tag before this
@@ -13,14 +18,13 @@
  * slots, so a redraw leaves them alone.
  *
  * Tabs are plain links to the hash URLs the board already uses; the
- * `hashchange` listener in 25-archiving.js switches the view. That replaced
- * the old radiogroup, so the arrow keys no longer move between views, and the
- * hairline between Reports and Board went with the pill, which has none.
- * `data-view` stays on each link because the phone's tab bar clicks
+ * `hashchange` listener in 25-archiving.js switches the view. `data-view`
+ * stays on each link because the phone's tab bar clicks
  * `#viewToggle [data-view=...]`.
  */
 import { useLayoutEffect, useRef } from 'react'
-import { AppHeader, type AppTab } from '@tiagopedras/tenon'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 export interface ViewTabDef {
   id: string
@@ -36,6 +40,16 @@ export interface ViewTabsProps {
   onPick?: (id: string) => void
 }
 
+/* Binder's tab, with Tenon 0's pill taken off the same link: its fill, its
+   padding and corners, and the raised fill on the current tab. */
+const TAB = cn(
+  'relative inline-flex h-[calc(100%-1px)] items-center justify-center px-3 text-sm font-medium whitespace-nowrap text-foreground/60 no-underline transition-colors outline-none',
+  'hover:text-foreground hover:no-underline focus-visible:rounded-2xl focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-muted-foreground dark:hover:text-foreground',
+  'aria-[current=page]:text-foreground',
+  'after:absolute after:inset-x-0 after:bottom-[-5px] after:h-0.5 after:bg-foreground after:opacity-0 after:transition-opacity aria-[current=page]:after:opacity-100',
+  'rounded-none py-0 font-sans aria-[current=page]:bg-transparent aria-[current=page]:shadow-none',
+)
+
 /* A slot React leaves empty, which the page's own nodes are moved into. */
 function Slot({ from, id }: { from: string; id: string }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -49,25 +63,44 @@ function Slot({ from, id }: { from: string; id: string }) {
 }
 
 export function ViewTabs({ defs, value }: ViewTabsProps) {
-  const tabs: AppTab[] = defs
-    .filter(d => !d.sep)
-    .map(d => ({ to: '#' + d.id, label: d.label ?? d.id, current: d.id === value }))
+  const tabs = defs.filter(d => !d.sep)
   /* Sign out shows when the board has heard who is signed in (loadWhoami(),
      21-datasets.js, un-hides #whoami and then redraws the view), so the Mac
      board, which has no /auth/ route, does not offer a button that 404s. */
   const who = document.getElementById('whoami')
   const signedIn = !!who && !who.classList.contains('hidden')
   return (
-    <AppHeader
-      brand={<Slot from="#hdrBrand" id="hdrBrandSlot" />}
-      tabs={tabs}
-      renderLink={({ tab, className, current, children }) => (
-        <a href={tab.to} className={className} data-view={tab.to.slice(1)} aria-current={current ? 'page' : undefined}>
-          {children}
-        </a>
-      )}
-      actions={<Slot from="#hdrActions" id="hdrActionsSlot" />}
-      signOut={signedIn}
-    />
+    <header
+      data-slot="app-header"
+      className="tenon-app-header sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-4 py-2 text-sm text-foreground md:flex-nowrap"
+    >
+      <div className="tenon-app-header__brand flex shrink-0 items-center [&_a]:flex">
+        <Slot from="#hdrBrand" id="hdrBrandSlot" />
+      </div>
+      <nav aria-label="Main" className="min-w-0 overflow-x-auto md:flex-1">
+        <ul className="tenon-app-header__tabs m-0 flex h-8 w-max list-none items-center gap-1 rounded-none bg-transparent p-[3px]">
+          {tabs.map(d => (
+            <li key={d.id} className="h-full">
+              <a
+                href={'#' + d.id}
+                className={cn('tenon-app-header__tab', TAB)}
+                data-view={d.id}
+                aria-current={d.id === value ? 'page' : undefined}
+              >
+                {d.label ?? d.id}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="tenon-app-header__actions ml-auto flex items-center gap-2">
+        <Slot from="#hdrActions" id="hdrActionsSlot" />
+        {signedIn && (
+          <form className="tenon-app-header__sign-out m-0 flex" method="post" action="/auth/logout">
+            <Button size="sm" variant="ghost" type="submit">Sign out</Button>
+          </form>
+        )}
+      </div>
+    </header>
   )
 }

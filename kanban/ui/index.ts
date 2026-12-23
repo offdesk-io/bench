@@ -25,6 +25,11 @@
  * cannot reach. The Timeline was the second case, arming native drag handlers
  * after the paint, until its drags became props on 25 Sep 2026.
  */
+/* Tailwind, Tenon 1's theme and the shadcn parts' needs, built into
+   kanban/dist/board-ui.css. See the head of theme/index.css for what it reads
+   and which layer each part sits in. */
+import './theme/index.css'
+
 /* React's own element builder, for the board's classic scripts. They have no
    JSX and no build step of their own, so a ported view assembles its lists as
    `BoardUI.h(BoardUI.TaskCard, props)` — which is what JSX compiles to anyway.

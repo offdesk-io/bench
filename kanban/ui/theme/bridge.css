@@ -1,0 +1,259 @@
+/* Tenon 0's variables, read by board.css, Tenon 0's React parts, the chat
+ * window and the Agents view, pointed at Tenon 1's. So everything drawn the
+ * old way takes the theme on <html> (OFFDESK, plain light or dark, 1984)
+ * before any screen is restyled, and goes when the last reader of a --tenon-
+ * name does.
+ *
+ * In the `bridge` layer, above `legacy`, where Tenon 0's own stylesheet sets
+ * these same names per data-theme. A layer outranks specificity, so
+ * `:root[data-theme="1984"]` in Tenon 0 cannot win over a plain `:root` here,
+ * and 1984 shows Tenon 1's 1984 and nothing of Tenon 0's.
+ *
+ * Left on Tenon 0, because Tenon 1 has nothing to match them: sizes, spacing
+ * and weights (nothing moves), radius-full (round things stay round),
+ * background-overlay, the spotlight and highlight sets, and the focus
+ * prompt's fixed dark chip (the neutral, green-400/900 and blue-350 colors
+ * board.css reads with fallbacks of their own).
+ */
+@layer bridge {
+  :root {
+    /* Fills */
+    --tenon-background-default: var(--background);
+    --tenon-background-raised: var(--card);
+    --tenon-background-sunken: var(--background);
+    --tenon-background-subtle: var(--muted);
+    --tenon-background-hovered: var(--accent);
+    --tenon-background-active: var(--accent);
+    --tenon-background-selected: var(--selected);
+    --tenon-background-accent: var(--primary);
+    --tenon-background-accent-hovered: color-mix(in oklab, var(--primary) 85%, var(--background));
+    --tenon-background-accent-active: color-mix(in oklab, var(--primary) 85%, var(--background));
+    --tenon-background-neutral: var(--muted);
+    --tenon-background-neutral-hovered: var(--accent);
+    --tenon-background-neutral-active: var(--accent);
+    --tenon-background-inverse: var(--foreground);
+    --tenon-background-inverse-hovered: var(--foreground);
+    --tenon-background-inverse-active: var(--foreground);
+    --tenon-background-input: var(--card);
+    --tenon-background-input-hovered: var(--card);
+    --tenon-background-input-active: var(--card);
+    --tenon-background-disabled: var(--muted);
+    --tenon-background-skeleton: var(--muted);
+    --tenon-background-success: var(--success-border);
+    --tenon-background-success-subtle: var(--success-subtle);
+    --tenon-background-warning: var(--warning-border);
+    --tenon-background-warning-subtle: var(--warning-subtle);
+    --tenon-background-error: var(--destructive);
+    --tenon-background-error-subtle: var(--error-subtle);
+    --tenon-background-info: var(--info-border);
+    --tenon-background-info-subtle: var(--info-subtle);
+    --tenon-background-running: var(--running-border);
+    --tenon-background-running-subtle: var(--running-subtle);
+
+    /* Text */
+    --tenon-text-default: var(--foreground);
+    --tenon-text-subtle: var(--muted-foreground);
+    --tenon-text-faint: var(--faint);
+    --tenon-text-accent: var(--accent-text);
+    --tenon-text-on-accent: var(--primary-foreground);
+    --tenon-text-inverse: var(--background);
+    --tenon-text-disabled: var(--faint);
+    --tenon-text-link: var(--accent-text);
+    --tenon-text-link-hovered: var(--foreground);
+    --tenon-text-danger: var(--destructive);
+    --tenon-text-success: var(--success-text);
+    --tenon-text-on-success: var(--card);
+    --tenon-text-warning: var(--warning-text);
+    --tenon-text-on-warning: var(--card);
+    --tenon-text-error: var(--error-text);
+    --tenon-text-on-error: var(--card);
+    --tenon-text-info: var(--info-text);
+    --tenon-text-on-info: var(--card);
+    --tenon-text-running: var(--running-text);
+    --tenon-text-on-running: var(--card);
+
+    /* Icons */
+    --tenon-icon-default: var(--muted-foreground);
+    --tenon-icon-subtle: var(--faint);
+    --tenon-icon-strong: var(--foreground);
+    --tenon-icon-accent: var(--accent-text);
+    --tenon-icon-on-accent: var(--primary-foreground);
+    --tenon-icon-inverse: var(--background);
+    --tenon-icon-disabled: var(--faint);
+    --tenon-icon-success: var(--success-text);
+    --tenon-icon-warning: var(--warning-text);
+    --tenon-icon-error: var(--error-text);
+    --tenon-icon-info: var(--info-text);
+    --tenon-icon-running: var(--running-text);
+
+    /* Lines. --field-line is OFFDESK's control edge; the other themes use their input color. */
+    --tenon-stroke-default: var(--border);
+    --tenon-stroke-subtle: var(--border);
+    --tenon-stroke-strong: var(--field-line, var(--input));
+    --tenon-stroke-hovered: var(--field-line, var(--ring));
+    --tenon-stroke-accent: var(--primary);
+    --tenon-stroke-focus: var(--focus-accent);
+    --tenon-stroke-disabled: var(--border);
+    --tenon-stroke-success: var(--success-border);
+    --tenon-stroke-warning: var(--warning-border);
+    --tenon-stroke-error: var(--error-border);
+    --tenon-stroke-info: var(--info-border);
+    --tenon-stroke-running: var(--running-border);
+
+    /* Due dates */
+    --tenon-status-over: var(--due-over);
+    --tenon-status-soon: var(--due-soon);
+
+    /* Category colors. Tenon 0 named its ten chart and palette hues; Tenon 1
+       numbers its ten tag colors in the same order (blue, orange, purple,
+       green, magenta, teal, brown, indigo, red, slate in the plain theme). */
+    --tenon-chart-1: var(--tag-1);  --tenon-chart-1-solid: var(--tag-1);  --tenon-chart-1-strong: var(--tag-1);
+    --tenon-chart-2: var(--tag-2);  --tenon-chart-2-solid: var(--tag-2);  --tenon-chart-2-strong: var(--tag-2);
+    --tenon-chart-3: var(--tag-3);  --tenon-chart-3-solid: var(--tag-3);  --tenon-chart-3-strong: var(--tag-3);
+    --tenon-chart-4: var(--tag-4);  --tenon-chart-4-solid: var(--tag-4);  --tenon-chart-4-strong: var(--tag-4);
+    --tenon-chart-5: var(--tag-5);  --tenon-chart-5-solid: var(--tag-5);  --tenon-chart-5-strong: var(--tag-5);
+    --tenon-chart-6: var(--tag-6);  --tenon-chart-6-solid: var(--tag-6);  --tenon-chart-6-strong: var(--tag-6);
+    --tenon-chart-7: var(--tag-7);  --tenon-chart-7-solid: var(--tag-7);  --tenon-chart-7-strong: var(--tag-7);
+    --tenon-chart-8: var(--tag-8);  --tenon-chart-8-solid: var(--tag-8);  --tenon-chart-8-strong: var(--tag-8);
+    --tenon-chart-9: var(--tag-9);  --tenon-chart-9-solid: var(--tag-9);  --tenon-chart-9-strong: var(--tag-9);
+    --tenon-chart-10: var(--tag-10); --tenon-chart-10-solid: var(--tag-10); --tenon-chart-10-strong: var(--tag-10);
+    --tenon-color-blue-450: var(--tag-1);    --tenon-color-blue-700: var(--tag-1);
+    --tenon-color-orange-450: var(--tag-2);  --tenon-color-orange-700: var(--tag-2);
+    --tenon-color-purple-450: var(--tag-3);  --tenon-color-purple-700: var(--tag-3);
+    --tenon-color-green-700: var(--tag-4);
+    --tenon-color-magenta-450: var(--tag-5); --tenon-color-magenta-700: var(--tag-5);
+    --tenon-color-teal-450: var(--tag-6);    --tenon-color-teal-700: var(--tag-6);
+    --tenon-color-brown-450: var(--tag-7);   --tenon-color-brown-700: var(--tag-7);
+    --tenon-color-indigo-450: var(--tag-8);  --tenon-color-indigo-700: var(--tag-8);
+    --tenon-color-red-700: var(--tag-9);
+    --tenon-color-slate-450: var(--tag-10);  --tenon-color-slate-700: var(--tag-10);
+    /* Green and red 450 are also success and error outside the timeline (the
+       PA's change outline, the focus prompt's edge), so they take those, and
+       the timeline's sub-task bars are pointed at the tags directly. */
+    --tenon-color-green-450: var(--success-border);
+    --tenon-color-red-450: var(--error-border);
+    --tl-sub-1: var(--tag-1); --tl-sub-2: var(--tag-2); --tl-sub-3: var(--tag-3); --tl-sub-4: var(--tag-4);
+    --tl-sub-5: var(--tag-5); --tl-sub-6: var(--tag-6); --tl-sub-7: var(--tag-7); --tl-sub-8: var(--tag-8);
+    --tl-sub-9: var(--tag-9); --tl-sub-10: var(--tag-10);
+
+    /* Corners: the theme's radius, which is 0 in every Tenon 1 theme. */
+    --tenon-radius-none: 0;
+    --tenon-radius-sm: calc(var(--radius) * 0.6);
+    --tenon-radius-default: calc(var(--radius) * 0.8);
+    --tenon-radius-md: calc(var(--radius) * 0.8);
+    --tenon-radius-lg: var(--radius);
+    --tenon-radius-xl: calc(var(--radius) * 1.4);
+    --tenon-radius-2xl: calc(var(--radius) * 1.8);
+
+    /* Type: the theme's faces. Small labels take OFFDESK's mono capital where
+       the theme has one. */
+    --tenon-typography-family-sans: var(--sans-font);
+    --tenon-typography-family-inter: var(--sans-font);
+    --tenon-typography-family-archivo: var(--sans-font);
+    --tenon-typography-family-serif: var(--heading-font);
+    --tenon-typography-family-mono: var(--mono-font, ui-monospace, Menlo, monospace);
+    --tenon-typography-family-plex-mono: var(--mono-font, ui-monospace, Menlo, monospace);
+    --tenon-text-title-family: var(--heading-font);
+    --tenon-text-stat-family: var(--heading-font);
+    --tenon-text-heading-1-family: var(--heading-font);
+    --tenon-text-heading-2-family: var(--heading-font);
+    --tenon-text-heading-3-family: var(--heading-font);
+    --tenon-text-heading-4-family: var(--heading-font);
+    --tenon-text-heading-5-family: var(--heading-font);
+    --tenon-text-heading-6-family: var(--heading-font);
+    --tenon-text-body-family: var(--sans-font);
+    --tenon-text-body-sm-family: var(--sans-font);
+    --tenon-text-label-family: var(--sans-font);
+    --tenon-text-caption-family: var(--sans-font);
+    --tenon-text-caption-sm-family: var(--sans-font);
+    --tenon-text-tag-family: var(--sans-font);
+    --tenon-font-family-tag-chip: var(--sans-font);
+    --tenon-text-overline-family: var(--mono-font, var(--sans-font));
+    --tenon-text-overline-sm-family: var(--mono-font, var(--sans-font));
+    --tenon-text-code-family: var(--mono-font, ui-monospace, Menlo, monospace);
+
+    /* Depth: the plain themes keep a popover's shadow; OFFDESK and 1984 have
+       none, and hold a surface by a 1px line instead, as their parts do. */
+    --tenon-elevation-raised: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --tenon-elevation-overlay: 0 10px 28px 0 #0a0c103d, 0 2px 6px 0 #0a0c1024;
+    --tenon-elevation-popover: 0 10px 28px 0 #0a0c103d, 0 2px 6px 0 #0a0c1024;
+    --tenon-elevation-modal: 0 10px 28px 0 #0a0c103d, 0 2px 6px 0 #0a0c1024;
+  }
+  :root.theme-offdesk {
+    --tenon-elevation-raised: none;
+    --tenon-elevation-overlay: 0 0 0 1px var(--border);
+    --tenon-elevation-popover: 0 0 0 1px var(--border);
+    --tenon-elevation-modal: 0 0 0 1px var(--border);
+  }
+  :root.theme-1984 {
+    --tenon-elevation-raised: none;
+    --tenon-elevation-overlay: 0 0 0 1px var(--edge);
+    --tenon-elevation-popover: 0 0 0 1px var(--edge);
+    --tenon-elevation-modal: 0 0 0 1px var(--edge);
+  }
+
+  /* Tenon 0's 1984 also changes type and spacing (larger, regular weight,
+     wider tracking), which would show through under Tenon 1's 1984. Its
+     :root values come back here, so 1984 changes color and face only, like
+     the other themes. Generated from tenon.css v0.26.0's own :root block. */
+  :root[data-theme="1984"] {
+    --tenon-text-title-size: var(--tenon-typography-size-7xl);
+    --tenon-text-title-weight: var(--tenon-typography-weight-bold);
+    --tenon-text-title-line-height: var(--tenon-typography-line-height-tight);
+    --tenon-text-title-letter-spacing: var(--tenon-typography-letter-spacing-tight);
+    --tenon-text-stat-size: var(--tenon-typography-size-3xl);
+    --tenon-text-stat-weight: var(--tenon-typography-weight-bold);
+    --tenon-text-stat-line-height: var(--tenon-typography-line-height-tight);
+    --tenon-text-heading-1-size: var(--tenon-typography-size-3xl);
+    --tenon-text-heading-1-weight: var(--tenon-typography-weight-bold);
+    --tenon-text-heading-1-line-height: var(--tenon-typography-line-height-tight);
+    --tenon-text-heading-1-letter-spacing: var(--tenon-typography-letter-spacing-tight);
+    --tenon-text-heading-2-size: var(--tenon-typography-size-2xl);
+    --tenon-text-heading-2-weight: var(--tenon-typography-weight-bold);
+    --tenon-text-heading-2-line-height: var(--tenon-typography-line-height-snug);
+    --tenon-text-heading-2-letter-spacing: var(--tenon-typography-letter-spacing-tight);
+    --tenon-text-heading-3-size: var(--tenon-typography-size-xl);
+    --tenon-text-heading-3-weight: var(--tenon-typography-weight-semibold);
+    --tenon-text-heading-3-line-height: var(--tenon-typography-line-height-snug);
+    --tenon-text-heading-4-size: var(--tenon-typography-size-lg);
+    --tenon-text-heading-4-weight: var(--tenon-typography-weight-semibold);
+    --tenon-text-heading-4-line-height: var(--tenon-typography-line-height-normal);
+    --tenon-text-heading-5-size: var(--tenon-typography-size-md);
+    --tenon-text-heading-5-weight: var(--tenon-typography-weight-semibold);
+    --tenon-text-heading-5-line-height: var(--tenon-typography-line-height-normal);
+    --tenon-text-heading-6-size: var(--tenon-typography-size-sm);
+    --tenon-text-heading-6-weight: var(--tenon-typography-weight-semibold);
+    --tenon-text-heading-6-letter-spacing: var(--tenon-typography-letter-spacing-wide);
+    --tenon-text-body-size: var(--tenon-typography-size-md);
+    --tenon-text-body-line-height: var(--tenon-typography-line-height-normal);
+    --tenon-text-body-sm-size: var(--tenon-typography-size-sm);
+    --tenon-text-body-sm-line-height: var(--tenon-typography-line-height-normal);
+    --tenon-text-label-size: var(--tenon-typography-size-sm);
+    --tenon-text-label-weight: var(--tenon-typography-weight-medium);
+    --tenon-text-label-letter-spacing: var(--tenon-typography-letter-spacing-normal);
+    --tenon-text-tag-size: var(--tenon-typography-size-xs);
+    --tenon-text-tag-weight: var(--tenon-typography-weight-medium);
+    --tenon-text-caption-size: var(--tenon-typography-size-xs);
+    --tenon-text-caption-sm-size: var(--tenon-typography-size-2xs);
+    --tenon-text-code-size: var(--tenon-typography-size-sm);
+    --tenon-text-code-line-height: var(--tenon-typography-line-height-relaxed);
+  }
+
+  /* board.css names its own face on <body>, so it is pointed at the theme's. */
+  body {
+    font-family: var(--sans-font);
+  }
+  /* A column's description is a sentence under the label, and inherits the
+     label's face from Tenon 0's head; OFFDESK's mono capital is for labels. */
+  .tenon-column__desc {
+    font-family: var(--sans-font);
+  }
+  /* The drawer's fold carets, ▸ and ▾, are one width in Tenon 0's face and
+     not in Archivo, and a heading with no fold leaves the room of a ▸ so its
+     text lines up with one that folds open (▾). One width for both. */
+  details.field > summary::before,
+  details.sugg > summary::before,
+  div.sugg > span::before {
+    inline-size: 0.7em;
+  }
+}
