@@ -701,6 +701,13 @@ await wait(300)
 await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: oc[0] + 1, y: oc[1] + 1 })
 await wait(100)
 check('after release another card takes hover again', await evalJS(`${otherCard}.matches(':hover')`))
+// A draggable card loses cursor-pointer to cursor-grab, so the OFFDESK hover
+// outline is keyed on role: check it draws on one.
+check('under OFFDESK a hovered draggable card draws the muted outline', await evalJS(`(() => {
+  const c = ${otherCard}; if (!document.documentElement.classList.contains('theme-offdesk') || !c.draggable) return false;
+  const probe = document.createElement('i'); probe.style.color = 'var(--muted-foreground)'; c.appendChild(probe);
+  const want = getComputedStyle(probe).color; probe.remove();
+  return getComputedStyle(c).boxShadow.includes(want) })()`))
 await evalJS(`(() => { spotlight(${holdCard}); clearSpotlight(); clearSpotlight(); })()`)
 await wait(300)
 check('clearing the spotlight twice leaves nothing behind', await evalJS(

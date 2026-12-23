@@ -36,7 +36,9 @@
 /* Cards. */
 .theme-offdesk [data-slot="item-card-title"] { font-weight: 600; }
 .theme-offdesk [data-slot="item-card"] { padding: 14px; }
-.theme-offdesk [data-slot="item-card"].cursor-pointer:hover { box-shadow: 0 0 0 1px var(--muted-foreground); }
+/* Keyed on role, which every card that opens takes: tailwind-merge drops
+   cursor-pointer from a draggable card in favor of cursor-grab. */
+.theme-offdesk [data-slot="item-card"][role="button"]:hover { box-shadow: 0 0 0 1px var(--muted-foreground); }
 .theme-offdesk [data-slot="item-card-title"] { font-size: 15px; }
 
 /* A label holding a figure keeps its case. */
