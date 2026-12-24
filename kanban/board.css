@@ -389,19 +389,6 @@
     flex:0 0 auto; font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint); white-space:nowrap;
     font:11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  /* The brief itself, in its own wide sheet. Monospaced because it is Markdown
-     being edited raw, where the drawer's Description renders at rest and this
-     never does: a brief is read by agents far more often than by him, and the
-     headings are the structure. Tall enough that the template's own headings
-     are visible without scrolling on a laptop. */
-  .briefbody{
-    width:100%; box-sizing:border-box; margin:10px 0 0; padding:10px 12px;
-    min-height:min(58vh, 520px); resize:vertical;
-    font:13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    color:var(--tenon-text-default); background:var(--tenon-background-raised);
-    border:1px solid var(--tenon-stroke-default); border-radius:var(--tenon-radius-md);
-  }
-  .briefbody:focus{outline:2px solid var(--tenon-stroke-focus); outline-offset:1px}
   /* One field per part of the template, in place of the single textarea —
      the summary line above these shares the modal's ordinary .field styling,
      these four are the same shape but sized for prose rather than a word. */
@@ -1088,16 +1075,9 @@
      board's rather than Tenon's. The gear turns for now; add .idle to stop it
      once the board knows whether anything is actually running. */
   .tenon-column--running:where(:not([data-slot])) .tenon-column__head:where(:not([data-slot])){color:var(--tenon-text-running); border-bottom-color:color-mix(in srgb, var(--tenon-text-running) 20%, var(--tenon-stroke-subtle))}
-  .colgear{
-    flex:none; width:14px; height:14px; background:var(--tenon-background-running);
-    -webkit-mask:var(--gear) center/contain no-repeat; mask:var(--gear) center/contain no-repeat;
-    --gear:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2.4h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.66 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.61.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.04.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z'/%3E%3C/svg%3E");
-    animation:colgear-spin 3s linear infinite;
-  }
   .tenon-column--running.idle .colgear,
   .tenon-column--running:where(:not([data-slot])):has(> .tenon-column__body:where(:not([data-slot])) .empty) .colgear{animation:none}
   @keyframes colgear-spin{to{transform:rotate(360deg)}}
-  @media (prefers-reduced-motion: reduce){ .colgear{animation:none} }
   .tenon-column.donecol .tenon-column__head{color:var(--tenon-text-faint)}
   .tenon-column:where(:not([data-slot])).waitcol .tenon-column__head:where(:not([data-slot])){color:var(--tenon-text-subtle)}
   /* min-height so a header carrying nothing but a title still lines up with
@@ -1556,92 +1536,7 @@
   .colfilter .dropdown-item.on{background:var(--tenon-background-neutral); font-weight:640}
   .colfilter .dropdown-item.on .n{background:var(--tenon-background-raised); color:var(--tenon-text-subtle)}
 
-  /* The queue and the Backlog beside it share this card — a card here is a
-     proposal about tonight (or about not-tonight), so it is lighter than a
-     board card and carries its position rather than its state, the position
-     being the thing a drag edits. */
-  /* The queue card lost a darker fill and a 10px radius in the merge, and it
-     draws through cardShellHTML() now like every other card — so `.qitem` is
-     what is left: the spacing between rows, and the grab cursor. Neither the
-     fill nor the radius was saying anything the position and the Hold button
-     do not already say. */
-  /* Only the drag feedback and the spacing are left here: a queue row is a
-     PlanCard stub since 15 Sep 2026, so its fill, its radius and its head all
-     come from .repitem.planitem like every other card on the view. */
-  .qitem{margin:0 0 7px}
-  .qitem:last-child{margin-bottom:0}
-  .qitem.dragging{opacity:.4}
-  .qitem.over-top{box-shadow:inset 0 2px 0 var(--tenon-stroke-accent)}
-  .qitem.over-bottom{box-shadow:inset 0 -2px 0 var(--tenon-stroke-accent)}
-  /* .qhead, .qpos and .qtitle are gone: a queue row draws through
-     cardShellHTML() like every other card, so its head is .tenon-card__head, its
-     position is .tenon-card__lead and its title is .title. */
-  /* Hold and Release are .btn.outline.small. What is left is that they are
-     quiet until the row is pointed at: holding a card back is a deliberate
-     act, and a visible button on every row in the queue would invite it. */
-  .qhold{flex:none; opacity:0; transition:opacity .1s}
-  .qitem:hover .qhold, .qitem:focus-within .qhold{opacity:1}
-  .qhold:hover{border-color:var(--tenon-stroke-accent); color:var(--tenon-text-accent)}
-  @media (prefers-reduced-motion:reduce){ .qhold{transition:none} }
-  /* .qwhy is gone: a queue row draws in the PlanCard shell now, so the reason
-     it is queued sits in .tenon-card__summary, the same slot a plan's own standfirst
-     takes. */
-  /* A held task lives in the Backlog column now as a PlanCard stub, not a
-     .qitem — see .repitem.planitem.parked below for the dimmed treatment it
-     shares with a parked plan. */
-  /* A column lit up as a drop target. Three of the four take drops — Backlog,
-     To do and Done — and each lights the whole column rather than a row within
-     it, since a card dropped on a column means "put it here" and only the To do
-     column has ranks to drop between. */
-  /* The class goes on .tenon-column__body, which fills the column's inside, so the
-     outline is drawn flush with the column's own wall rather than pulled 4px
-     into the padding — at -4px it left only 5px between itself and the cards
-     and read as tangled with their borders rather than as framing the column.
-     The radius is the column's own less its 1px border, as a calc rather than
-     the number: it has to follow radius-lg wherever that goes, and 11px is not
-     a step on the scale and should not become one for this. */
-  .coldrop{
-    outline:2px dashed var(--tenon-stroke-accent); outline-offset:-1px;
-    border-radius:calc(var(--tenon-radius-lg) - 1px);
-  }
-  /* And one that will refuse what is being dragged: a task has nothing to
-     accept, so Done says no while the card is still in the air rather than
-     after it lands. Same geometry. */
-  .coldeny{
-    outline:2px dashed var(--tenon-text-error); outline-offset:-1px;
-    border-radius:calc(var(--tenon-radius-lg) - 1px);
-  }
-  /* Waiting for review is the agent's own column and takes no drops at all.
-     The dashed edge is the whole tell, so it has to be on the card rather than
-     only on the rows inside it. */
-  /* Dashed, and not tinted. The tint was the same fact as the dash said twice,
-     which is the reason the board's own Done and Waiting for review columns lost
-     theirs on the same day. Plans' own agent columns are the only dashed ones
-     left in the app, and they mean one thing: an agent owns it. */
-  /* A plan row drags like a board card, out of whichever column it is in. */
-  .planitem{cursor:grab}
-  .planitem.dragging{opacity:.4}
 
-  /* Doing. One card, because the runner runs one agent at a time — drawn
-     into #doingOut only while renderQueueDoingHead has it showing; idle is
-     the Queue half of the same card, not a state drawn in here any more,
-     which is what retired .fidle (the old "nothing running" box) along with
-     it. */
-  .fnow{
-    display:flex; gap:10px; align-items:flex-start; padding:11px 13px;
-    background:var(--tenon-background-success-subtle); border:1px solid color-mix(in srgb, var(--tenon-text-success) 25%, transparent);
-    border-radius:var(--tenon-radius-md); font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-default);
-  }
-  .fspin{
-    flex:none; width:9px; height:9px; margin-top:5px; border-radius:50%;
-    background:var(--tenon-background-success); animation:fpulse 1.6s ease-in-out infinite;
-  }
-  @keyframes fpulse{ 0%,100%{opacity:1} 50%{opacity:.25} }
-  @media (prefers-reduced-motion: reduce){ .fspin{animation:none} }
-  .fstop{
-    margin:10px 0 0; padding:8px 11px; background:var(--tenon-background-warning-subtle); border-radius:var(--tenon-radius-md);
-    font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-warning);
-  }
   .fhead{margin:14px 0 6px !important; font-size: var(--tenon-typography-size-sm) !important; font-weight:660 !important;
     text-transform:uppercase; letter-spacing:.03em; color:var(--tenon-text-faint) !important}
   .frow{
@@ -1656,7 +1551,6 @@
   }
   .frow.failed .fname{color:var(--tenon-text-error)}
   .frow.failed .fmeta{font-family:inherit; max-width:45%; text-align:right}
-  #qdOrphan .err{margin-top:0}
 
   /* ---------- schedule ----------
      What runs on a clock, its own card now (used to fold inside Plans'
@@ -1832,15 +1726,9 @@
     font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
   }
   .repmeta{margin:5px 0 0; font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint)}
-  /* A plan's meta used to be its own stacked two-row block, so the link — which
-     carries the task's own long name — got a line to itself. It is the shared
-     .tenon-card__meta now, which wraps instead: one row until the link needs a second,
-     which is the same outcome without a second layout to keep in step. */
-  .planscore{display:inline-flex; gap:4px; align-items:center}
   /* Long titles wrap inside the link rather than pushing the row wide — a
      button does not wrap its own label by default. */
   .tenon-card__meta .plangoto{white-space:normal; text-align:left; max-width:100%}
-  .planwhere{color:var(--tenon-text-faint)}
   /* Plans reuse the report item wholesale and add one thing reports do not
      have: a state. Unread carries the accent so a night's work is findable at a
      glance; actioned recedes, because it is kept as a record rather than as
@@ -1854,34 +1742,6 @@
   .repitem.folded{
     border-color:color-mix(in srgb, var(--tenon-text-warning) 45%, transparent); background:var(--tenon-background-warning-subtle);
   }
-  .planfold{
-    flex:none; font-size: var(--tenon-typography-size-xs); font-weight:680; letter-spacing:.02em;
-    text-transform:uppercase; color:var(--tenon-text-warning);
-    border:1px solid currentColor; border-radius:var(--tenon-radius-full); padding:1px 7px;
-  }
-  /* How far the implementing agent has got, on a plan he accepted. The same
-     chip as .planfold beside it, because they are the same kind of mark — a
-     word about the card rather than about the task — and only the colour
-     differs, by what the stage is asking of him.
-
-     This is the half of the Execution view that survived folding the two boards
-     into one on 13 Sep 2026. Six columns rather than eight was the decision,
-     so the stage is read off the card; if the implementing agent ever runs
-     unattended, these three values become the two extra columns instead. */
-  .planprod{
-    flex:none; font-size: var(--tenon-typography-size-xs); font-weight:680; letter-spacing:.02em;
-    text-transform:uppercase; color:var(--tenon-text-faint);
-    border:1px solid currentColor; border-radius:var(--tenon-radius-full); padding:1px 7px;
-  }
-  /* Nothing is owed from him yet: accepted, and the agent has not been asked. */
-  .planprod-none{color:var(--tenon-text-faint)}
-  /* Running right now, in a session he is in — so it is information rather
-     than a request, and takes the accent without the weight of amber. */
-  .planprod-doing{color:var(--tenon-text-accent)}
-  /* It did the work and wrote back: this one is waiting on him, which is what
-     amber means everywhere else on this view. */
-  .planprod-review{color:var(--tenon-text-warning)}
-  .planprod-done{color:var(--tenon-text-success)}
   /* Finished, and kept as a record rather than as something to read. Dimmed,
      because it means "present, not in play". */
   .repitem.actioned{opacity:.6}
@@ -1892,12 +1752,6 @@
   /* Sent back. Red would read as an error and this is a normal answer, so it
      recedes the way a read plan does and says why in .planredo instead. */
   .repitem.redo{opacity:.82}
-  .planredo{
-    margin:6px 0 0; padding:6px 8px; border-radius:var(--tenon-radius-default);
-    background:var(--tenon-background-neutral); color:var(--tenon-text-subtle);
-    font-size: var(--tenon-typography-size-sm); line-height:1.45;
-  }
-  .planredo b{color:var(--tenon-text-default)}
   /* A plan card carries the same 3px left stripe every other card does, and no
      top border.
 
@@ -1920,14 +1774,6 @@
      above for the same reason that rule is where it is: it sets one edge on
      every plan card. */
   .repitem.planitem.parked{opacity:.78}
-  /* The way back to the card a plan is about. Text, not a button chrome — it
-     reads as part of the meta line rather than a second action competing with
-     Accept/Plan it again/Turn it down below. */
-  .plangoto{
-    background:transparent; border:0; padding:0; margin:0; font:inherit; font-size:inherit;
-    color:var(--tenon-text-accent); cursor:pointer; text-decoration:underline; text-underline-offset:2px;
-  }
-  .plangoto:hover{color:var(--tenon-text-default)}
   /* The reason box on Send it back and on Turn it down. Full width, and it
      inherits the sheet's own type rather than the browser's textarea default. */
   .redowhy{
@@ -2104,7 +1950,6 @@
   .ref{--ref-indent:calc(var(--tenon-dimension-200) + var(--tenon-dimension-100))}
   /* The button inside Card's title is inline-block, so the strike-through Card draws on the title does not reach it. */
   .ref.done .reftitle{text-decoration:line-through}
-  .refhead{display:flex; align-items:flex-start; gap:7px}
   .reftitle{
     flex:1; min-width:0; font-size: var(--tenon-typography-size-sm); font-weight:570; line-height:1.4; color:var(--tenon-text-default);
     background:transparent; border:0; padding:0; text-align:left; cursor:pointer;
@@ -2151,11 +1996,8 @@
     font-size: var(--tenon-typography-size-sm); font-weight:600; color:var(--tenon-text-faint); letter-spacing:.01em;
     border-radius:0 0 var(--tenon-radius-md) var(--tenon-radius-md); pointer-events:none;
   }
-  .reflead{margin:7px 0 0 var(--ref-indent); font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint)}
-  .reflead.draft{color:var(--tenon-text-warning); font-weight:600}
   .refgroup{margin:16px 0 8px !important; font-size: var(--tenon-typography-size-sm) !important; font-weight:660 !important; color:var(--tenon-text-subtle)}
   .refgroup:first-child{margin-top:0 !important}
-  .refhint{margin:0 0 10px !important; font-size: var(--tenon-typography-size-sm) !important; color:var(--tenon-text-faint) !important}
   .refwarn{
     margin:0 0 10px; padding:8px 10px; border:1px solid color-mix(in srgb, var(--tenon-text-warning) 45%, transparent);
     background:color-mix(in srgb, var(--tenon-text-warning) 8%, transparent); border-radius:var(--tenon-radius-md);
@@ -2834,44 +2676,10 @@
      and .mid is the row. `wide` + `planmodal` is Tenon's xl, resizable box. */
   .boardmodal.planmodal .tenon-modal__body{padding:0; display:flex; overflow:hidden}
   .planmodal .mid{flex:1 1 auto; display:flex; min-height:0; min-width:0}
-  .planhistory{
-    flex:0 0 198px; box-sizing:border-box; padding:14px; overflow:auto;
-    background:var(--tenon-background-default); border-right:1px solid var(--tenon-stroke-subtle);
-  }
   .planmain{flex:1 1 auto; min-width:0; overflow:auto; padding:16px 20px; display:flex; flex-direction:column; gap:14px}
-  .planlabel{
-    font-size: var(--tenon-typography-size-sm); font-weight:660; text-transform:uppercase; letter-spacing:.06em;
-    color:var(--tenon-text-faint); margin:0 0 8px; display:flex; align-items:center; gap:6px;
-  }
-  .planlabel .n{font-size: var(--tenon-typography-size-sm); font-weight:650; background:var(--tenon-background-neutral); color:var(--tenon-text-subtle); border-radius:var(--tenon-radius-default); padding:0 5px; letter-spacing:0}
-  .plantimeline{list-style:none; margin:0; padding:0}
-  .plantimeline li{position:relative; padding:0 0 12px 16px}
-  .plantimeline li:last-child{padding-bottom:0}
-  .plantimeline li::before{content:""; position:absolute; left:3.5px; top:12px; bottom:-2px; width:1px; background:var(--tenon-stroke-default)}
-  .plantimeline li:last-child::before{display:none}
-  .plantimeline .pdot{position:absolute; left:0; top:4px; width:8px; height:8px; border-radius:50%; background:var(--tenon-text-faint)}
-  .plantimeline li.current .pdot{background:var(--tenon-background-accent)}
-  .plantimeline li.sent .pdot{background:var(--tenon-background-error)}
-  .plantimeline .phead{display:flex; flex-wrap:wrap; column-gap:6px; align-items:baseline; font-size: var(--tenon-typography-size-sm); line-height:1.35}
-  .plantimeline .phead b{font-weight:640; color:var(--tenon-text-default)}
-  .plantimeline .pwhen{font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-faint)}
-  .plantimeline .pnote{
-    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden;
-    margin-top:2px; font-size: var(--tenon-typography-size-sm); line-height:1.4; color:var(--tenon-text-subtle);
-  }
-  .plantimeline q.pnote{font-style:italic}
-  .plansummary{background:var(--tenon-background-neutral); border-radius:var(--tenon-radius-md); padding:12px 14px}
-  .plansummary .planlabel{margin-bottom:6px}
-  .plansummary .repdoc p{font-size: var(--tenon-typography-size-sm); color:var(--tenon-text-default)}
-  .plantabs{align-self:flex-start}
-  .plantabs .tab{cursor:pointer}
-  .plantabs .tab[aria-selected="true"]{background:var(--tenon-background-raised); color:var(--tenon-text-default); border-color:var(--tenon-stroke-default); box-shadow:0 1px 2px rgba(16,20,28,.07); font-weight:640}
-  .plantabs .tab[aria-selected="true"] .n{background:var(--tenon-background-neutral); color:var(--tenon-text-subtle)}
-  .planpanel h4{margin-top:16px}
   @media (max-width:700px){
     .planmodal .mid{flex-direction:column; overflow:auto}
     .planmain, .planhistory{overflow:visible}
-    .planhistory{order:2; flex-basis:auto; border-right:0; border-top:1px solid var(--tenon-stroke-subtle)}
   }
   .changes{margin:0 0 16px}
   .changes:last-child{margin-bottom:0}
