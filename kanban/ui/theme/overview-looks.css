@@ -90,6 +90,11 @@
   .repblock .tkey[aria-pressed="true"] { @apply border-transparent bg-secondary text-foreground hover:bg-secondary; }
   .repblock .trendgrid, .repblock .trendbase { stroke: var(--border); }
 
+  /* Tasks finished has a row to itself on a wide screen: By bucket, Weekly pace and Recent accomplishments
+     side by side, a hairline between them instead of the one above each. The grid itself is
+     #countedOut's classes (ReportsColumns.tsx), which a rule here would not outrank. */
+  .ovsheet #countedOut > .repblock { @apply xl:mx-0 xl:border-l xl:pb-0 xl:first:border-l-0; }
+
   /* ---- Rows: written reports and project folders ---- */
 
   .sheetrows { @apply flex flex-col; }

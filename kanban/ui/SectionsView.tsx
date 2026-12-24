@@ -117,10 +117,11 @@ export interface OverviewFigures {
    or on another task, and what is in Doing. They are plain, since Bench has no
    board filter for any of them to open.
 
-   This week leads the row of panels, two tracks of five at desktop width, then
-   Quick wins, Big rocks and Tasks finished a track each: what to do now first,
-   what got done last. Narrower, This week takes the whole width and the three
-   sit under it; on a phone every panel is the width of the screen, one under
+   This week leads the first row, two tracks of four at desktop width, then
+   Quick wins and Big rocks a track each: what to do now. Tasks finished has the
+   row under it to itself, its three reports side by side: what got done.
+   Narrower, This week takes the whole width and the two sit under it, and the
+   reports stack; on a phone every panel is the width of the screen, one under
    another, in the same order. */
 
 /* A reference section as a panel of the row: the same title and hint every
@@ -154,12 +155,16 @@ export function OverviewView(props: OverviewViewProps) {
           <Stat eyebrow="Waiting" value={figures.waiting} caption="On someone or on another task" />
           <Stat eyebrow="Doing now" value={figures.doing} caption="In the Doing column" />
         </section>
-        <div data-slot="sheet-row" data-sheet-row="" className="ovrow tenon-board grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <div data-slot="sheet-row" data-sheet-row="" className="ovrow tenon-board grid gap-3 md:grid-cols-3 xl:grid-cols-4">
           <RefPanel title="This week" desc={<>Everything tagged <code>week</code>, soonest first.</>} body={thisWeek} className="md:col-span-3 xl:col-span-2" />
           <RefPanel title="Quick wins" desc={<>Yours to do: meeting agendas, <code>effort:S</code> and written messages.</>} body={quickWins} />
           <RefPanel title="Big rocks" desc="High impact, L effort. Needs protected time." body={bigRocks} />
-          {reports ? <TasksFinishedPanel {...reports} /> : null}
         </div>
+        {reports ? (
+          <div data-slot="sheet-row" data-sheet-row="" className="ovrow ovrow--finished tenon-board grid gap-3">
+            <TasksFinishedPanel {...reports} />
+          </div>
+        ) : null}
       </div>
       <ListNote />
     </>

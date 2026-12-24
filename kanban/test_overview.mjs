@@ -140,11 +140,11 @@ check('the figures are the four the panels do not show', await evalJS(`
   [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.firstElementChild.textContent).join('|')
 `) === 'Late|Due in 7 days|Waiting|Doing now', await evalJS(`
   [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.firstElementChild.textContent).join('|')`))
-check('and This week takes two of the row\'s five tracks at desktop width', await evalJS(`(() => {
+check('and This week takes two of the first row\'s four tracks at desktop width', await evalJS(`(() => {
   const row = document.querySelector('.tenon-board');
   return getComputedStyle(row).gridTemplateColumns.split(' ').length + '/' +
     __cols().map(c => getComputedStyle(c).gridColumnEnd).join(',');
-})()`) === '5/span 2,auto,auto,auto', await evalJS(`(() => {
+})()`) === '4/span 2,auto,auto,auto', await evalJS(`(() => {
   const row = document.querySelector('.tenon-board');
   return getComputedStyle(row).gridTemplateColumns + ' / ' + __cols().map(c => getComputedStyle(c).gridColumnEnd).join(',');
 })()`))
@@ -168,12 +168,29 @@ check('Written reports is not here, it has the Reports page', await evalJS(`
 `))
 
 /* Two reference panels and the gap between them, so the wide panel lines up
-   with the pair beside it. */
+   with the pair beside it. Since 24 Dec 2026 the pair is Quick wins and Big
+   rocks, and Tasks finished has the row under it to itself. */
 check('This week is exactly two reference panels and the gap between them wide', await evalJS(`
   (() => { const w = __cols().map(c => c.getBoundingClientRect().width);
     const gap = parseFloat(getComputedStyle(document.querySelector('.tenon-board')).columnGap);
-    return Math.abs(w[0] - (2 * w[1] + gap)) < 1 && Math.abs(w[1] - w[2]) < 1 && Math.abs(w[2] - w[3]) < 1 && w[1] > 200 })()
+    return Math.abs(w[0] - (2 * w[1] + gap)) < 1 && Math.abs(w[1] - w[2]) < 1 && w[1] > 200 })()
 `), await evalJS(`__cols().map(c => c.getBoundingClientRect().width.toFixed(1)).join(',')`))
+check('Tasks finished has its own row under the other three, the width of the sheet', await evalJS(`(() => {
+  const c = __cols(), rows = [...document.querySelectorAll('.tenon-board')];
+  const last = c[3].getBoundingClientRect(), first = rows[0].getBoundingClientRect();
+  return rows.length === 2 && rows[1].contains(c[3]) && rows[0].contains(c[2]) &&
+    last.top >= first.bottom - 1 && Math.abs(last.width - first.width) < 1;
+})()`), await evalJS(`__cols().map(c => JSON.stringify(c.getBoundingClientRect())).join(' ')`))
+check('the two rows share one hairline between them, as the figures and the first row do', await evalJS(`(() => {
+  const stack = document.querySelector('[data-sheet-stack]');
+  const rows = [...stack.children];
+  return rows.length === 3 && getComputedStyle(rows[2]).borderTopWidth === '1px' && getComputedStyle(stack).rowGap === '0px';
+})()`), await evalJS(`[...document.querySelector('[data-sheet-stack]').children].map(r => getComputedStyle(r).borderTopWidth).join()`))
+check('its three reports sit side by side in it: By bucket, Weekly pace, Recent accomplishments', await evalJS(`(() => {
+  const b = [...document.querySelectorAll('#countedOut > .repblock')].map(x => x.getBoundingClientRect());
+  return b.length === 3 && Math.abs(b[0].top - b[1].top) < 1 && Math.abs(b[1].top - b[2].top) < 1 &&
+    b[0].right <= b[1].left + 1 && b[1].right <= b[2].left + 1;
+})()`), await evalJS(`[...document.querySelectorAll('#countedOut > .repblock')].map(x => JSON.stringify(x.getBoundingClientRect())).join(' ')`))
 
 check('a hint with a tag in it renders the tag as code, not literal backticks', await evalJS(`
   document.querySelector('.tenon-board .tenon-column:nth-child(1) .tenon-column__desc code')?.textContent

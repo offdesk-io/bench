@@ -138,7 +138,7 @@ export function TasksFinishedPanel(props: ReportsColumnsProps & { className?: st
         <WindowPicker windows={windows} current={current} onPick={onWindow} />
         <span className="repdates" id="repDates">{range}</span>
       </div>
-      <div id="countedOut" className="flex flex-col">
+      <div id="countedOut" className="flex flex-col xl:-mx-4 xl:grid xl:grid-cols-3">
         <section data-slot="report-block" className="repblock"><CompletedByCategory {...completed} /></section>
         <section data-slot="report-block" className="repblock"><WeeklyTrend {...trend} /></section>
         <section data-slot="report-block" className="repblock"><RecentAccomplishments {...recent} /></section>
