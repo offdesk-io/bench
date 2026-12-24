@@ -219,7 +219,7 @@ export function TaskCard(props: TaskCardProps) {
       data-dragging={dragging ? '' : undefined}
       style={stripe ? ({ '--card-accent': stripe } as CSSProperties) : undefined}
       className={cn(
-        'tenon-card relative flex flex-col gap-1.5 rounded-md bg-card p-4 text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 outline-none focus-visible:ring-3 focus-visible:ring-ring/30 dark:ring-foreground/10',
+        'tenon-card relative flex flex-col gap-1.5 rounded-md bg-card p-3 text-xs text-card-foreground shadow-sm ring-1 ring-foreground/5 outline-none focus-visible:ring-3 focus-visible:ring-ring/30 dark:ring-foreground/10',
         stripe && "before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--card-accent)] before:content-['']",
         !still && 'cursor-pointer transition-shadow hover:ring-foreground/15',
         draggableNow && 'cursor-grab active:cursor-grabbing',
@@ -243,7 +243,7 @@ export function TaskCard(props: TaskCardProps) {
     >
       {eyebrow}
       <div data-slot="item-card-head" className="tenon-card__head flex min-w-0 items-baseline gap-2">
-        <div data-slot="item-card-title" className="tenon-card__title m-0 min-w-0 text-sm leading-tight font-medium">
+        <div data-slot="item-card-title" className="tenon-card__title m-0 min-w-0 text-[13px] leading-[1.3] font-medium">
           <InlineMd text={m.title} />
         </div>
       </div>
