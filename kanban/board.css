@@ -990,7 +990,10 @@
   main{padding:14px 16px 40px; overflow-x:auto}
   /* --cols is set from the number of sections found in the file. */
   .board{
-    display:grid; gap:12px; align-items:start;
+    display:grid; gap:12px; align-items:stretch;
+    /* Every column runs at least to the foot of the window, so Add task sits at the bottom of each, even an
+       empty one. 11rem is what sits above the board: the bars, the bucket strip and the one thing. */
+    min-height:calc(100dvh - 11rem);
     grid-template-columns:repeat(var(--cols,5), minmax(322px,1fr));
     /* Tracks plus the gaps between them, one fewer gap than there are columns
        — same arithmetic as .lists.pview, and for the same reason. Counting a
