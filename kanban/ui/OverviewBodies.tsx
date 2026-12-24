@@ -91,8 +91,6 @@ export function RefCard({ m, on }: { m: RefModel, on: RefActions }) {
       data-slot="item-card"
       className={cn(
         'tenon-card ref relative flex min-w-0 flex-col gap-1.5 rounded-md bg-card p-4 text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10',
-        /* The stripe version of the bucket mark (?cardmark=stripe); theme/board-looks.css takes it away in the dot version. */
-        "before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--card-accent)] before:content-['']",
         m.done && 'done',
       )}
       style={{ ['--bc' as string]: m.color, ['--card-accent' as string]: m.color } as CSSProperties}

@@ -351,22 +351,13 @@ check('where it lives is spelled out above the title, the bucket then the column
   return w.textContent.replace(/\\s*·\\s*/, ' · ') === 'Tasks · To do' && w.dataset.slot === 'item-card-eyebrow' && c.firstElementChild === w &&
     !!(w.compareDocumentPosition(c.querySelector('.reftitle')) & Node.DOCUMENT_POSITION_FOLLOWING);
 })()`), await evalJS(`__ref('Ship the redesign').querySelector('.refwhere').outerHTML`))
-/* 24 Dec 2026: the pair is the board card's own (theme/board-looks.css): a dot in the bucket's colour before its name,
-   or in the stripe version no dot and the card's stripe instead. */
-check('its bucket is drawn as a board card draws it: a 7px dot in the bucket colour and a semibold name, in the dot version', await evalJS(`(() => {
-  document.documentElement.dataset.cardmark = 'dot';
+/* 24 Dec 2026: the pair is the board card's own (theme/board-looks.css): a dot in the bucket's colour before its name. */
+check('its bucket is drawn as a board card draws it: a 7px dot in the bucket colour and a semibold name', await evalJS(`(() => {
   const c = __ref('Ship the redesign'), b = c.querySelector('.refwhere .bucket');
   const d = getComputedStyle(b, '::before');
   return d.content !== 'none' && parseFloat(d.width) === 7 && d.borderRadius.indexOf('50%') === 0 &&
     d.backgroundColor === getComputedStyle(b).color && getComputedStyle(b).fontWeight === '600' &&
     getComputedStyle(c, '::before').content === 'none';
-})()`))
-check('and in the stripe version, no dot and the stripe down the card', await evalJS(`(() => {
-  document.documentElement.dataset.cardmark = 'stripe';
-  const c = __ref('Ship the redesign'), b = c.querySelector('.refwhere .bucket');
-  const ok = getComputedStyle(b, '::before').content === 'none' && getComputedStyle(c, '::before').content !== 'none';
-  document.documentElement.dataset.cardmark = 'dot';
-  return ok;
 })()`))
 check('This week offers Not this week', await evalJS(`
   __ref('Standup notes')?.querySelector('.tenon-card__dismiss')?.textContent

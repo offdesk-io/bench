@@ -43,8 +43,6 @@ function Ticket({ t, role }: { t: ChainTicket, role: 'dep' | 'target' }) {
       data-slot="item-card"
       className={cn(
         'tenon-card chaincard flex min-w-0 flex-col gap-0.5 rounded-md border-0 bg-card px-3 py-2.5 text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10',
-        /* The stripe version of the bucket mark, as on RefCard. */
-        !missing && "relative before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--card-accent)] before:content-['']",
         role, missing && 'missing bg-destructive/10 ring-destructive/30', t.done && 'done',
         role === 'target' && 'shadow-none ring-0',
         !missing && role === 'dep' && 'cursor-pointer hover:ring-foreground/20',

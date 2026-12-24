@@ -8,7 +8,7 @@
  * suites, the press-and-hold focus and pa's glow (24-autosave-watching.js)
  * find a card by them. With data-slot on the same element, Tenon 0's rules
  * for them step aside (vite.config.ts, board.css). The bucket's colour is
- * ItemCard's stripe down the left edge. Chips are Binder's tone badges, the
+ * ItemCard's bucket mark, a dot beside the bucket's name. Chips are Binder's tone badges, the
  * outlined ones its outline Badge, each still carrying Tenon's `tenon-tag` or
  * `tenon-pill` names for the same reason.
  *
@@ -82,7 +82,7 @@ export interface TaskCardModel {
 
 export interface TaskCardProps {
   model: TaskCardModel
-  /** The bucket's colour, for the stripe. */
+  /** The bucket's colour, for the dot. */
   stripe: string
   /** The bucket's name, shown only when more than one bucket is on screen. */
   bucketLabel: string
@@ -220,7 +220,6 @@ export function TaskCard(props: TaskCardProps) {
       style={stripe ? ({ '--card-accent': stripe } as CSSProperties) : undefined}
       className={cn(
         'tenon-card relative flex flex-col gap-1.5 rounded-md bg-card p-3 text-xs text-card-foreground shadow-sm ring-1 ring-foreground/5 outline-none focus-visible:ring-3 focus-visible:ring-ring/30 dark:ring-foreground/10',
-        stripe && "before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--card-accent)] before:content-['']",
         !still && 'cursor-pointer transition-shadow hover:ring-foreground/15',
         draggableNow && 'cursor-grab active:cursor-grabbing',
         'data-dragging:opacity-40',

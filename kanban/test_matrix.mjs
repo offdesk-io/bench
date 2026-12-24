@@ -266,25 +266,21 @@ check('and it carries the one control that opens the task', await evalJS(`
 `))
 
 /* 24 Dec 2026: wherever a title shows, the bucket and the column sit above it as a board card's bucket does
-   (theme/board-looks.css): a 7px dot in the bucket's colour and a semibold name in the dot version, no dot in the stripe one. */
+   (theme/board-looks.css): a 7px dot in the bucket's colour and a semibold name. */
 const pairAbove = (root, eyebrow, title) => evalJS(`(() => {
   const r = ${root}, e = r?.querySelector(${JSON.stringify(eyebrow)}), t = r?.querySelector(${JSON.stringify(title)});
   if (!e || !t) return 'missing: ' + !!r + !!e + !!t;
   const b = e.querySelector('.bucket');
-  document.documentElement.dataset.cardmark = 'dot';
   const d = getComputedStyle(b, '::before');
   const dot = d.content !== 'none' && parseFloat(d.width) === 7 && d.borderRadius.indexOf('50%') === 0 && d.backgroundColor === getComputedStyle(b).color;
-  document.documentElement.dataset.cardmark = 'stripe';
-  const none = getComputedStyle(b, '::before').content === 'none';
-  document.documentElement.dataset.cardmark = 'dot';
   const above = !!(e.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING);
-  return JSON.stringify({ above, dot, none, semibold: getComputedStyle(b).fontWeight === '600', text: e.textContent });
+  return JSON.stringify({ above, dot, semibold: getComputedStyle(b).fontWeight === '600', text: e.textContent });
 })()`)
 const previewPair = JSON.parse(await pairAbove(`document.querySelector('.mpreview')`, '[data-slot="item-card-eyebrow"]', '[data-slot="item-card-title"]'))
 check('the preview names the bucket above the title and the column after it, as the board card does',
   previewPair.above && /^[^·]+\s*· [^·]+$/.test(previewPair.text), JSON.stringify(previewPair))
-check('with the dot in the dot version and none in the stripe version, the name semibold',
-  previewPair.dot && previewPair.none && previewPair.semibold, JSON.stringify(previewPair))
+check('with the dot and the name semibold',
+  previewPair.dot && previewPair.semibold, JSON.stringify(previewPair))
 await evalJS(`document.querySelector('.mpreview .mopen').click()`)
 await new Promise(r => setTimeout(r, 400))
 check('pressing it opens the task and takes the preview down', await evalJS(`
@@ -294,8 +290,8 @@ await evalJS(`closeDrawer()`)
 
 /* The dependency chain's tickets are the same pair. */
 const chainPair = JSON.parse(await pairAbove(`document.querySelector('.mview .chaincard.target')`, '.chainwhere', '.chaintitle'))
-check('a chain ticket (the target here, its blocker is a missing slug) has the bucket and column above its title, with the card\'s dot in the dot version only',
-  chainPair.above && chainPair.dot && chainPair.none && chainPair.semibold && chainPair.text.replace(/\s*·\s*/, ' · ') === 'Tasks · To do', JSON.stringify(chainPair))
+check('a chain ticket (the target here, its blocker is a missing slug) has the bucket and column above its title, with the card\'s dot',
+  chainPair.above && chainPair.dot && chainPair.semibold && chainPair.text.replace(/\s*·\s*/, ' · ') === 'Tasks · To do', JSON.stringify(chainPair))
 
 /* A pinned preview is a floating panel: a click anywhere else takes it down,
    and so does Escape. */
