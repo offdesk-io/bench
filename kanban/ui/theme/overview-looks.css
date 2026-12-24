@@ -15,8 +15,10 @@
  * still win, since an important rule in a lower layer beats one in a higher.
  * The OFFDESK and 1984 blocks after it are in no layer, as in Binder.
  *
- * Column marker: none. A reference card's bucket is a dot before where it
- * lives, as the board's cards show it by default.
+ * Column marker: none. A reference card's bucket is named above its title, as
+ * the board's cards name it (the eyebrow slot, with the dot or the stripe by
+ * ?cardmark in board-looks.css). The Matrix's chain tickets and the project
+ * drawer's task rows do the same.
  */
 
 @layer components {
@@ -35,8 +37,7 @@
 
   .ovsheet .ref { @apply m-0 border-0; }
   .ovsheet .reftitle { @apply text-left text-sm leading-snug font-medium text-foreground hover:text-foreground hover:underline; }
-  .ovsheet .refwhere { @apply m-0 flex items-start gap-1.5 text-xs text-muted-foreground; }
-  .ovsheet .refwhere::before { @apply mt-[5px] size-[7px] flex-none rounded-full bg-(--bc) content-['']; }
+  .ovsheet .refwhere { @apply m-0; }
   .ovsheet .ref .meta { @apply m-0; }
   /* A suggestion is the drawer's (drawer-looks.css): a dashed line, for
      something not yet sent. Cut short, its label may take two lines in a
@@ -112,8 +113,7 @@
   /* The variants' fill and ring are classes on the ticket (ChainBody.tsx), since a class there outranks this layer. */
   .mview .chaincard.target { outline: 1px dashed var(--muted-foreground); outline-offset: -1px; cursor: pointer; }
   .mview .chaintitle { @apply text-sm text-foreground; }
-  .mview .chainwhere { @apply m-0 flex items-start gap-1.5 text-xs text-muted-foreground; }
-  .mview .chainwhere::before { @apply mt-[5px] size-[7px] flex-none rounded-full bg-(--bc) content-['']; }
+  .mview .chainwhere { @apply m-0; }
   .mview .chainarrow { @apply text-muted-foreground; }
   .mview .chainholds { @apply text-xs text-warning-text; }
 
@@ -125,7 +125,8 @@
   }
   #drawer.projectview .projrow:last-child { @apply border-b-0; }
   #drawer.projectview .projrow .pt { @apply text-sm font-medium text-foreground; }
-  #drawer.projectview .projrow .pw { @apply text-xs text-muted-foreground; }
+  #drawer.projectview .projrow .pw { @apply items-baseline gap-1.5 text-xs text-muted-foreground; }
+  #drawer.projectview .projrow .pw .bucket { @apply flex-none text-[var(--card-accent)]; }
   #drawer.projectview .projfiles { @apply rounded-none border border-border bg-card; }
 }
 

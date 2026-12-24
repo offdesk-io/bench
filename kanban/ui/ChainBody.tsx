@@ -22,6 +22,8 @@ export interface ChainTicket {
   color: string
   /** The title as written, inline Markdown and all. */
   title: string
+  /** The bucket, above the title as a board card names it, then the column after it. */
+  bucket: string
   where: string
   done: boolean
 }
@@ -41,6 +43,8 @@ function Ticket({ t, role }: { t: ChainTicket, role: 'dep' | 'target' }) {
       data-slot="item-card"
       className={cn(
         'tenon-card chaincard flex min-w-0 flex-col gap-0.5 rounded-md border-0 bg-card px-3 py-2.5 text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10',
+        /* The stripe version of the bucket mark, as on RefCard. */
+        !missing && "relative before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--card-accent)] before:content-['']",
         role, missing && 'missing bg-destructive/10 ring-destructive/30', t.done && 'done',
         role === 'target' && 'shadow-none ring-0',
         !missing && role === 'dep' && 'cursor-pointer hover:ring-foreground/20',
@@ -53,11 +57,14 @@ function Ticket({ t, role }: { t: ChainTicket, role: 'dep' | 'target' }) {
         <span className="chaintitle">{'#' + t.slug + ' missing'}</span>
       ) : (
         <>
+          <div data-slot="item-card-eyebrow" className="chainwhere tenon-card__eyebrow flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground">
+            <span className="bucket max-w-[70%] flex-none truncate text-[var(--card-accent)]">{t.bucket}</span>
+            {t.where ? <span className="min-w-0">{'\u00b7 ' + t.where}</span> : null}
+          </div>
           <span data-slot="item-card-title" className="chaintitle font-medium">
             <InlineMd text={t.title} />
             {t.done ? ' \u2713' : ''}
           </span>
-          <div className="chainwhere">{t.where}</div>
         </>
       )}
     </div>

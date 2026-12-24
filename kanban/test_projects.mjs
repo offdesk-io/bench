@@ -278,6 +278,25 @@ check('the task rows are still under it', await evalJS(`
   document.querySelectorAll('#dbody .projrow').length === 2
 `))
 
+/* 24 Dec 2026: wherever a title shows, the bucket and the column sit above it as a board card's bucket does
+   (theme/board-looks.css): a 7px dot in the bucket's colour and a semibold name in the dot version, no dot in the stripe one. */
+const pairAbove = (root, eyebrow, title) => evalJS(`(() => {
+  const r = ${root}, e = r?.querySelector(${JSON.stringify(eyebrow)}), t = r?.querySelector(${JSON.stringify(title)});
+  if (!e || !t) return 'missing: ' + !!r + !!e + !!t;
+  const b = e.querySelector('.bucket');
+  document.documentElement.dataset.cardmark = 'dot';
+  const d = getComputedStyle(b, '::before');
+  const dot = d.content !== 'none' && parseFloat(d.width) === 7 && d.borderRadius.indexOf('50%') === 0 && d.backgroundColor === getComputedStyle(b).color;
+  document.documentElement.dataset.cardmark = 'stripe';
+  const none = getComputedStyle(b, '::before').content === 'none';
+  document.documentElement.dataset.cardmark = 'dot';
+  const above = !!(e.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING);
+  return JSON.stringify({ above, dot, none, semibold: getComputedStyle(b).fontWeight === '600', text: e.textContent });
+})()`)
+const rowPair = JSON.parse(await pairAbove(`document.querySelector('#dbody .projrow')`, '.pw', '.pt'))
+check('a project row has the bucket and column above its title, with the card\'s dot in the dot version only',
+  rowPair.above && rowPair.dot && rowPair.none && rowPair.semibold && /^[^·]+\s*· [^·]+/.test(rowPair.text), JSON.stringify(rowPair))
+
 // A folder with no CLAUDE.md in it: the one field here nothing on disk
 // guarantees, so the panel says what would fill it rather than sitting blank.
 await evalJS(`window.__about = { name:'atlas2027', title:'', blurb:'', opened:'',

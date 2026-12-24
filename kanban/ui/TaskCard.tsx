@@ -86,6 +86,8 @@ export interface TaskCardProps {
   stripe: string
   /** The bucket's name, shown only when more than one bucket is on screen. */
   bucketLabel: string
+  /** Muted text after the bucket's name, such as the column the card is in. */
+  bucketAfter?: string
   draggable: boolean
   dragging: boolean
   /** A picture of the card rather than one to act on: no focus, no role, no
@@ -137,7 +139,7 @@ export function ChipSpan({ c }: { c: Chip }) {
 }
 
 export function TaskCard(props: TaskCardProps) {
-  const { model: m, stripe, bucketLabel, draggable, dragging, onOpen, onDragStart, onDragEnd, onHoldStart, onHoldEnd } = props
+  const { model: m, stripe, bucketLabel, bucketAfter, draggable, dragging, onOpen, onDragStart, onDragEnd, onHoldStart, onHoldEnd } = props
   const still = !!props.static
   const [held, setHeld] = useState(false)
   // The 150ms after release, while the ring fades out.
@@ -190,6 +192,7 @@ export function TaskCard(props: TaskCardProps) {
   const eyebrow = (bucketLabel || byline) ? (
     <div data-slot="item-card-eyebrow" className="tenon-card__eyebrow flex items-center gap-1.5 text-xs text-muted-foreground">
       {bucketLabel ? <span className="bucket max-w-[70%] flex-none truncate text-[var(--card-accent)]">{bucketLabel}</span> : null}
+      {bucketLabel && bucketAfter ? <span className="min-w-0 truncate">{'\u00b7 ' + bucketAfter}</span> : null}
       {byline}
     </div>
   ) : null

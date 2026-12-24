@@ -290,7 +290,7 @@ function refModel(it, opts){
      what the board would otherwise say just by where the card sits — has to
      be spelled out here instead. Same "bucket · tier" order the matrix hover
      preview already uses, so the two read as the same fact. */
-  const where = [it.bucket, it.parent, columnOf(it, it.tier)].filter(Boolean).join(' · ');
+  const where = [it.parent, columnOf(it, it.tier)].filter(Boolean).join(' · ');
   let body = '';
   if (opts.message && it.message) {
     body += messageHTML(it.message, { draft: it.draft });
@@ -308,6 +308,7 @@ function refModel(it, opts){
     color: it.color,
     done: !!it.done,
     title: it.title,
+    bucket: it.bucket,
     where,
     chips: refChips(it),
     bodyHTML: body,
@@ -580,13 +581,13 @@ function chainSection(items){
 
   const ticket = it => ({
     id: it.id, color: it.color, title: it.title, done: !!it.done,
-    where: [it.bucket, columnOf(it, it.tier)].filter(Boolean).join(' \u00b7 ')
+    bucket: it.bucket, where: columnOf(it, it.tier) || ''
   });
   const entries = order.map(i => ({
     target: ticket(i),
     blockers: i.blockedBy.map(slug => {
       const src = itemBySlug(items, slug);
-      return src ? ticket(src) : { slug, color: '', title: '', where: '', done: false };
+      return src ? ticket(src) : { slug, color: '', title: '', bucket: '', where: '', done: false };
     }),
     holdsHigher: weight.get(i) > itemImpact(i)
   }));

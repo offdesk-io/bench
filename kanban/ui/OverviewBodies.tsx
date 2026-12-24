@@ -7,7 +7,7 @@
  * A card is drawn as Binder's ItemCard, the way the board's TaskCard is, since
  * 23 Dec 2026: ItemCard's class lists and data-slot names written out, with
  * Tenon's class names kept on its parts (`tenon-card`, `__head`, `__tick`,
- * `__title`, `__tags`, `__dismiss`) and the board's `ref` class, for the
+ * `__eyebrow`, `__title`, `__tags`, `__dismiss`) and the board's `ref` class, for the
  * message underneath, which `capMsgCards()` measures as `.ref .msg` after the
  * paint. Inside Overview's sheet the OFFDESK theme draws the cards as rows of
  * their panel, a hairline between them (theme/overview-looks.css). The tick
@@ -38,7 +38,9 @@ export interface RefModel {
   done: boolean
   /** The title as written, inline Markdown and all. */
   title: string
-  /** Bucket, parent and column, since the card is shown away from its own. */
+  /** The bucket, named above the title as a board card names it. */
+  bucket: string
+  /** Parent and column after it, since the card is shown away from its own. */
   where: string
   chips: Chip[]
   /** Message, prompt, agenda or Jira note, as the drawer's own builders draw it. */
@@ -88,11 +90,17 @@ export function RefCard({ m, on }: { m: RefModel, on: RefActions }) {
     <article
       data-slot="item-card"
       className={cn(
-        'tenon-card ref relative flex min-w-0 flex-col rounded-md bg-card p-4 text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10',
+        'tenon-card ref relative flex min-w-0 flex-col gap-1.5 rounded-md bg-card p-4 text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10',
+        /* The stripe version of the bucket mark (?cardmark=stripe); theme/board-looks.css takes it away in the dot version. */
+        "before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--card-accent)] before:content-['']",
         m.done && 'done',
       )}
       style={{ ['--bc' as string]: m.color, ['--card-accent' as string]: m.color } as CSSProperties}
     >
+      <div data-slot="item-card-eyebrow" className="refwhere tenon-card__eyebrow flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground">
+        <span className="bucket max-w-[70%] flex-none truncate text-[var(--card-accent)]">{m.bucket}</span>
+        {m.where ? <span className="refrest min-w-0">{'\u00b7 ' + m.where}</span> : null}
+      </div>
       <div data-slot="item-card-head" className="tenon-card__head flex min-w-0 items-start gap-2.5">
         <input
           type="checkbox"
@@ -111,7 +119,6 @@ export function RefCard({ m, on }: { m: RefModel, on: RefActions }) {
               title="Open this task"
             ><InlineMd text={m.title} /></button>
           </div>
-          <div className="refwhere">{m.where}</div>
           {m.chips.length
             ? <div data-slot="item-card-tags" className="meta tenon-card__tags flex flex-wrap items-center gap-1.5">{m.chips.map((c, i) => <TaskChip key={i} c={c} />)}</div>
             : null}

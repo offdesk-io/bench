@@ -102,13 +102,13 @@ function showMatrixPreview(dot, pin){
   if (mPinned && !pin) return;
   const el = matrixPreview();
   const color = bucketColor(loc.bucket.name, state.doc.buckets.indexOf(loc.bucket));
-  const where = loc.bucket.name + ' · ' + columnOf(loc.task, loc.tier.name);
+  const where = columnOf(loc.task, loc.tier.name);
   /* The board's own card, drawn by the component the board draws it with, and
      flushed because placeMatrixPreview() below measures it. */
   BoardUI.mountFlushed(el, BoardUI.h(BoardUI.Fragment, null,
     BoardUI.h(BoardUI.TaskCard, {
       model: cardModel(loc.task, { muted: loc.tier.name === WAIT_COL, tier: loc.tier.name }),
-      stripe: color, bucketLabel: where, draggable: false, dragging: false, static: true
+      stripe: color, bucketLabel: loc.bucket.name, bucketAfter: where, draggable: false, dragging: false, static: true
     }),
     pin ? BoardUI.h('button', {
       type: 'button', className: 'mopen',

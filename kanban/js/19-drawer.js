@@ -2091,14 +2091,18 @@ function openProjectDrawer(name){
 
   const row = r => {
     const di = dueInfo(r.task.due);
+    const color = bucketColor(r.bucket, state.doc.buckets.findIndex(b => b.name === r.bucket));
+    /* The bucket and the column sit above the title, as a board card's bucket does:
+       the eyebrow slot and --card-accent are what theme/board-looks.css draws its dot from. */
     return '<button type="button" class="projrow' + (r.task.done ? ' done' : '') +
-        '" data-open="' + r.task.id + '">' +
-      // Rendered, like the same title on a card and in every other list.
-      '<span class="pt">' + mdInline(r.task.title) + '</span>' +
-      '<span class="pw">' + esc(r.bucket + ' · ' + r.tier) +
+        '" data-open="' + r.task.id + '" style="--card-accent:' + esc(color) + '">' +
+      '<span class="pw" data-slot="item-card-eyebrow"><span class="bucket">' + esc(r.bucket) + '</span>' +
+        '<span>· ' + esc(r.tier) + '</span>' +
         (di ? '<em class="tag due ' + di.cls + '">' + esc(di.label) + '</em>' : '') +
         (r.task.headline ? '<em class="tag">the one thing</em>' : '') +
       '</span>' +
+      // Rendered, like the same title on a card and in every other list.
+      '<span class="pt">' + mdInline(r.task.title) + '</span>' +
     '</button>';
   };
 
