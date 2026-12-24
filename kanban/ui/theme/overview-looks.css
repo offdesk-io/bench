@@ -92,6 +92,8 @@
   /* Tasks finished has a row to itself on a wide screen: By bucket, Weekly pace and Recent accomplishments
      side by side, a hairline between them instead of the one above each. The grid itself is
      #countedOut's classes (ReportsColumns.tsx), which a rule here would not outrank. */
+  /* By bucket in a third of the sheet: the name gives way so the figures stay inside the block's padding. */
+  .ovsheet .reportsview .bkname { flex: 0 1 7em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ovsheet #countedOut > .repblock { @apply xl:mx-0 xl:border-l xl:pb-0 xl:first:border-l-0; }
 
   /* ---- Rows: written reports and project folders ---- */

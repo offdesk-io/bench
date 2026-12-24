@@ -304,7 +304,7 @@
       border-radius:0; border-bottom:1px solid var(--tenon-stroke-subtle); justify-content:space-between;
     }
     .phrow:disabled{color:var(--tenon-text-faint); cursor:default}
-    .phsection{padding:10px 4px 4px; font-size:12px; font-weight:600; color:var(--tenon-text-faint)}
+    .phsection{padding:10px 20px 4px; font-size:12px; font-weight:600; color:var(--tenon-text-faint)}
     .phrow.danger{color:var(--tenon-text-danger, var(--tenon-text-default))}
     .phrow[aria-current], .phrow[aria-pressed="true"]{font-weight:600}
     .phlabel{flex:1 1 auto; min-width:0}
@@ -2379,6 +2379,10 @@
     aside .dhead [data-slot="sheet-title"]{order:-1; flex:1 1 calc(100% - 56px)}
     aside .dhead .dclose{order:-1}
   }
+  /* 1984's wider face pushes Close onto a row of its own at any width, so there too the title and Close
+     share the first row. */
+  :root.theme-1984 aside .dhead [data-slot="sheet-title"]{order:-1; flex:1 1 calc(100% - 56px)}
+  :root.theme-1984 aside .dhead .dclose{order:-1}
   aside .dbody{padding:14px; overflow:auto; flex:1; container-type:inline-size}
   /* Two columns when the drawer is wide enough to hold them side by side —
      main task fields on the left, everything suggestion-shaped (chats,
