@@ -1,4 +1,4 @@
-import { RiUser3Line } from '@remixicon/react'
+import { RiArrowDownSLine, RiUser3Line } from '@remixicon/react'
 import { Fragment, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,8 +24,9 @@ export function AccountMenu<T extends string>({ name, signOut, theme, themes, on
   return (
     <>
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={name ? `Account, ${name}` : 'Appearance'} />}>
-          <RiUser3Line />
+        <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="gap-0.5 px-1.5" aria-label={name ? `Account, ${name}` : 'Appearance'} />}>
+          <RiUser3Line aria-hidden="true" className="size-4" />
+          <RiArrowDownSLine aria-hidden="true" className="size-3.5 text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto min-w-44 max-w-[min(18rem,calc(100vw-1rem))]">
           {name && (

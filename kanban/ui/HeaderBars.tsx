@@ -18,6 +18,7 @@
  */
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Modal, type TagTone } from '@tiagopedras/tenon'
+import { RiArrowDownSLine } from '@remixicon/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ToggleChip } from '@/components/ui/toggle-chip'
@@ -262,12 +263,13 @@ const appearance = useAppearance()
             <span className="phname">{p.board}</span><span aria-hidden="true">▾</span>
           </button>
         ) : <span className="phbrand">Bench</span>}
-        <button type="button" className="phavatar" id="phAvatar" aria-haspopup="dialog"
+        <button type="button" className="phavatar gap-0.5 px-2" id="phAvatar" aria-haspopup="dialog"
                 aria-label={'Account and options' + (p.accountName ? ', ' + p.accountName : '')}
                 onClick={() => setSheet('account')}>
           {p.avatarHTML
             ? <span dangerouslySetInnerHTML={{ __html: p.avatarHTML }} />
             : <Icon><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z" /></Icon>}
+          <RiArrowDownSLine aria-hidden="true" className="size-3.5 text-muted-foreground" />
         </button>
       </div>
 
