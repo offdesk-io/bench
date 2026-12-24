@@ -230,6 +230,15 @@ function Sheet({ title, subtitle, onClose, children }: {
   )
 }
 
+/* The "bench." wordmark of the desktop bar, drawn again at the same size: the phone's top bar is the same brand,
+   not the word in a bold face. Falls back to the word where the mark is not in the page. */
+function PhoneBrand() {
+  const mark = document.querySelector('svg.wordmark')?.outerHTML
+  return mark
+    ? <span className="phbrand"><span dangerouslySetInnerHTML={{ __html: mark }} aria-hidden="true" /><span className="sr-only">Bench</span></span>
+    : <span className="phbrand">Bench</span>
+}
+
 type SheetName = 'board' | 'account' | 'bucket' | 'filters' | null
 
 export function PhoneChrome(p: PhoneChromeProps) {
@@ -259,10 +268,10 @@ const appearance = useAppearance()
       <div className="phtop" id="phTop">
         {p.board ? (
           <button type="button" className="phboard" id="phBoard" aria-haspopup="dialog" onClick={() => setSheet('board')}>
-            <span className="phbrand">Bench</span><span className="phdot" aria-hidden="true">·</span>
+            <PhoneBrand /><span className="phdot" aria-hidden="true">·</span>
             <span className="phname">{p.board}</span><span aria-hidden="true">▾</span>
           </button>
-        ) : <span className="phbrand">Bench</span>}
+        ) : <PhoneBrand />}
         <button type="button" className="phavatar gap-0.5 px-2" id="phAvatar" aria-haspopup="dialog"
                 aria-label={'Account and options' + (p.accountName ? ', ' + p.accountName : '')}
                 onClick={() => setSheet('account')}>

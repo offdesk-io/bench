@@ -553,9 +553,11 @@ check('picking a tab switches the view and the URL', await evalJS(`
   state.view === 'matrix' && location.hash.startsWith('#matrix') &&
   document.querySelector('#viewToggle [data-view=matrix]').getAttribute('aria-current') === 'page'
 `))
-check('the bar measures at least Tenon\'s 53px floor, with no local height rule', await evalJS(`(() => {
+/* Binder's bar since 24 Dec 2026: 49px with its line (8px above and below a 32px row), not Tenon's 53px floor. */
+check('the bar is 49px with its line, as Binder\'s, and the logo 1.05rem tall', await evalJS(`(() => {
   const h = document.querySelector('.tenon-app-header').getBoundingClientRect().height
-  return h >= 53
+  const l = document.querySelector('.tenon-app-header svg.wordmark').getBoundingClientRect().height
+  return Math.abs(h - 49) < 0.5 && Math.abs(l - 16.8) < 0.2
 })()`))
 check('Projects has no tab, but a #projects link still draws its list', await evalJS(`(() => {
   const none = !document.querySelector('#viewToggle [data-view=projects]');

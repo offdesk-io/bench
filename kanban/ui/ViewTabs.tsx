@@ -79,7 +79,7 @@ export function ViewTabs({ defs, value }: ViewTabsProps) {
   return (
     <header
       data-slot="app-header"
-      className="tenon-app-header sticky top-0 z-20 flex min-h-[var(--tenon-app-header-height)] flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-4 py-2 text-sm text-foreground md:flex-nowrap"
+      className="tenon-app-header sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-4 py-2 text-sm text-foreground md:flex-nowrap"
     >
       <div className="tenon-app-header__brand flex shrink-0 items-center [&_a]:flex">
         <Slot from="#hdrBrand" id="hdrBrandSlot" />

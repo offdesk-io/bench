@@ -76,9 +76,9 @@
   .tenon-app-header__brand h1{margin:0; font-size:inherit; font-weight:inherit}
   /* The "bench." wordmark (offdesk/brand/bench), inline so its fill can follow
      the theme. Brand colours, not Tenon tokens: ink on light, paper on dark.
-     The orange dot keeps its own fill. The b's ascender is 85% of the
-     viewBox, so .9em puts it at about the cap height the old text had. */
-  .wordmark{display:block; height:1.15rem; width:auto; overflow:visible}
+     The orange dot keeps its own fill. Binder's
+     logo is 1.05rem tall in the same 123.4-high box, and the bar is 49px with its line, as Binder's. */
+  .wordmark{display:block; height:1.05rem; width:auto; overflow:visible}
   .wm-b{fill:#141414}
   @media (prefers-color-scheme: dark){ :root:not([data-theme="light"], [data-theme$="-light"], [data-theme="offdesk"]) .wm-b{fill:#e7e5e0} }
   :root[data-theme="dark"] .wm-b, :root[data-theme="1984"] .wm-b, :root[data-theme$="-dark"] .wm-b{fill:#e7e5e0}
@@ -231,16 +231,16 @@
     body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
     .phtop{
       display:flex; align-items:center; justify-content:space-between; gap:8px;
-      padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));
+      padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left));
       background:var(--tenon-background-default);
     }
-    .phbrand{font-weight:700}
+    .phbrand{font-weight:700; display:flex; align-items:center}
     .phboard, .phavatar, .phiconbtn, .phbucket, .phfilterbtn, .phcancel, .phrow, .phdone, .phtab{
       font:inherit; color:var(--tenon-text-default); cursor:pointer; min-height:44px;
       border:1px solid transparent; background:none;
     }
     .phboard{
-      display:flex; align-items:center; gap:6px; min-width:0; padding:0 8px; border-radius:var(--tenon-radius-md);
+      display:flex; align-items:center; gap:6px; min-width:0; padding:0 8px 0 0; border-left-width:0; border-radius:var(--tenon-radius-md);
     }
     .phboard .phname{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600}
     .phdot{color:var(--tenon-text-faint)}
@@ -984,8 +984,8 @@
   .board{
     display:grid; gap:12px; align-items:stretch;
     /* Every column runs at least to the foot of the window, so Add task sits at the bottom of each, even an
-       empty one. 11rem is what sits above the board: the bars, the bucket strip and the one thing. */
-    min-height:calc(100dvh - 11rem);
+       empty one. 10.75rem is what sits above the board: the bars, the bucket strip and the one thing. */
+    min-height:calc(100dvh - 10.75rem);
     grid-template-columns:repeat(var(--cols,5), minmax(322px,1fr));
     /* Tracks plus the gaps between them, one fewer gap than there are columns
        — same arithmetic as .lists.pview, and for the same reason. Counting a
