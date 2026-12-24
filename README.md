@@ -372,6 +372,8 @@ Two things sit beside it rather than inside it:
   `node_modules` into `kanban/dist/` beside `board-ui.js`, and the page links it
   from there ahead of `board.css`.
 
+  Since Dec 2026 the board's look is Tenon 1's theme and shadcn parts (see CLAUDE.md, "The look"); Tenon 0's stylesheets still load for the string-built half until step 6 replaces it. What follows describes that half.
+
   The card, the column, the count badge and the stat box come from Tenon too.
   The two builders, `colHTML()` and `cardShellHTML()`, emit `.tenon-card` and
   `.tenon-column`, and `kanban/ui/test_primitives.mjs` still renders every

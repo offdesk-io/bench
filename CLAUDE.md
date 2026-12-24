@@ -128,7 +128,9 @@ finished, whoever does the work.
   `data/<dataset>/tick-queue.json`; the board drains it on load, applying a tick
   only from the agent the sub-task is assigned to.
 - **Every column is one object**, `colHTML()` in `kanban/js/09-columns.js`. The
-  Figma `Column`/`Column header` components mirror it — change together.
+  Figma `Column`/`Column header` components no longer match what the board draws
+  (the board's columns are Binder's, `kanban/ui/components/board-column.tsx`); Figma
+  is left as it was.
 
 ## The React half (`kanban/ui/`)
 
@@ -144,7 +146,8 @@ Two rules for every view in `kanban/ui/`:
   anything reading `state.doc` — handed to the component as props.
 
 **The look** is Tenon 1's theme (`@tiagopedras/tenon-v1`, the one Binder
-uses), compiled with Tailwind from `kanban/ui/theme/index.css` and chosen by
+uses) and shadcn parts written in Binder's class lists. A card marks its bucket
+with a dot beside the name; the stripe and `?cardmark=` went on 24 Dec 2026. Compiled with Tailwind from `kanban/ui/theme/index.css` and chosen by
 classes on `<html>` that the script at the top of `index.html` keeps in step
 with `data-theme`. `board.css` and Tenon 0 sit in the `legacy` cascade layer,
 `theme/bridge.css` points Tenon 0's variables at Tenon 1's, and
