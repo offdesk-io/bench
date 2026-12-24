@@ -11,10 +11,21 @@
  * held by a long press, the one thing, the column's pencil and sort toggle,
  * the drop line, the bucket strip and the headline above the columns.
  *
- * Column marker: a rule along the column's top, in the theme's faint line
- * colour. A column given a colour (BoardColumn's `colour`) takes it instead.
- * No dot.
+ * Column marker: a rule along the column's top, in the stage's colour (BoardView.tsx),
+ * or the theme's faint line colour for a column with none. No dot.
  */
+
+/* Column colours, Binder's pipeline stages (web/src/index.css in Binder). BoardView.tsx gives each column its
+ * stage; the OFFDESK theme draws it as the rule along the column's top and the other themes as the edge on its
+ * left. Only Backlog's parked grey changes with the mode. */
+:root {
+  --stage-lead: #9ba2ad;
+  --stage-in-conversation: #f27b3e;
+  --stage-proposal-sent: #f2c500;
+  --stage-won: #419b62;
+  --stage-parked: #595f6a;
+}
+:root.dark { --stage-parked: #808693; }
 
 /* ---- Binder's board, OFFDESK theme ---- */
 

@@ -40,6 +40,14 @@ export interface BoardCard {
   draggable: boolean
 }
 
+/* A left-to-right run of colours as Binder's pipeline stages have (theme/board-looks.css
+   holds the values): Backlog is its parked, To do its lead, Doing in conversation,
+   Reviewing proposal sent and Done won. A column the owner added has none. */
+const TIER_COLOUR: Record<string, string> = {
+  Backlog: 'var(--stage-parked)', 'To do': 'var(--stage-lead)', Doing: 'var(--stage-in-conversation)',
+  Reviewing: 'var(--stage-proposal-sent)', Done: 'var(--stage-won)',
+}
+
 export interface BoardColumn {
   /** The heading every lookup matches by, also written to `data-tier`. */
   tier: string
@@ -157,6 +165,7 @@ export function BoardView(props: BoardViewProps) {
         }
 
         const muted = /\b(donecol|waitcol)\b/.test(col.className)
+        const colour = TIER_COLOUR[col.tier]
         return (
           <BoardColumn
             key={col.tier}
@@ -164,6 +173,7 @@ export function BoardView(props: BoardViewProps) {
             className={col.className}
             data-tier={col.tier}
             muted={muted}
+            colour={colour}
             drop={over === col.tier ? 'accept' : undefined}
             extra={col.sort ? (
               <Button
