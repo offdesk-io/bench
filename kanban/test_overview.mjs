@@ -513,6 +513,34 @@ check('Quick wins and Big rocks share that row in two equal tracks', await evalJ
   return Math.abs(c[0].width - c[1].width) < 1 && Math.abs(c[0].top - c[1].top) < 1 && c[0].width > 400;
 })()`), await evalJS(`__cols().slice(0, 2).map(c => c.getBoundingClientRect().width.toFixed(1)).join(',')`))
 
+/* ---- any empty panel in the first row gives up its track (24 Dec 2026) ---- */
+
+const loadRow = lines => evalJS(`(() => {
+  load(['# To-do', '', '## 1. Tasks', '', '### To do', ''].concat(${JSON.stringify(lines)}, ['']).join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; state.bucketFilter = new Set(); renderView();
+})()`)
+const rowTitles = () => evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`)
+await loadRow(['- [ ] Standup notes `id:ep0001` [impact:: med] [effort:: S] `week`'])
+check('with no big rock, This week and Quick wins share the row and Big rocks is gone', await rowTitles() === 'This week|Quick wins|Tasks finished', await rowTitles())
+check('  and they are two equal tracks, with no note', await evalJS(`(() => {
+  const c = __cols().slice(0, 2).map(x => x.getBoundingClientRect());
+  return Math.abs(c[0].width - c[1].width) < 1 && Math.abs(c[0].top - c[1].top) < 1 && !document.querySelector('.tenon-board [data-slot="week-note"]');
+})()`))
+await loadRow(['- [ ] Ship the redesign `id:ep0002` [impact:: high] [effort:: L] `week`'])
+check('with no quick win, This week and Big rocks share the row', await rowTitles() === 'This week|Big rocks|Tasks finished', await rowTitles())
+await loadRow(['- [ ] Ship the redesign `id:ep0003` [impact:: high] [effort:: L]'])
+check('with only a big rock, it has the row to itself, under the note about This week', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board'), c = row.querySelector('.tenon-column');
+  return row.dataset.panels === '1' && row.querySelectorAll('.tenon-column').length === 1 && !!row.querySelector('[data-slot="week-note"]') &&
+    Math.abs(c.getBoundingClientRect().width - row.getBoundingClientRect().width) < 1;
+})()`), await rowTitles())
+await loadRow(['- [ ] A medium task `id:ep0004` [impact:: med] [effort:: M]'])
+check('with all three empty the row is one short line and no panel', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board');
+  return row.dataset.panels === '0' && row.querySelectorAll('.tenon-column').length === 0 && row.children.length === 1 &&
+    row.getBoundingClientRect().height < 60;
+})()`), await evalJS(`document.querySelector('.tenon-board').innerText.slice(0, 200)`))
+
 /* ---- the point of the guard ---- */
 
 check('overview wrote nothing, which is all it should ever do',

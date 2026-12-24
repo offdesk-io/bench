@@ -147,6 +147,13 @@ function RefPanel(props: { title: string, desc: ReactNode, body: SectionBody, cl
 export function OverviewView(props: OverviewViewProps) {
   const { bigRocks, thisWeek, quickWins, reports, figures } = props
   const weekEmpty = !thisWeek.count
+  const quickEmpty = !quickWins.count
+  const rocksEmpty = !bigRocks.count
+  /* A panel with nothing in it gives up its track: the rest share the row, and a lone
+     line says what is missing, so a row is never held open by a tall blank panel. */
+  const shown = [!weekEmpty, !quickEmpty, !rocksEmpty].filter(Boolean).length
+  const cols = shown === 3 ? 'md:grid-cols-3 xl:grid-cols-4' : shown === 2 ? 'md:grid-cols-2' : ''
+  const span = shown === 3 ? 'md:col-span-3 xl:col-span-2' : undefined
   return (
     <>
       <div data-slot="overview" data-sheet="" data-sheet-stack="" className="ovsheet flex flex-col gap-4">
@@ -156,19 +163,26 @@ export function OverviewView(props: OverviewViewProps) {
           <Stat eyebrow="Waiting" value={figures.waiting} caption="On someone or on another task" />
           <Stat eyebrow="Doing now" value={figures.doing} caption="In the Doing column" />
         </section>
-        {/* Nothing tagged `week`: the panel gives up its track, so the row is Quick wins and Big rocks
-            under a one-line note, not a tall blank panel beside them. */}
-        <div data-slot="sheet-row" data-sheet-row="" data-week={weekEmpty ? 'empty' : undefined}
-             className={cn('ovrow tenon-board grid gap-3', weekEmpty ? 'md:grid-cols-2' : 'md:grid-cols-3 xl:grid-cols-4')}>
-          {weekEmpty ? (
-            <p data-slot="week-note" className="weeknote m-0 px-4 py-2 text-xs text-muted-foreground md:col-span-2">
+        <div data-slot="sheet-row" data-sheet-row="" data-week={weekEmpty ? 'empty' : undefined} data-panels={shown}
+             className={cn('ovrow tenon-board grid gap-3', cols)}>
+          {shown === 0 ? (
+            <p data-slot="week-note" className="weeknote m-0 px-4 py-2 text-xs text-muted-foreground">
+              Nothing due this week, no quick wins and no big rocks.
+            </p>
+          ) : weekEmpty ? (
+            <p data-slot="week-note" className={cn('weeknote m-0 px-4 py-2 text-xs text-muted-foreground', shown === 2 && 'md:col-span-2')}>
               Nothing due this week. Tag a task <code>week</code> to put it here.
             </p>
-          ) : (
-            <RefPanel title="This week" desc={<>Everything tagged <code>week</code>, soonest first.</>} body={thisWeek} className="md:col-span-3 xl:col-span-2" />
+          ) : null}
+          {weekEmpty ? null : (
+            <RefPanel title="This week" desc={<>Everything tagged <code>week</code>, soonest first.</>} body={thisWeek} className={span} />
           )}
-          <RefPanel title="Quick wins" desc={<>Yours to do: meeting agendas, <code>effort:S</code> and written messages.</>} body={quickWins} />
-          <RefPanel title="Big rocks" desc="High impact, L effort. Needs protected time." body={bigRocks} />
+          {quickEmpty ? null : (
+            <RefPanel title="Quick wins" desc={<>Yours to do: meeting agendas, <code>effort:S</code> and written messages.</>} body={quickWins} />
+          )}
+          {rocksEmpty ? null : (
+            <RefPanel title="Big rocks" desc="High impact, L effort. Needs protected time." body={bigRocks} />
+          )}
         </div>
         {reports ? (
           <div data-slot="sheet-row" data-sheet-row="" className="ovrow ovrow--finished tenon-board grid gap-3">
