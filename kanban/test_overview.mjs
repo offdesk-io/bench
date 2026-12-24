@@ -488,6 +488,31 @@ check('with every bucket on again, both are back in the panels and the chart',
   await evalJS(`/Beta/.test(document.querySelector('#lists').innerText) && buildWeeklyTrend().series.map(s => s.name).join() === 'Alpha,Beta'`))
 await evalJS(`state.bucketFilter = new Set(['Alpha']); renderView()`)
 
+/* ---- nothing tagged week: the panel gives up its track ---- */
+
+await evalJS(`(() => {
+  load([
+    '# To-do', '', '## 1. Tasks', '',
+    '### To do', '',
+    '- [ ] Ship the redesign \`id:nw0001\` [impact:: high] [effort:: L]',
+    '- [ ] Reply to Sam \`id:nw0002\` [impact:: med] [effort:: S]',
+    ''
+  ].join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; state.bucketFilter = new Set(); renderView();
+})()`)
+check('with no task tagged week there is no This week panel: Quick wins and Big rocks, then Tasks finished',
+  await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`) === 'Quick wins|Big rocks|Tasks finished',
+  await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
+check('and a one-line note stands in for it, at the top of the row', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board'), note = row.querySelector('[data-slot="week-note"]');
+  return row.dataset.week === 'empty' && !!note && /Nothing due this week/.test(note.textContent) && row.firstElementChild === note &&
+    note.getBoundingClientRect().height < 50;
+})()`))
+check('Quick wins and Big rocks share that row in two equal tracks', await evalJS(`(() => {
+  const c = __cols().slice(0, 2).map(x => x.getBoundingClientRect());
+  return Math.abs(c[0].width - c[1].width) < 1 && Math.abs(c[0].top - c[1].top) < 1 && c[0].width > 400;
+})()`), await evalJS(`__cols().slice(0, 2).map(c => c.getBoundingClientRect().width.toFixed(1)).join(',')`))
+
 /* ---- the point of the guard ---- */
 
 check('overview wrote nothing, which is all it should ever do',

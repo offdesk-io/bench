@@ -146,6 +146,7 @@ function RefPanel(props: { title: string, desc: ReactNode, body: SectionBody, cl
 
 export function OverviewView(props: OverviewViewProps) {
   const { bigRocks, thisWeek, quickWins, reports, figures } = props
+  const weekEmpty = !thisWeek.count
   return (
     <>
       <div data-slot="overview" data-sheet="" data-sheet-stack="" className="ovsheet flex flex-col gap-4">
@@ -155,8 +156,17 @@ export function OverviewView(props: OverviewViewProps) {
           <Stat eyebrow="Waiting" value={figures.waiting} caption="On someone or on another task" />
           <Stat eyebrow="Doing now" value={figures.doing} caption="In the Doing column" />
         </section>
-        <div data-slot="sheet-row" data-sheet-row="" className="ovrow tenon-board grid gap-3 md:grid-cols-3 xl:grid-cols-4">
-          <RefPanel title="This week" desc={<>Everything tagged <code>week</code>, soonest first.</>} body={thisWeek} className="md:col-span-3 xl:col-span-2" />
+        {/* Nothing tagged `week`: the panel gives up its track, so the row is Quick wins and Big rocks
+            under a one-line note, not a tall blank panel beside them. */}
+        <div data-slot="sheet-row" data-sheet-row="" data-week={weekEmpty ? 'empty' : undefined}
+             className={cn('ovrow tenon-board grid gap-3', weekEmpty ? 'md:grid-cols-2' : 'md:grid-cols-3 xl:grid-cols-4')}>
+          {weekEmpty ? (
+            <p data-slot="week-note" className="weeknote m-0 px-4 py-2 text-xs text-muted-foreground md:col-span-2">
+              Nothing due this week. Tag a task <code>week</code> to put it here.
+            </p>
+          ) : (
+            <RefPanel title="This week" desc={<>Everything tagged <code>week</code>, soonest first.</>} body={thisWeek} className="md:col-span-3 xl:col-span-2" />
+          )}
           <RefPanel title="Quick wins" desc={<>Yours to do: meeting agendas, <code>effort:S</code> and written messages.</>} body={quickWins} />
           <RefPanel title="Big rocks" desc="High impact, L effort. Needs protected time." body={bigRocks} />
         </div>
