@@ -218,19 +218,115 @@ try {
   await evalJS(`closeDrawer()`)
   check('and it saves', await until(() => disk().includes('**Call Sam**'), 9000), disk())
 
-  /* ---- an outside edit waits for the draft ---- */
+  /* ---- other work while a draft is open ----
+     Every case below starts from the fixture on disk and a clean tab. A draft
+     is never in what is saved (docText()), so nothing done meanwhile waits for
+     it or goes with it. */
 
-  await until(() => evalJS(`!state.dirty`), 9000)
+  const EMPTY_LINE = /^- \[ \] \*\*\s*\*\*/m      // a task with no title, which only a leaked draft could write
+  const edit = (from, to) => evalJS(`(() => {
+    const t = state.doc.buckets.flatMap(b => b.tiers.flatMap(x => x.tasks)).find(t => t.title === ${JSON.stringify(from)});
+    t.title = ${JSON.stringify(to)}; t.dirty = true; markDirty(); refreshView(); return true;
+  })()`)
+
+  /* (1) an edit on the board while a draft is open, then the draft dropped */
+  await freshTab(FIXTURE)
   await evalJS(`${addBtn('To do')}.click()`)
   await wait(200)
-  fs.writeFileSync(path.join(LIST, 'todo.md'), disk().replace('**Order badges**', '**Order badges, renamed elsewhere**'))
-  const preWatch = disk()
-  await wait(4500)
-  check('the watcher leaves an open draft alone', await evalJS(`state.draft !== null && $('#drawer').classList.contains('open')`), await quiet())
+  await type('Never made')
+  await edit('Send the deck', 'Send the deck v2')
+  check('an edit made while a draft is open is marked and is one undo step', await evalJS(`state.dirty && undoStack.length === 1`), await quiet())
+  check('and the autosave writes it, without the draft', await until(() => disk().includes('**Send the deck v2**'), 9000) &&
+    !disk().includes('Never made') && !EMPTY_LINE.test(disk()), disk())
+  check('the draft is still open through the save', await evalJS(`!!state.draft && $('#drawer').classList.contains('open') && draftTask().title === 'Never made'`), await quiet())
+  await evalJS(`document.querySelector('#f-title').value = ''; document.querySelector('#f-title').dispatchEvent(new Event('input', { bubbles: true }))`)
   await press('Escape')
-  check('and brings the outside edit in once it is closed empty', await until(() => evalJS(`state.doc.buckets[0].tiers[0].tasks[0].title === 'Order badges, renamed elsewhere'`), 9000))
-  await wait(300)
-  check('with no card from the draft and nothing written', disk() === preWatch && await evalJS(`!state.dirty && state.doc.buckets[0].tiers[0].tasks.length === 1`), await quiet())
+  await wait(200)
+  check('dropping the draft keeps the edit, in the tab and on disk', JSON.stringify(await titles('Work', 'Doing')) === '["Send the deck v2"]' &&
+    disk().includes('**Send the deck v2**') && JSON.stringify(await titles('Work', 'To do')) === '["Order badges"]', disk())
+  check('and leaves the undo stack as it was', await evalJS(`undoStack.length === 1 && state.draft === null`), await quiet())
+  await evalJS(`undo()`)
+  await wait(150)
+  check('undo then takes back the edit, and no draft card comes back', JSON.stringify(await titles('Work', 'Doing')) === '["Send the deck"]' &&
+    JSON.stringify(await titles('Work', 'To do')) === '["Order badges"]', JSON.stringify([await titles('Work', 'Doing'), await titles('Work', 'To do')]))
+  check('which saves the file back to the fixture', await until(() => disk() === FIXTURE, 9000), disk())
+
+  /* (1b) the same, with the draft kept: two steps, the card first */
+  await evalJS(`${addBtn('To do')}.click()`)
+  await wait(200)
+  await edit('Send the deck', 'Send the deck v3')
+  await wait(700)                                  // past the undo burst, so the card is a step of its own
+  await type('Made after an edit')
+  await press('Escape')
+  await wait(200)
+  check('kept after an edit, the card and the edit are two undo steps', await evalJS(`undoStack.length === 2`) &&
+    (await titles('Work', 'To do')).includes('Made after an edit'), await quiet())
+  await evalJS(`undo()`)
+  await wait(150)
+  check('the first undo takes the card, the edit stays', !(await titles('Work', 'To do')).includes('Made after an edit') &&
+    JSON.stringify(await titles('Work', 'Doing')) === '["Send the deck v3"]')
+  await evalJS(`undo()`)
+  await wait(150)
+  check('the second takes the edit', JSON.stringify(await titles('Work', 'Doing')) === '["Send the deck"]')
+
+  /* (2) the list changes from outside while a draft is open */
+  await freshTab(FIXTURE)
+  await evalJS(`${addBtn('To do')}.click()`)
+  await wait(200)
+  await type('Keep me')
+  await evalJS(`document.activeElement.blur()`)    // nobody typing, so the watcher may redraw
+  fs.writeFileSync(path.join(LIST, 'todo.md'), FIXTURE.replace('**Order badges**', '**Order badges, renamed elsewhere**'))
+  check('the watcher brings an outside change in while a draft is open', await until(() => evalJS(`state.doc.buckets[0].tiers[0].tasks.some(t => t.title === 'Order badges, renamed elsewhere')`), 9000))
+  check('and carries the draft across, still open with its title and no card', await evalJS(`!!state.draft && $('#drawer').classList.contains('open') &&
+    draftTask().title === 'Keep me' && document.querySelector('#f-title').value === 'Keep me'`) && await cards('To do') === 2 && await evalJS(`!state.dirty`), await quiet())
+  await evalJS(`closeDrawer()`)
+  await wait(200)
+  check('closed, the draft is a card beside the outside change', JSON.stringify(await titles('Work', 'To do')) === '["Order badges, renamed elsewhere","Keep me"]',
+    JSON.stringify(await titles('Work', 'To do')))
+  check('and both are on disk', await until(() => /\*\*Order badges, renamed elsewhere\*\*[\s\S]*\*\*Keep me\*\*/.test(disk()), 9000), disk())
+
+  /* (2b) an outside change and an edit here, both while a draft is open: the save merges them */
+  await until(() => evalJS(`!state.dirty`), 9000)
+  await freshTab(FIXTURE)
+  await evalJS(`${addBtn('Doing')}.click()`)
+  await wait(200)
+  await evalJS(`document.activeElement.blur()`)
+  fs.writeFileSync(path.join(LIST, 'todo.md'), FIXTURE.replace('**Fix the shelf**', '**Fix the shelf, from the PA**'))
+  await edit('Send the deck', 'Send the deck, from here')
+  check('the save merges this tab\'s edit with the outside one', await until(() =>
+    disk().includes('**Fix the shelf, from the PA**') && disk().includes('**Send the deck, from here**'), 12000) && !EMPTY_LINE.test(disk()), disk())
+  check('and the tab catches up to both with the draft still open', await until(() => evalJS(`!!state.draft && !state.dirty &&
+    state.doc.buckets[1].tiers[0].tasks[0].title === 'Fix the shelf, from the PA'`), 9000), await quiet())
+  await press('Escape')
+  await wait(200)
+  check('dropped, nothing of it is left and the file is unchanged by it', !EMPTY_LINE.test(disk()) && JSON.stringify(await titles('Work', 'Doing')) === '["Send the deck, from here"]')
+  /* Catching up redraws from the merged file, and a redraw starts undo afresh
+     (load() calls resetUndo()), draft or no draft. */
+  await evalJS(`undo()`)
+  await wait(150)
+  check('undo after the merge changes nothing, and brings back no draft card', JSON.stringify(await titles('Work', 'Doing')) === '["Send the deck, from here"]' &&
+    JSON.stringify(await titles('Home', 'To do')) === '["Fix the shelf, from the PA"]' && JSON.stringify(await titles('Work', 'To do')) === '["Order badges"]',
+    JSON.stringify([await titles('Work', 'Doing'), await titles('Home', 'To do'), await titles('Work', 'To do')]))
+
+  /* (3) the tab reloads with a draft open */
+  await until(() => evalJS(`!state.dirty`), 9000)
+  await freshTab(FIXTURE)
+  await evalJS(`${addBtn('To do')}.click()`)
+  await wait(200)
+  await type('Lost on reload')
+  await edit('Order badges', 'Order badges, kept')
+  await until(() => disk().includes('**Order badges, kept**'), 9000)
+  await send('Page.reload', {})
+  await wait(500)
+  for (let i = 0; i < 120 && !(await evalJS(`document.readyState === 'complete' && typeof state !== 'undefined' && !!state.doc`).catch(() => false)); i++) await wait(250)
+  await wait(400)
+  check('after a reload the edit made beside the draft is there, the draft is not', await evalJS(`(() => {
+    const all = state.doc.buckets.flatMap(b => b.tiers.flatMap(x => x.tasks.map(t => t.title)));
+    return all.includes('Order badges, kept') && !all.includes('Lost on reload') && !all.includes('') && state.draft === null;
+  })()`) && !disk().includes('Lost on reload') && !EMPTY_LINE.test(disk()), disk())
+  check('and nothing is left to undo or save', await evalJS(`undoStack.length === 0 && !state.dirty`), await quiet())
+  await evalJS(`state.view = 'board'; renderView()`)
+  await wait(200)
 
   /* ---- the phone ---- */
 
@@ -252,7 +348,7 @@ try {
   await type('Phone task')
   await evalJS(`$('#closeDrawer').click()`)
   await wait(200)
-  check('and with a title, one card', JSON.stringify(await titles('Work', 'To do')) === '["Order badges, renamed elsewhere","Phone task"]', JSON.stringify(await titles('Work', 'To do')))
+  check('and with a title, one card', JSON.stringify(await titles('Work', 'To do')) === '["Order badges, kept","Phone task"]', JSON.stringify(await titles('Work', 'To do')))
   await send('Emulation.clearDeviceMetricsOverride', {})
 } finally {
   ws.close()

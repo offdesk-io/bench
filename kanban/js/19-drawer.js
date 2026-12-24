@@ -1350,7 +1350,9 @@ function openDrawer(id, focusTitle){
     help: (ro ? 'Read-only — from a backup, nothing here can be changed.'
               : draftNow ? 'Saved when you close, once it has a title' : 'Changes save automatically') +
           (authorLong(t) ? ' · ' + authorLong(t) : ''),
-    headline: {
+    // Not on a draft: making it the headline would take the headline off the
+    // task that has it, for a task that may never be made.
+    headline: draftNow ? null : {
       on: !!t.headline,
       label: t.headline ? 'The one thing' : 'Make headline',
       hint: t.headline

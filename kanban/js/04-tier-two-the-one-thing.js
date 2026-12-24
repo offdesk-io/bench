@@ -722,9 +722,17 @@ function finishTask(t){
 }
 
 function markDirty(){
-  // A draft from a column's Add button changes nothing until it is settled
-  // (settleDraft(), 18-timeline.js), which marks it then.
-  if (state.locked || state.draft) return;
+  if (state.locked) return;
+  /* With a draft open from a column's Add button, a change to the draft alone
+     leaves the list as it is saved (docText(), 18-timeline.js) where it was, so
+     it marks nothing and takes no undo step; settleDraft() marks it. A change
+     to anything else is marked as usual. */
+  if (state.draft) {
+    const now = docText();
+    const same = now === state.draft.floor || (!state.dirty && now === state.originalText);
+    state.draft.floor = now;
+    if (same) return;
+  }
   noteUndo();
   applyDirty();
 }

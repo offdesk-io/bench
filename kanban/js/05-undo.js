@@ -25,7 +25,7 @@ let undoTimer = null;
    older snapshot would not line up with anything on screen. */
 function resetUndo(){
   undoStack = [];
-  undoBaseline = state.doc ? serializeDoc(state.doc) : '';
+  undoBaseline = state.doc ? docText() : '';
   clearTimeout(undoTimer);
   undoTimer = null;
   updateUndoButton();
@@ -40,7 +40,7 @@ function noteUndo(){
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => {
     undoTimer = null;
-    undoBaseline = serializeDoc(state.doc);   // burst settled; this is the next step's floor
+    undoBaseline = docText();   // burst settled; this is the next step's floor
   }, UNDO_GAP_MS);
 }
 function updateUndoButton(){

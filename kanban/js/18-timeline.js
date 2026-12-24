@@ -708,6 +708,30 @@ function sectionsMountPoint(){
   return host;
 }
 
+/* The four figures over Overview's panels, counted on the open top-level tasks
+   of the buckets on show (a sub-step is part of its task, so it is not counted
+   twice). None of them is a count a panel already shows.
+   Late: due before today. Due in 7 days: today up to a week out, so Late and
+   this never share a task. Waiting: in Reviewing, or held by a blocker that is
+   still open, the two things the Matrix fades. Doing now: in the Doing column. */
+function overviewFigures(items){
+  const open = items.filter(i => !i.sub && !i.done);
+  /* A blocker in a bucket that is not on show still holds its task. */
+  const every = allItems();
+  const figures = { late: 0, soon: 0, waiting: 0, doing: 0 };
+  open.forEach(i => {
+    const d = parseDue(i.due);
+    if (d) {
+      const days = Math.round((d - today()) / 86400000);
+      if (days < 0) figures.late++;
+      else if (days <= 7) figures.soon++;
+    }
+    if (i.tier === WAIT_COL || !actionable(every, i)) figures.waiting++;
+    if (i.tier === DOING_TIER) figures.doing++;
+  });
+  return figures;
+}
+
 function renderSections(viewId){
   // The grid is rebuilt from scratch here, so any preview on screen is pointing
   // at a dot that no longer exists.
@@ -725,8 +749,9 @@ function renderSections(viewId){
   // painted .ref .msg boxes, which is not something a prop could carry — see
   // the note in kanban/ui/index.ts.
   if (viewId === 'overview') {
-    // One section per column, left to right, the same way the board reads.
+    // One section per panel, left to right, the same way the board reads.
     BoardUI.mountFlushed(host, BoardUI.OverviewView({
+      figures: overviewFigures(items),
       bigRocks: bigRocksSection(items),
       thisWeek: weekSection(items),
       quickWins: quickSection(items),
@@ -1253,17 +1278,17 @@ function dropTask(id, tierName, zone, clientY){
 
    Without one, which is a column's Add button, the drawer opens on a draft
    (state.draft). The draft sits in the document so every field in the drawer
-   finds it with locate() as it would any task, but nothing else sees it: its
-   card is left off the board (matches()), markDirty() is a no-op, saveFile()
-   and the watcher wait, and no undo step is taken. settleDraft() ends it when
-   the drawer closes or another task opens: with a title it becomes a card, as
-   one undo step; without one it goes, and the document is as it was before
-   the button was pressed. */
+   finds it with locate() as it would any task, and nothing that leaves the tab
+   carries it: docText() is the document without it, and every save, undo step
+   and comparison with the file reads that. Its card is left off the board
+   (matches()). Everything else goes on as usual while it is open: an edit to
+   another task is marked, saved and undoable, and the watcher still brings in
+   the file, carrying the draft across (reloadInPlace()). settleDraft() ends it
+   when the drawer closes or another task opens: with a title it becomes a
+   card, as one undo step; without one only the draft goes. */
 function addTask(tierName, title){
   if (state.locked) return;
   if (!title && state.draft) settleDraft(true);
-  // Burst closed here, so the step a draft becomes undoes to exactly this.
-  if (!title) { clearTimeout(undoTimer); undoTimer = null; undoBaseline = serializeDoc(state.doc); }
   const tiersBefore = new Set();
   state.doc.buckets.forEach(b => b.tiers.forEach(x => tiersBefore.add(x)));
   const tier = ensureTier(defaultAddBucket(), tierName);
@@ -1271,7 +1296,8 @@ function addTask(tierName, title){
               urgent:false, week:false, slug:'', blockedBy:[], rank:null, extra:[], body:[], raw:'', dirty:true };
   tier.tasks.push(t);
   if (title) { markDirty(); refreshView(); return t; }
-  state.draft = { id: t.id, baseline: undoBaseline, tiersBefore };
+  state.draft = { id: t.id, tiersBefore, floor: null };
+  state.draft.floor = docText();
   state.newTaskId = t.id;
   state.addOpener = { id: t.id, tier: tierName };   // closeDrawer() hands focus back to this column's Add button
   openDrawer(t.id, true);
@@ -1284,37 +1310,80 @@ function draftTask(){
   return loc ? loc.task : null;
 }
 
-/* Ends the draft. keep: a draft with a title becomes a card, marked dirty as one
-   undo step back to the board before Add. Otherwise, and always without a
-   title, it is taken out along with any column ensureTier() made for it, and
-   whatever else it touched from the drawer (the headline moving to it, say)
-   is put back by reparsing the text from before Add. Nothing was marked dirty,
-   so nothing is saved either way until markDirty() says so here. Returns the
-   kept task, or null. */
+/* A column the board made for the draft alone (ensureTier() gives it no raw
+   heading), which would be written as an empty heading without it. */
+function draftOnlyTier(tier, draft){
+  return !!state.draft && tier.raw == null && !state.draft.tiersBefore.has(tier) && tier.tasks.every(x => x === draft);
+}
+
+/* The document as it is saved: without the open draft, or the column made for
+   it. Everything that writes, snapshots or compares the list reads this rather
+   than serializeDoc(state.doc). */
+function docText(){
+  const draft = draftTask();
+  if (!draft) return serializeDoc(state.doc);
+  const doc = state.doc;
+  return serializeDoc(Object.assign({}, doc, { buckets: doc.buckets.map(b => Object.assign({}, b, {
+    tiers: b.tiers.filter(x => !draftOnlyTier(x, draft))
+      .map(x => x.tasks.indexOf(draft) > -1 ? Object.assign({}, x, { tasks: x.tasks.filter(y => y !== draft) }) : x)
+  })) }));
+}
+
+/* Ends the draft. keep: a draft with a title becomes a card, as one undo step
+   of its own back to the list without it. Otherwise, and always without a
+   title, the draft is taken out along with any column made for it, and
+   nothing else changes: an edit made meanwhile stays, saved or waiting to be.
+   Returns the kept task, or null. */
 function settleDraft(keep){
   const d = state.draft;
   if (!d) return null;
-  state.draft = null;
-  if (state.newTaskId === d.id && !keep) state.newTaskId = null;
   const loc = state.doc && locate(d.id);
   const title = loc ? loc.task.title.trim() : '';
   if (keep && title) {
+    const without = docText();
+    state.draft = null;
     loc.task.title = title;
     loc.task.dirty = true;
-    clearTimeout(undoTimer); undoTimer = null; undoBaseline = d.baseline;
+    clearTimeout(undoTimer); undoTimer = null; undoBaseline = without;
     markDirty(); refreshView();
     return loc.task;
   }
-  if (!state.doc) return null;
-  if (loc) loc.tier.tasks.splice(loc.index, 1);
-  state.doc.buckets.forEach(b => { b.tiers = b.tiers.filter(x => d.tiersBefore.has(x) || x.tasks.length); });
-  if (serializeDoc(state.doc) !== d.baseline) {
-    const queued = state.doc.queued;
-    state.doc = parseDoc(d.baseline);
-    if (queued) state.doc.queued = queued;
+  if (loc) {
+    const drop = loc.bucket.tiers.filter(x => draftOnlyTier(x, loc.task));
+    loc.tier.tasks.splice(loc.index, 1);
+    loc.bucket.tiers = loc.bucket.tiers.filter(x => drop.indexOf(x) < 0);
   }
+  state.draft = null;
+  if (state.newTaskId === d.id) state.newTaskId = null;
   refreshView();
   return null;
+}
+
+/* The draft lifted out of the document before a redraw from the file, and put
+   back into the new one after it, so the watcher catching up does not close
+   it. Nothing is settled: it stays a draft, in the same bucket and column when
+   they are still there. */
+function takeDraft(){
+  const loc = state.draft && state.doc && locate(state.draft.id);
+  if (!loc) return null;
+  const carry = { task: loc.task, bucket: loc.bucket.name, tier: loc.tier.name, opener: state.addOpener };
+  loc.tier.tasks.splice(loc.index, 1);
+  loc.bucket.tiers = loc.bucket.tiers.filter(x => !draftOnlyTier(x, loc.task));
+  state.draft = null;
+  state.addOpener = null;                          // closeDrawer() leaves focus where it is
+  return carry;
+}
+function putDraftBack(carry){
+  if (!carry || !state.doc) return;
+  const tiersBefore = new Set();
+  state.doc.buckets.forEach(b => b.tiers.forEach(x => tiersBefore.add(x)));
+  const bucket = state.doc.buckets.find(b => b.name === carry.bucket) || defaultAddBucket();
+  ensureTier(bucket, carry.tier).tasks.push(carry.task);
+  state.draft = { id: carry.task.id, tiersBefore, floor: null };
+  state.draft.floor = docText();
+  state.newTaskId = carry.task.id;
+  state.addOpener = carry.opener;
+  openDrawer(carry.task.id);
 }
 
 /* Taking work back off Claude has to take the prompt with it.

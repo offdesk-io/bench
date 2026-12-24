@@ -100,8 +100,12 @@ on a draft (`addTask()`, `settleDraft()` in `18-timeline.js`), and what it pins
 is that a draft closed empty leaves the file byte for byte as it was, with no
 undo step, while one closed with a title is one card and one undo step. That
 can only be asked of the file itself, so it refuses to run outside the runner.
-It covers the keyboard, Escape, the faded area, ⌘S, an outside edit arriving
-while a draft is open, and the phone at 400px.
+The draft is never in what is saved (`docText()`), so it also pins that work
+done while one is open is neither held nor lost with it: an edit on the board
+is saved and undoable and survives the draft being dropped, an outside change
+is brought in (and merged with an edit here) with the draft carried across,
+and a reload loses the draft and nothing else. It covers the keyboard, Escape,
+the faded area, ⌘S and the phone at 400px too.
 
 **`kanban/test_projects.mjs`** covers both halves of the Projects view — the tab
 listing every folder under `data/projects/`, and the drawer that shows what's

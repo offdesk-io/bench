@@ -38,7 +38,10 @@ function editingNow(){
    with the changes on top; redrawn from the file alone, they are forgotten
    and wait in their queue (queuedOn()). */
 function reloadInPlace(text, disk, named, quiet){
-  const open = state.openTask != null ? locate(state.openTask) : null;
+  // A draft from a column's Add button is not in the file, so it is carried
+  // across rather than closed (takeDraft(), 18-timeline.js).
+  const carry = takeDraft();
+  const open = !carry && state.openTask != null ? locate(state.openTask) : null;
   const key = open ? taskKey(open.task) : null;
   const changes = describeChanges(state.originalText, disk);
   const before = cardPlaces();
@@ -50,6 +53,7 @@ function reloadInPlace(text, disk, named, quiet){
   if (!quiet) settleChanges(before, changes, named || null);
   if (key) { const t = findTaskByKey(key); if (t) openDrawer(t.id); }
   if (text !== disk) markDirty();
+  putDraftBack(carry);
   return changes;
 }
 
@@ -74,7 +78,7 @@ function adoptServerStamps(serverText){
     t.raw = s.raw;
     t.body = s.body.slice();
   })));
-  return serializeDoc(state.doc) === serverText;
+  return docText() === serverText;
 }
 
 /* The status line for a reload that brought the file in: the watcher's, and
@@ -155,9 +159,8 @@ async function watchOnce(){
      is the fallback for a server from before X-Todo-Hash existed. */
   const moved = (hash && state.diskHash) ? hash !== state.diskHash : stamp !== state.diskStamp;
   if (!moved) { state.diskStamp = stamp; state.diskHash = hash; return; }
-  // Asked again on the next tick, once the field is left, or once a draft from
-  // a column's Add button is settled: a reload would drop it.
-  if (editingNow() || state.draft) return;
+  // Asked again on the next tick, once the field is left.
+  if (editingNow()) return;
 
   /* Unsaved work here as well: saved now, which merges it with the file on
      the server and brings this tab up to what was written. Only the same

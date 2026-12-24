@@ -187,7 +187,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#dataMenu')) cl
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDataMenu(); });
 
 /* wiring */
-$('#download').onclick = () => downloadText(serializeDoc(state.doc), state.fileName);
+$('#download').onclick = () => downloadText(docText(), state.fileName);
 $('#archiveBtn').onclick = archiveOldDone;
 $('#retry').onclick = loadFile;
 $('#q').oninput = e => { state.query = e.target.value; renderBoard(); };

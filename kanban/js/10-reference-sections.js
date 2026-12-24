@@ -1647,7 +1647,7 @@ function applyPaChanges(reply){
   const later = [];
   let edited = false;
   const edits = parsed.items.filter(r => !(r && PA_ACTION_KINDS.includes(String(r.kind || ''))));
-  if (edits.length && !state.locked && undoTimer !== null) { clearTimeout(undoTimer); undoTimer = null; undoBaseline = serializeDoc(state.doc); }
+  if (edits.length && !state.locked && undoTimer !== null) { clearTimeout(undoTimer); undoTimer = null; undoBaseline = docText(); }
   for (const req of parsed.items) {
     const isAction = req && PA_ACTION_KINDS.includes(String(req.kind || ''));
     if (!isAction && state.locked) { if (!out.refused.includes('the board is locked')) out.refused.push('the board is locked'); continue; }
@@ -1659,7 +1659,7 @@ function applyPaChanges(reply){
   }
   if (edited) {
     markDirty();
-    clearTimeout(undoTimer); undoTimer = null; undoBaseline = serializeDoc(state.doc);
+    clearTimeout(undoTimer); undoTimer = null; undoBaseline = docText();
     refreshView();
     if (state.openTask && locate(state.openTask)) openDrawer(state.openTask);
   }
