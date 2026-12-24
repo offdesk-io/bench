@@ -18,8 +18,9 @@
  *
  * Five columns until 19 Sep 2026, then seven, then three when Context and
  * Delegate to Claude went and Reports became a tab. Four now: Tasks finished
- * is back, leading the row at twice a reference column's width, and Written
- * reports stays on the Reports tab. Since 23 Dec 2026 they are panels of one
+ * is back, and Written reports stays on the Reports tab. Since 24 Dec 2026
+ * This week leads at twice a reference panel's width and Tasks finished ends
+ * the row. Since 23 Dec 2026 they are panels of one
  * grid in a sheet, under a row of figures, in Binder's Overview look. What
  * they hold is kanban/test_reports.mjs's; what this suite adds about them is
  * that they are there, that they fold like the rest, and that the row's tracks
@@ -120,9 +121,9 @@ await evalJS(`state.view = 'overview'; renderView()`)
 
 /* ---- the shell: Tasks finished, then three columns, in reading order ---- */
 
-check('the four columns are drawn, in reading order', await evalJS(`
+check('the four panels are drawn, This week first and Tasks finished last', await evalJS(`
   [...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')
-`) === 'Tasks finished|Big rocks|This week|Quick wins',
+`) === 'This week|Quick wins|Big rocks|Tasks finished',
   await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
 
 /* Since 23 Dec 2026 the row is one grid of four panels in Overview's sheet,
@@ -135,11 +136,11 @@ check('the row is one grid of four panels, in the sheet under the figures', awai
   return __cols().length === 4 && getComputedStyle(row).display === 'grid' && !!figs &&
     figs.compareDocumentPosition(row) === Node.DOCUMENT_POSITION_FOLLOWING;
 })()`))
-check('the figures lead with what got done, then one per reference panel, in their order', await evalJS(`
+check('the figures are the four the panels do not show', await evalJS(`
   [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.firstElementChild.textContent).join('|')
-`) === 'Tasks finished|Big rocks|This week|Quick wins', await evalJS(`
+`) === 'Late|Due in 7 days|Waiting|Doing now', await evalJS(`
   [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.firstElementChild.textContent).join('|')`))
-check('and Tasks finished takes two of the row\'s five tracks at desktop width', await evalJS(`(() => {
+check('and This week takes two of the row\'s five tracks at desktop width', await evalJS(`(() => {
   const row = document.querySelector('.tenon-board');
   return getComputedStyle(row).gridTemplateColumns.split(' ').length + '/' +
     __cols().map(c => getComputedStyle(c).gridColumnEnd).join(',');
@@ -168,15 +169,15 @@ check('Written reports is not here, it has the Reports page', await evalJS(`
 
 /* Two reference panels and the gap between them, so the wide panel lines up
    with the pair beside it. */
-check('Tasks finished is exactly two reference panels and the gap between them wide', await evalJS(`
+check('This week is exactly two reference panels and the gap between them wide', await evalJS(`
   (() => { const w = __cols().map(c => c.getBoundingClientRect().width);
     const gap = parseFloat(getComputedStyle(document.querySelector('.tenon-board')).columnGap);
     return Math.abs(w[0] - (2 * w[1] + gap)) < 1 && Math.abs(w[1] - w[2]) < 1 && Math.abs(w[2] - w[3]) < 1 && w[1] > 200 })()
 `), await evalJS(`__cols().map(c => c.getBoundingClientRect().width.toFixed(1)).join(',')`))
 
 check('a hint with a tag in it renders the tag as code, not literal backticks', await evalJS(`
-  document.querySelector('.tenon-board .tenon-column:nth-child(3) .tenon-column__desc code')?.textContent
-`) === 'week', await evalJS(`document.querySelector('.tenon-board .tenon-column:nth-child(3) .tenon-column__desc')?.innerHTML`))
+  document.querySelector('.tenon-board .tenon-column:nth-child(1) .tenon-column__desc code')?.textContent
+`) === 'week', await evalJS(`document.querySelector('.tenon-board .tenon-column:nth-child(1) .tenon-column__desc')?.innerHTML`))
 
 /* ---- each section counts what it holds ---- */
 
@@ -190,6 +191,63 @@ check('This week counts the one week-tagged task', await countOf('This week') ==
 /* The S task with nobody named is the owner's, so it counts beside the message task.
    Until 21 Sep 2026 an untagged task was skipped for having no `ai:`. */
 check('Quick wins counts the message task and the small one', await countOf('Quick wins') === '2')
+
+/* ---- the four figures: late, due in 7 days, waiting, doing now ---- */
+
+/* Dates are written relative to today, since the figures count from it. The
+   late sub-step, the done task and the day-8 task are the ones that must not
+   count. The fixture is put back for what follows. */
+await evalJS(`(() => {
+  const ymd = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  load([
+    '# To-do', '', '## 1. Tasks', '',
+    '### To do', '',
+    '- [ ] Late one \`id:fg0001\` [bucket:: People] [due:: ' + ymd(-3) + ']',
+    '- [ ] Due today \`id:fg0002\` [bucket:: People] [due:: ' + ymd(0) + ']',
+    '- [ ] Due on day seven \`id:fg0003\` [bucket:: People] [due:: ' + ymd(7) + ']',
+    '- [ ] Due on day eight \`id:fg0004\` [bucket:: People] [due:: ' + ymd(8) + ']',
+    '- [ ] Held by the late one \`id:fg0005\` \`blocked-by:late-one\` [bucket:: People]',
+    '- [ ] Parent of a late step \`id:fg0006\` [bucket:: People]',
+    '  - [ ] Late step [due:: ' + ymd(-2) + ']',
+    '- [x] Done and late \`id:fg0007\` [bucket:: People] [due:: ' + ymd(-5) + ']',
+    '',
+    '### Doing', '',
+    '- [ ] In hand \`id:fg0008\` [bucket:: People] [due:: ' + ymd(-1) + ']',
+    '',
+    '### Reviewing', '',
+    '- [ ] With Sam \`id:fg0009\` [bucket:: People]',
+    ''
+  ].join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; renderView();
+})()`)
+check('Late counts open tasks past their date, and not a step, a done task or one due today',
+  await evalJS(`overviewFigures(allItems()).late`) === 2, await evalJS(`JSON.stringify(overviewFigures(allItems()))`))
+check('Due in 7 days runs from today to the seventh day, and leaves out day eight',
+  await evalJS(`overviewFigures(allItems()).soon`) === 2)
+check('Waiting counts Reviewing and a task held by an open blocker',
+  await evalJS(`overviewFigures(allItems()).waiting`) === 2)
+check('Doing now counts the Doing column', await evalJS(`overviewFigures(allItems()).doing`) === 1)
+check('the figures on the page show the same four numbers, plain (no filter exists for them)', await evalJS(`
+  [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.children[1].textContent).join('|')
+`) === '2|2|2|1' && await evalJS(`
+  !document.querySelector('[aria-label="Figures"] [data-slot="stat"] :is(a, button), [aria-label="Figures"] [data-slot="stat"][role="button"]')`))
+await evalJS(`(() => {
+  const longMessage = Array(12).fill('This is one long suggested message, written to run well past the four lines the card clamps to before anything trims it.').join(' ');
+  load([
+    '# To-do', '', '## 1. Tasks', '',
+    '### To do', '',
+    '- [ ] Ship the redesign \`id:ov0001\` [bucket:: People] [impact:: high] [effort:: L]',
+    '- [ ] Standup notes \`id:ov0002\` [bucket:: People] [impact:: med] [effort:: S] \`week\`',
+    '- [ ] Reply to Sam \`id:ov0003\` [bucket:: People] [impact:: med] [effort:: S]',
+    '  - Suggested message: "' + longMessage + '"',
+    '- [ ] Export the report \`id:ov0004\` [bucket:: People] [impact:: high] [effort:: M] [to:: Implement agent] \`rank:1\`',
+    '',
+    '## Context', '',
+    '- The team runs a fortnightly retro.',
+    ''
+  ].join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; renderView();
+})()`)
 
 /* ---- Tasks finished, the lead column of the row ---- */
 
@@ -248,7 +306,7 @@ check('no Overview column is a <details> or carries a chevron', await evalJS(`
 /* ---- Quick wins' own sort control ---- */
 
 check('Quick wins carries its own sort toggle, not the board\'s', await evalJS(`
-  !!document.querySelector('.tenon-board .tenon-column:nth-child(4) [data-quicksort]')
+  !!document.querySelector('.tenon-board .tenon-column:nth-child(2) [data-quicksort]')
 `))
 
 /* ---- the cards: Tenon's Card, with the attributes the delegated listener reads ---- */

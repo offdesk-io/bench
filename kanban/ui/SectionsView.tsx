@@ -18,6 +18,7 @@
  */
 import type { ReactNode } from 'react'
 import { Column } from '@tiagopedras/tenon'
+import { cn } from '@/lib/utils'
 import { Stat } from '@/components/ui/stat'
 import { SheetPanel } from '@/components/sheet-panel'
 import {
@@ -88,9 +89,20 @@ export interface OverviewViewProps {
   bigRocks: SectionBody
   thisWeek: SectionBody
   quickWins: SectionBody
-  /** The counted Tasks finished column, leading the row. null before a document
+  /** The counted Tasks finished column, last in the row. null before a document
    *  is loaded: there is nothing to count yet. */
   reports: ReportsColumnsProps | null
+  /** The four figures over the panels: what no panel counts. */
+  figures: OverviewFigures
+}
+
+/* What the figures say, counted by overviewFigures() in 18-timeline.js over the
+   open top-level tasks of the buckets on show. */
+export interface OverviewFigures {
+  late: number
+  soon: number
+  waiting: number
+  doing: number
 }
 
 /* Overview is one sheet, as Binder's Overview is (pages/HomePage.tsx there):
@@ -100,22 +112,22 @@ export interface OverviewViewProps {
    theme/overview-looks.css). In light, dark and 1984 the same markup is
    Binder's separate panels with a gap between them.
 
-   The figures come first: how much got done in the window, then how many cards
-   each reference panel holds, in the order of the panels under them. The
-   Completed figure that headed Tasks finished is the first of them.
+   The figures come first, and each says something no panel under it does:
+   what is late, what falls due in the next seven days, what waits on someone
+   or on another task, and what is in Doing. They are plain, since Bench has no
+   board filter for any of them to open.
 
-   Tasks finished leads the row of panels, two tracks of five at desktop width,
-   with the three reference panels a track each. What got done is the thing to
-   read before picking up anything else, so it leads, and the row runs
-   backwards through the week from there. Narrower, it takes the whole width
-   and the three sit under it; on a phone every panel is the width of the
-   screen, one under another. */
+   This week leads the row of panels, two tracks of five at desktop width, then
+   Quick wins, Big rocks and Tasks finished a track each: what to do now first,
+   what got done last. Narrower, This week takes the whole width and the three
+   sit under it; on a phone every panel is the width of the screen, one under
+   another, in the same order. */
 
 /* A reference section as a panel of the row: the same title and hint every
    one has always had, and the body, count and sort the section builder
    returned. */
-function RefPanel(props: { title: string, desc: ReactNode, body: SectionBody }) {
-  const { title, desc, body } = props
+function RefPanel(props: { title: string, desc: ReactNode, body: SectionBody, className?: string }) {
+  const { title, desc, body, className } = props
   const sort = body.sort ?? (body.sortHTML ? <span dangerouslySetInnerHTML={{ __html: body.sortHTML }} /> : null)
   const filters = body.filters ?? (body.filtersHTML ? <span dangerouslySetInnerHTML={{ __html: body.filtersHTML }} /> : null)
   return (
@@ -124,7 +136,7 @@ function RefPanel(props: { title: string, desc: ReactNode, body: SectionBody }) 
       desc={desc}
       count={body.count != null ? body.count : null}
       actions={(sort || filters) ? <>{sort}{filters}</> : null}
-      className="refcol prose"
+      className={cn('refcol prose', className)}
     >
       {body.body ?? <span dangerouslySetInnerHTML={{ __html: body.bodyHTML ?? '' }} />}
     </SheetPanel>
@@ -132,22 +144,21 @@ function RefPanel(props: { title: string, desc: ReactNode, body: SectionBody }) 
 }
 
 export function OverviewView(props: OverviewViewProps) {
-  const { bigRocks, thisWeek, quickWins, reports } = props
-  const n = (b: SectionBody) => (b.count != null ? b.count : 0)
+  const { bigRocks, thisWeek, quickWins, reports, figures } = props
   return (
     <>
       <div data-slot="overview" data-sheet="" data-sheet-stack="" className="ovsheet flex flex-col gap-4">
         <section data-sheet-row="" aria-label="Figures" className="ovstats grid grid-cols-2 gap-3 md:grid-cols-4">
-          {reports ? <Stat eyebrow="Tasks finished" value={reports.completed.total} caption={reports.completed.totalLine} /> : null}
-          <Stat eyebrow="Big rocks" value={n(bigRocks)} caption="High impact, L effort" />
-          <Stat eyebrow="This week" value={n(thisWeek)} caption={<>Tagged <code>week</code></>} />
-          <Stat eyebrow="Quick wins" value={n(quickWins)} caption="Yours, small or written" />
+          <Stat eyebrow="Late" value={figures.late} tone={figures.late ? 'error' : 'default'} caption="Past their due date" />
+          <Stat eyebrow="Due in 7 days" value={figures.soon} caption="Today up to a week out" />
+          <Stat eyebrow="Waiting" value={figures.waiting} caption="On someone or on another task" />
+          <Stat eyebrow="Doing now" value={figures.doing} caption="In the Doing column" />
         </section>
         <div data-slot="sheet-row" data-sheet-row="" className="ovrow tenon-board grid gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {reports ? <TasksFinishedPanel {...reports} className="md:col-span-3 xl:col-span-2" /> : null}
-          <RefPanel title="Big rocks" desc="High impact, L effort. Needs protected time." body={bigRocks} />
-          <RefPanel title="This week" desc={<>Everything tagged <code>week</code>, soonest first.</>} body={thisWeek} />
+          <RefPanel title="This week" desc={<>Everything tagged <code>week</code>, soonest first.</>} body={thisWeek} className="md:col-span-3 xl:col-span-2" />
           <RefPanel title="Quick wins" desc={<>Yours to do: meeting agendas, <code>effort:S</code> and written messages.</>} body={quickWins} />
+          <RefPanel title="Big rocks" desc="High impact, L effort. Needs protected time." body={bigRocks} />
+          {reports ? <TasksFinishedPanel {...reports} /> : null}
         </div>
       </div>
       <ListNote />

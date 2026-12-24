@@ -109,12 +109,13 @@ function CategoryRow({ row }: { row: CategoryRowData }) {
   )
 }
 
-/* The figure that headed this, the total and `totalLine`, is the first of
-   Overview's figures (SectionsView.tsx) since 23 Dec 2026. */
-export function CompletedByCategory({ total, rows, emptyMessage }: CompletedByCategoryData) {
+/* The total's sentence, `totalLine`, headed Overview's figures from 23 Dec 2026
+   to 24 Dec 2026 and is a line under this heading again. */
+export function CompletedByCategory({ total, totalLine, rows, emptyMessage }: CompletedByCategoryData) {
   return (
     <>
       <h2>By bucket</h2>
+      {total ? <p className="note">{total} {totalLine}</p> : null}
       {total
         ? rows.map(r => <CategoryRow key={r.name} row={r} />)
         : <div className="empty">{emptyMessage}</div>}

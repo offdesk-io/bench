@@ -163,9 +163,10 @@ await new Promise(r => setTimeout(r, 700))
 
 /* ---- Tasks finished leads Overview's row ---- */
 
-check('Tasks finished leads the Overview row', await evalJS(`(() => {
+/* Since 24 Dec 2026 it ends the row: This week, Quick wins, Big rocks, Tasks finished. */
+check('Tasks finished ends the Overview row', await evalJS(`(() => {
   const t = [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent);
-  return t[0];
+  return t[t.length - 1];
 })()`) === 'Tasks finished', await evalJS(`
   [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent).join('|')`))
 
