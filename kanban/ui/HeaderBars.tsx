@@ -277,8 +277,8 @@ const appearance = useAppearance()
         <div className={'phfilters' + (searching ? ' searching' : '')} id="phFilters">
           {searching ? (
             <>
-              <input type="search" id="phSearch" className="phsearch" placeholder="Search tasks…"
-                     aria-label="Search tasks" autoFocus value={p.query}
+              <input type="search" id="phSearch" className="phsearch" placeholder="Filter tasks…"
+                     aria-label="Filter tasks" autoFocus value={p.query}
                      onChange={e => p.onSearch(e.target.value)} />
               <button type="button" className="phcancel" id="phCancel"
                       onClick={() => { p.onSearch(''); setSearching(false) }}>Cancel</button>
@@ -286,7 +286,7 @@ const appearance = useAppearance()
           ) : (
             <>
               <button type="button" className={'phiconbtn' + (p.query ? ' on' : '')} id="phSearchBtn"
-                      aria-label={p.query ? 'Search tasks, searching for ' + p.query : 'Search tasks'}
+                      aria-label={p.query ? 'Filter tasks, filtering for ' + p.query : 'Filter tasks'}
                       onClick={() => setSearching(true)}>
                 <Icon><path d="M10.5 4a6.5 6.5 0 1 0 4 11.6l4.4 4.4 1.4-1.4-4.4-4.4A6.5 6.5 0 0 0 10.5 4zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z" /></Icon>
               </button>
