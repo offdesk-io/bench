@@ -158,6 +158,11 @@ async function run (label, width, height) {
   await evalJS(`openDrawer(${JSON.stringify(firstId)})`)
   await new Promise(r => setTimeout(r, 200))
 
+  if (phone) check(at('the drawer\'s title and Close share its first row, the buttons wrap beneath'), await evalJS(`(() => {
+    const t = document.querySelector('#drawer .dhead [data-slot="sheet-title"]').getBoundingClientRect();
+    const c = document.querySelector('#closeDrawer').getBoundingClientRect();
+    return Math.abs(t.top - c.top) < 12 && t.width > 150 && c.right <= innerWidth;
+  })()`), await evalJS(`JSON.stringify(document.querySelector('#drawer .dhead [data-slot="sheet-title"]').getBoundingClientRect())`))
   check(at('the Column field carries both a slider and a select'),
     await evalJS(`!!document.querySelector('#f-tier .tenon-step-slider') && !!document.querySelector('#f-tier .tenon-step-slider__select')`))
   check(at('and the width picks which one shows'),
@@ -290,6 +295,17 @@ async function run (label, width, height) {
       document.querySelector('.phonesheet .phsection')?.textContent === 'Appearance' &&
       document.querySelector('.phonesheet .phrows').dataset.phoneAppearance !== undefined &&
       !document.querySelector('.phonesheet [data-action="sign-out"]')`))
+    check(at('the sheet\'s grip is on its top edge, above the title'), await evalJS(`(() => {
+      const g = document.querySelector('.phonesheet__grip').getBoundingClientRect();
+      const t = document.querySelector('.phonesheet .tenon-modal__title').getBoundingClientRect();
+      const box = document.querySelector('.phonesheet').getBoundingClientRect();
+      return g.bottom <= t.top && g.top - box.top < 12;
+    })()`))
+    check(at('its Close is a 44px target on the title\'s row'), await evalJS(`(() => {
+      const c = document.querySelector('.phonesheet .tenon-modal__head > .tenon-button').getBoundingClientRect();
+      const t = document.querySelector('.phonesheet .tenon-modal__title').getBoundingClientRect();
+      return c.width >= 44 && c.height >= 44 && Math.abs((c.top + c.bottom) / 2 - (t.top + t.bottom) / 2) < 12;
+    })()`))
     check(at('with the status line underneath'), await evalJS(`
       document.querySelector('.phonesheet .tenon-modal__subtitle')?.textContent === document.querySelector('#status').textContent`))
     await key('Escape')

@@ -292,7 +292,12 @@
     }
     @keyframes phonesheet-in{to{opacity:1; transform:none}}
     .phonesheet .tenon-modal__body{padding:0 0 8px}
-    .phonesheet__grip{width:40px; height:4px; border-radius:2px; margin:8px auto; background:var(--tenon-stroke-default)}
+    /* The grip sits on the sheet's top edge, above its title, where a sheet is pulled from. */
+    .tenon-modal__box.phonesheet{position:relative}
+    .phonesheet .tenon-modal__head{padding-top:18px; padding-bottom:4px; align-items:center}
+    .phonesheet .tenon-modal__titles{align-self:center}
+    .phonesheet .tenon-modal__head > .tenon-button{min-width:44px; min-height:44px}
+    .phonesheet__grip{position:absolute; top:6px; left:50%; width:40px; height:4px; border-radius:2px; margin:0; transform:translateX(-50%); z-index:1; background:var(--tenon-stroke-default)}
     .phrows{display:flex; flex-direction:column}
     .phrow{
       display:flex; align-items:center; gap:10px; width:100%; padding:0 20px; text-align:left;
@@ -2527,6 +2532,10 @@
   @media (max-width:640px){
     aside{width:100vw !important; border-left:0}
     .dgrip{display:none}
+    /* The title and Close share the first row, the buttons wrap under them: in 1984's wider face Close
+       was alone on a row of its own below the title. */
+    aside .dhead [data-slot="sheet-title"]{order:-1; flex:1 1 calc(100% - 56px)}
+    aside .dhead .dclose{order:-1}
   }
   aside .dbody{padding:14px; overflow:auto; flex:1; container-type:inline-size}
   /* Two columns when the drawer is wide enough to hold them side by side —
