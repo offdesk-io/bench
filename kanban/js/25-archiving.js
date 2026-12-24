@@ -496,7 +496,8 @@ $('#lists').onclick = handleMsgClick;
 $('#dbody').onclick = handleMsgClick;
 
 window.addEventListener('beforeunload', e => {
-  if (!state.dirty) return;
+  // A draft with a title is unsaved work too, though nothing is marked for it.
+  if (!state.dirty && !titledDraft()) return;
   /* Asking the browser to prompt is the one way a list switch's reload can be
      cancelled; switchDataset() reads this to tell a cancelled reload from a
      slow one. */

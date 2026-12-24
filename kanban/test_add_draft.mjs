@@ -251,11 +251,51 @@ try {
     JSON.stringify(await titles('Work', 'To do')) === '["Order badges"]', JSON.stringify([await titles('Work', 'Doing'), await titles('Work', 'To do')]))
   check('which saves the file back to the fixture', await until(() => disk() === FIXTURE, 9000), disk())
 
+  /* (1c) QA's case: a card dragged to Done while a draft is open, then the
+     draft closed empty, or another card opened over it */
+  const deckId = `state.doc.buckets[0].tiers.find(x => x.name === 'Doing').tasks[0].id`
+  const doneZone = `document.querySelector('#board .tenon-column[data-tier="Done"] .tenon-column__body')`
+  const isDone = title => evalJS(`state.doc.buckets.flatMap(b => b.tiers.flatMap(x => x.tasks)).some(t => t.title === ${JSON.stringify(title)} && t.done)`)
+  await until(() => evalJS(`!state.dirty`), 9000)
+  await freshTab(FIXTURE)
+  await evalJS(`${addBtn('To do')}.click()`)
+  await wait(200)
+  await evalJS(`dropTask(${deckId}, DONE_COL, ${doneZone}, 0)`)
+  await wait(100)
+  await press('Escape')
+  await wait(200)
+  check('a card dragged to Done during a draft stays done when the draft closes empty', await isDone('Send the deck') &&
+    JSON.stringify(await titles('Work', 'To do')) === '["Order badges"]' && await evalJS(`undoStack.length === 1`), await quiet())
+  check('and is saved ticked', await until(() => /- \[x\] \*\*Send the deck\*\*/.test(disk()), 9000) && !EMPTY_LINE.test(disk()), disk())
+  await freshTab(FIXTURE)
+  await evalJS(`${addBtn('To do')}.click()`)
+  await wait(200)
+  await evalJS(`dropTask(${deckId}, DONE_COL, ${doneZone}, 0)`)
+  await wait(100)
+  await evalJS(`openDrawer(state.doc.buckets[0].tiers[0].tasks[0].id)`)
+  await wait(200)
+  check('the same when another card opens over the draft', await isDone('Send the deck') && await evalJS(`state.draft === null && undoStack.length === 1`) &&
+    JSON.stringify(await titles('Work', 'To do')) === '["Order badges"]', await quiet())
+  await evalJS(`closeDrawer()`)
+  await freshTab(FIXTURE)
+  await evalJS(`${addBtn('To do')}.click()`)
+  await wait(200)
+  await evalJS(`dropTask(${deckId}, DONE_COL, ${doneZone}, 0)`)
+  await type('Typed after the drag')
+  await press('Escape')
+  await wait(200)
+  check('kept with a title straight after the drag, the card and the drag are two undo steps', await evalJS(`undoStack.length === 2`) && await isDone('Send the deck'), await quiet())
+  await evalJS(`undo()`)
+  await wait(150)
+  check('the first undo takes the new card and leaves the drag', !(await titles('Work', 'To do')).includes('Typed after the drag') && await isDone('Send the deck'))
+  await evalJS(`undo()`)
+  await wait(150)
+  check('the second takes the drag', !(await isDone('Send the deck')) && JSON.stringify(await titles('Work', 'Doing')) === '["Send the deck"]')
+
   /* (1b) the same, with the draft kept: two steps, the card first */
   await evalJS(`${addBtn('To do')}.click()`)
   await wait(200)
   await edit('Send the deck', 'Send the deck v3')
-  await wait(700)                                  // past the undo burst, so the card is a step of its own
   await type('Made after an edit')
   await press('Escape')
   await wait(200)
@@ -314,6 +354,7 @@ try {
   await evalJS(`${addBtn('To do')}.click()`)
   await wait(200)
   await type('Lost on reload')
+  await evalJS(`document.querySelector('#f-title').value = ''; document.querySelector('#f-title').dispatchEvent(new Event('input', { bubbles: true }))`)   // a titled draft warns on leave, (3b)
   await edit('Order badges', 'Order badges, kept')
   await until(() => disk().includes('**Order badges, kept**'), 9000)
   await send('Page.reload', {})
@@ -328,7 +369,46 @@ try {
   await evalJS(`state.view = 'board'; renderView()`)
   await wait(200)
 
+  /* (3b) leaving with a titled draft open: the page warns, a board switch
+     saves it first, and the board moved elsewhere asks rather than reloading */
+  await until(() => evalJS(`!state.dirty`), 9000)
+  await freshTab(FIXTURE)
+  const warns = () => evalJS(`(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })()`)
+  await evalJS(`${addBtn('To do')}.click()`)
+  await wait(200)
+  check('leaving the page with an empty draft open does not warn', !(await warns()))
+  await type('Do not lose me')
+  check('with a titled draft open it warns, though nothing else is unsaved', await warns() && await evalJS(`!state.dirty`), await quiet())
+  await evalJS(`(() => {
+    window.__reloads = 0;
+    window.__realPost = window.__realPost || postJSON;
+    window.reloadPage = () => { window.__reloads++; };
+    window.postJSON = (u, b) => u === '/dataset/select' ? Promise.resolve({}) : window.__realPost(u, b);
+  })()`)
+  await evalJS(`switchDataset('elsewhere')`)
+  check('switching boards saves a titled draft as its card before the page goes', disk().includes('**Do not lose me**') &&
+    await evalJS(`window.__reloads === 1 && state.draft === null && !state.dirty`), await quiet() + '\n' + disk())
+  await evalJS(`state.switching = false`)
+  await freshTab(FIXTURE)
+  await evalJS(`${addBtn('To do')}.click()`)
+  await wait(200)
+  await evalJS(`switchDataset('elsewhere')`)
+  check('an empty one is dropped, and nothing is written', disk() === FIXTURE && await evalJS(`window.__reloads === 2 && state.draft === null`), await quiet())
+  await evalJS(`state.switching = false`)
+  await freshTab(FIXTURE)
+  await evalJS(`${addBtn('To do')}.click()`)
+  await wait(200)
+  await type('Switched elsewhere')
+  await evalJS(`boardMoved('elsewhere', true)`)
+  await wait(100)
+  check('the board moved elsewhere: a titled draft is made a card and the question asked, no reload', await evalJS(`window.__reloads === 2 && !!modalEl && state.dirty &&
+    state.doc.buckets[0].tiers[0].tasks.some(t => t.title === 'Switched elsewhere')`), await quiet())
+  await evalJS(`closeModal(); state.boardMoved = ''; window.reloadPage = () => location.reload(); window.postJSON = window.__realPost`)
+  await until(() => disk().includes('**Switched elsewhere**'), 9000)
+
   /* ---- the phone ---- */
+
+  await freshTab(FIXTURE)
 
   await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 800, deviceScaleFactor: 1, mobile: true })
   await wait(400)
@@ -348,7 +428,7 @@ try {
   await type('Phone task')
   await evalJS(`$('#closeDrawer').click()`)
   await wait(200)
-  check('and with a title, one card', JSON.stringify(await titles('Work', 'To do')) === '["Order badges, kept","Phone task"]', JSON.stringify(await titles('Work', 'To do')))
+  check('and with a title, one card', JSON.stringify(await titles('Work', 'To do')) === '["Order badges","Phone task"]', JSON.stringify(await titles('Work', 'To do')))
   await send('Emulation.clearDeviceMetricsOverride', {})
 } finally {
   ws.close()

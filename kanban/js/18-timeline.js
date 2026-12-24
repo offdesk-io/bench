@@ -1309,6 +1309,12 @@ function draftTask(){
   const loc = state.draft && state.doc && locate(state.draft.id);
   return loc ? loc.task : null;
 }
+/* A draft with a title: a card once settled, so leaving the page or the list
+   must not lose it unsaid. */
+function titledDraft(){
+  const t = draftTask();
+  return !!(t && t.title.trim());
+}
 
 /* A column the board made for the draft alone (ensureTier() gives it no raw
    heading), which would be written as an empty heading without it. */

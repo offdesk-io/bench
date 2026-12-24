@@ -118,6 +118,13 @@ function reloadPage(){ location.reload(); }
 
 async function switchDataset(name, hashAfter){
   if (!(await settingsPageGate())) { loadDatasets(); return; }
+  /* A draft from a column's Add button is settled first, and one with a title
+     saved as its card before the page goes; one with none is dropped. */
+  if (state.draft) {
+    const kept = titledDraft();
+    closeDrawer();
+    if (kept) await saveFile(false);
+  }
   const from = state.dataset;
   state.switching = true;
   try {
@@ -936,6 +943,9 @@ async function saveFile(auto, forceBackup){
    board back on this tab's list so they can be saved where they belong. */
 function boardMoved(now, ask){
   if (state.switching) return;
+  // A draft with a title is the owner's change like any other: made a card,
+  // so the question below is asked rather than the page reloaded over it.
+  if (titledDraft()) closeDrawer();
   state.boardMoved = now || '?';
   if (!hasOwnChanges()) {
     state.dirty = false;

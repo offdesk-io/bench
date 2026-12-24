@@ -104,7 +104,9 @@ The draft is never in what is saved (`docText()`), so it also pins that work
 done while one is open is neither held nor lost with it: an edit on the board
 is saved and undoable and survives the draft being dropped, an outside change
 is brought in (and merged with an edit here) with the draft carried across,
-and a reload loses the draft and nothing else. It covers the keyboard, Escape,
+a reload loses an untitled draft and nothing else, and a titled one makes
+leaving the page warn, is saved before a board switch, and is made a card
+when the board is moved from elsewhere. It covers the keyboard, Escape,
 the faded area, ⌘S and the phone at 400px too.
 
 **`kanban/test_projects.mjs`** covers both halves of the Projects view — the tab
