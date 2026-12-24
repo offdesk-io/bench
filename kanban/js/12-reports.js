@@ -175,6 +175,14 @@ function archiveEntriesSync(onReady){
    the window reaches past ARCHIVE_DAYS, archived work is merged in too — see
    above — so "sorted newest first" still means the whole period, not just
    whatever is still sitting in todo.md. */
+/* The bucket tabs apply here as they do to every other panel on Overview.
+   A bucket the list no longer has (an archived entry's) is never filtered out,
+   since no tab can switch it off. */
+function reportBucketOn(name){
+  if (!state.doc || !state.doc.buckets.some(b => b.name === name)) return true;
+  return shownBuckets().some(b => b.name === name);
+}
+
 function completedRecently(){
   const out = [];
   const days = reportDays();
@@ -192,7 +200,7 @@ function completedRecently(){
       out.push({ bucketName:e.bucketName, tierName:e.tierName, title:e.title, doneOn:e.doneOn, taskId:null, effort:e.effort, age });
     });
   }
-  return out.sort((x, y) => x.age - y.age);
+  return out.filter(it => reportBucketOn(it.bucketName)).sort((x, y) => x.age - y.age);
 }
 
 /* One finished task as a row: the date it was ticked, its title, and a chip on
@@ -235,7 +243,7 @@ function buildCompletedByCategory(){
     name: b.name,
     color: bucketColor(b.name, i),
     items: list.filter(it => it.bucketName === b.name)
-  }));
+  })).filter(r => reportBucketOn(r.name));
   const total = list.length;
   const most = rows.reduce((m, r) => Math.max(m, r.items.length), 0);
 
@@ -288,7 +296,7 @@ function buildCompletedByCategory(){
        governs the whole column and says so in its own head; saying it twice
        made the sentence longer without making it truer. */
     totalLine: 'task' + (total === 1 ? '' : 's') + ' finished across ' +
-      state.doc.buckets.length + ' categor' + (state.doc.buckets.length === 1 ? 'y' : 'ies'),
+      rows.length + ' categor' + (rows.length === 1 ? 'y' : 'ies'),
     rows: rows.map(dataRow),
     emptyMessage: total ? null :
       'Nothing has been ticked off with a date ' + reportWindowPhrase() + '.',
@@ -381,7 +389,7 @@ function trendEntries(){
       if (d && d >= from) out.push({ date: d, bucketName: e.bucketName });
     });
   }
-  return out;
+  return out.filter(e => reportBucketOn(e.bucketName));
 }
 
 /* Toggling a bucket in the trend's own key, or switching between line and
@@ -410,9 +418,10 @@ function buildWeeklyTrend(){
   // Bucket order and colour match the board's own, so a bucket reads the same
   // colour here as everywhere else. An archived bucket that no longer exists
   // still needs somewhere to go, so anything unmatched is appended, greyed.
-  const bucketOrder = state.doc ? state.doc.buckets.map(b => b.name) : [];
+  const docOrder = state.doc ? state.doc.buckets.map(b => b.name) : [];
+  const bucketOrder = docOrder.filter(reportBucketOn);
   const colorOf = name => {
-    const i = bucketOrder.indexOf(name);
+    const i = docOrder.indexOf(name);
     return i > -1 ? bucketColor(name, i) : 'var(--tenon-text-faint)';
   };
 

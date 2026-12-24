@@ -425,6 +425,52 @@ check('clicking a card opens it, the same #lists delegation every other view use
 `))
 await evalJS(`closeDrawer()`)
 
+/* ---- the bucket tabs narrow every panel, chart and figure ---- */
+
+/* Two buckets, each with a late task, a Doing task, a task this week, a big
+   rock and two things finished. Tasks finished (its by-bucket rows, weekly pace
+   and recent list) read their own copy of the list, which is where the filter
+   leaked until 24 Dec 2026. */
+await evalJS(`(() => {
+  const ymd = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const lines = ['# To-do', ''];
+  ['Alpha', 'Beta'].forEach((b, i) => {
+    const k = i + 1;
+    lines.push('## ' + k + '. ' + b, '', '### To do', '');
+    lines.push('- [ ] ' + b + ' late \`id:bf' + k + '01\` [due:: ' + ymd(-3) + ']');
+    lines.push('- [ ] ' + b + ' week \`id:bf' + k + '02\` [impact:: med] [effort:: S] \`week\`');
+    lines.push('- [ ] ' + b + ' rock \`id:bf' + k + '03\` [impact:: high] [effort:: L]');
+    lines.push('- [x] ' + b + ' finished one \`id:bf' + k + '04\` [effort:: S] \`done:' + ymd(-1) + '\`');
+    lines.push('- [x] ' + b + ' finished two \`id:bf' + k + '05\` [effort:: M] \`done:' + ymd(-8) + '\`');
+    lines.push('', '### Doing', '', '- [ ] ' + b + ' in hand \`id:bf' + k + '06\`', '');
+  });
+  load(lines.join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; state.bucketFilter = new Set(['Alpha']); renderView();
+})()`)
+const onlyAlpha = await evalJS(`(() => {
+  const text = document.querySelector('.tenon-board')?.innerText || '';
+  const trend = buildWeeklyTrend();
+  return JSON.stringify({
+    beta: /Beta/.test(document.querySelector('#lists').innerText),
+    alpha: /Alpha/.test(document.querySelector('#lists').innerText),
+    finished: completedRecently().map(it => it.bucketName).filter((v, i, a) => a.indexOf(v) === i),
+    rows: buildCompletedByCategory().rows ? buildCompletedByCategory().rows.map(r => r.name) : 'no rows',
+    recent: buildRecentAccomplishments().rows.length,
+    series: trend.series.map(s => s.name),
+    figures: Object.values(overviewFigures(allItems().filter(i => i.bucket === 'Alpha'))).join(','),
+    shown: [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.children[1].textContent).join(','),
+  });
+})()`)
+const A = JSON.parse(onlyAlpha)
+check('with one bucket on, nothing on Overview names the other one', A.alpha === true && A.beta === false, onlyAlpha)
+check('Tasks finished counts only that bucket: its rows, its recent list and its weekly series',
+  JSON.stringify(A.finished) === '["Alpha"]' && A.rows !== 'no rows' && JSON.stringify(A.rows) === '["Alpha"]' && A.recent === 2 && JSON.stringify(A.series) === '["Alpha"]', onlyAlpha)
+check('the four figures on the page are that bucket\'s own', A.shown === A.figures, onlyAlpha)
+await evalJS(`state.bucketFilter = new Set(); renderView()`)
+check('with every bucket on again, both are back in the panels and the chart',
+  await evalJS(`/Beta/.test(document.querySelector('#lists').innerText) && buildWeeklyTrend().series.map(s => s.name).join() === 'Alpha,Beta'`))
+await evalJS(`state.bucketFilter = new Set(['Alpha']); renderView()`)
+
 /* ---- the point of the guard ---- */
 
 check('overview wrote nothing, which is all it should ever do',
