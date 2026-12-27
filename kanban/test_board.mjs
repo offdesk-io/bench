@@ -253,6 +253,18 @@ check('a card dropped on Done is ticked', await evalJS(`
 check('and it now sits under the bucket\'s Done heading, at the top', await evalJS(`__order('Done')`) === 'Beta', await evalJS(`__order('Done')`))
 check('Done is the first heading in the bucket', await evalJS(`state.doc.buckets[0].tiers[0].name`) === 'Done')
 check('and it left the heading it was ticked under', await evalJS(`__order('To do')`) === 'Gamma,Alpha,Delta', await evalJS(`__order('To do')`))
+/* A card dropped on Done always lands at the top, so the line shows the top however low it is held. */
+await evalJS(`(() => {
+  __drag('dragstart', document.querySelector('#board .tenon-card[data-id="bd0003"]'), 0);
+  const beta = document.querySelector('#board .tenon-column[data-tier="Done"] .tenon-card[data-id="bd0002"]');
+  __drag('dragover', beta, beta.getBoundingClientRect().bottom - 2);
+})()`)
+await wait(100)
+check('over the bottom of Done, the line is still above its first card, where the drop will land', await evalJS(`
+  document.querySelector('#board .tenon-column[data-tier="Done"] .tenon-column__body').firstElementChild.className
+`) === 'tenon-dropline' && await evalJS(`document.querySelectorAll('#board .tenon-dropline').length`) === 1)
+await evalJS(`__drag('dragend', document.querySelector('#board .tenon-card[data-id="bd0003"]'), 0)`)
+await wait(100)
 check('unticking a card in Done sends it to the top of To do', await evalJS(`(() => {
   setDone(locate('bd0002').task, false);
   return __order('To do') + ' / done=' + __order('Done');

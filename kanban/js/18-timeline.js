@@ -1087,6 +1087,9 @@ function renderBoard(){
     onZoneOver: (e, tier) => {
       e.preventDefault();
       if (subDrag !== null || sortMode(tier) === 'priority') return null;
+      /* A card dropped on Done is ticked and put at the top (finishTask()), however low it is held, so the line is
+         shown there: it says where the card will land, not where the pointer is. */
+      if (tier === DONE_COL) return '';
       const from = dragId ? locate(dragId) : null;
       const dragBucket = from ? from.bucket : null;
       const after = insertAfterEl(e.currentTarget, e.clientY, dragBucket, dragId);
