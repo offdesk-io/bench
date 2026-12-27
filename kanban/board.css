@@ -164,7 +164,7 @@
      rather than through it. */
   .bucketbar{
     position:sticky; top:calc(var(--lockbar-h, 0px) + var(--tenon-app-header-height)); z-index:15;
-    padding:12px 16px 2px; background:var(--tenon-background-default);
+    padding:16px; background:var(--tenon-background-default);
   }
   /* One pill holding N tabs, and one tab. The view tabs in the header and the
      bucket tabs in the strip below were two sets of classes drawing the same
