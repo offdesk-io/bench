@@ -28,6 +28,7 @@
    ========================================================================= */
 const TL_DAY_PX = 28;
 const TL_MIN_DAYS = 56;          // ~8 weeks, so a short list isn't a sliver
+const TL_BACK_DAYS = 14;         // how far before today the scale opens
 
 function addDays(d, n){ const r = new Date(d); r.setDate(r.getDate() + n); return r; }
 /* Standard ISO-8601 week number — the same figure `week_tag` in server.py
@@ -105,23 +106,33 @@ function tlSpanOf(steps){
   return lo == null ? null : { start: lo, due: hi };
 }
 
-/* The day range every lane draws against, padded a few days either side so a
-   bar or diamond is never flush against the scroll edge, and floored to a
-   minimum span so three tasks next week don't render as a two-inch strip. */
+/* The day range every lane draws against. It opens two weeks before today, so
+   one old start date does not bring months of empty weeks with it, and goes back
+   further only for a mark that would otherwise be out of view altogether: its
+   due, or its start when it has no due, is before that. A bar that started
+   earlier and is still running is cut at the edge (timelineRowModel()). Only
+   what is drawn counts, so a folded task's steps do not move the start. It runs
+   a few days past the last date, and never has fewer weeks after today than a
+   list with nothing dated. */
 function timelineScale(dated){
-  let min = today(), max = today();
+  const floor = addDays(today(), -TL_BACK_DAYS);
+  let min = floor, max = today();
+  const reach = (start, due) => {
+    const end = parseDue(start && due ? laterOf(start, due) : due || start);
+    if (end && end < floor && addDays(end, -3) < min) min = addDays(end, -3);
+  };
   dated.forEach(row => {
     [row.start, row.due].concat(row.steps.flatMap(s => [s.start, s.due])).forEach(v => {
       const d = parseDue(v);
-      if (!d) return;
-      if (d < min) min = d;
-      if (d > max) max = d;
+      if (d && d > max) max = d;
     });
+    if (row.span) reach(row.span.start, row.span.due);
+    else reach(row.start, row.due);
+    if (tlExpanded.has(row.id)) row.steps.forEach(s => reach(s.start, s.due));
   });
-  min = addDays(min, -3);
   max = addDays(max, 4);
-  let days = Math.round((max - min) / 86400000);
-  if (days < TL_MIN_DAYS) days = TL_MIN_DAYS;
+  const back = Math.round((today() - min) / 86400000);
+  const days = Math.max(Math.round((max - min) / 86400000), TL_MIN_DAYS - 3 + back);
   return { min, days, dayPx: TL_DAY_PX };
 }
 function tlOffset(scale, dateStr){
@@ -135,6 +146,11 @@ function tlMonths(scale){
   const cur = new Date(scale.min.getFullYear(), scale.min.getMonth(), 1);
   const end = addDays(scale.min, scale.days);
   if (cur < scale.min) cur.setMonth(cur.getMonth() + 1);
+  /* The month the scale opens in has no first day on it, so it is named at the
+     left edge when there is room before the next one. */
+  if (cur - scale.min >= 4 * 86400000) {
+    out.push({ offset: 0, label: scale.min.toLocaleDateString(undefined, { month:'short', year:'numeric' }) });
+  }
   while (cur <= end) {
     out.push({ offset: Math.round((cur - scale.min) / 86400000),
                label: cur.toLocaleDateString(undefined, { month:'short', year:'numeric' }) });
@@ -210,6 +226,14 @@ function timelineRowModel(row, scale, sub){
     const a = tlOffset(scale, row.span.start), z = tlOffset(scale, row.span.due);
     mark = { kind: 'span', left: a * scale.dayPx, width: Math.max(1, z - a + 1) * scale.dayPx,
              title: row.title + ' — spans its steps', drag: 'move', handles: true };
+  }
+  /* A bar or span that began before the scale is cut at the left edge. Its
+     dates are untouched, so moving it or its right end keeps the real start;
+     there is no left handle, since the start is not there to grab. */
+  if (mark && mark.kind !== 'milestone' && mark.left < 0) {
+    mark.width += mark.left;
+    mark.left = 0;
+    mark.cut = true;
   }
   // A step carries no colour of its own (see timelineTasks), and never has.
   return { id: row.id, title: row.title, sub: !!sub, draggable: drag,
@@ -526,9 +550,10 @@ function tlMarkPointerDown(e, id, kind){
     const endOf = newDue != null ? newDue : newStart;
     const lo = newStart != null ? Math.min(newStart, endOf) : newDue;
     const hi = newStart != null ? Math.max(newStart, endOf) : newDue;
+    const from = Math.max(0, lo), wide = (Math.max(1, hi - from + 1) * scale.dayPx) + 'px';
     if (bar) {
-      bar.style.left = (lo * scale.dayPx) + 'px';
-      bar.style.width = (Math.max(1, hi - lo + 1) * scale.dayPx) + 'px';
+      bar.style.left = (from * scale.dayPx) + 'px';
+      bar.style.width = wide;
     } else if (milestone && newStart != null && newDue != null) {
       if (!ghost) {
         ghost = document.createElement('div');
@@ -537,8 +562,8 @@ function tlMarkPointerDown(e, id, kind){
         track.appendChild(ghost);
       }
       milestone.style.left = drawn.left;
-      ghost.style.left = (lo * scale.dayPx) + 'px';
-      ghost.style.width = (Math.max(1, hi - lo + 1) * scale.dayPx) + 'px';
+      ghost.style.left = (from * scale.dayPx) + 'px';
+      ghost.style.width = wide;
     } else if (milestone) {
       if (ghost) { ghost.remove(); ghost = null; }
       milestone.style.left = (lo * scale.dayPx) + 'px';

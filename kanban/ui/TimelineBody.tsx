@@ -44,6 +44,8 @@ export interface TimelineMark {
   /** A handle at each end: start on the left, due on the right. Every
    *  task's mark has them; a step's has none. */
   handles: boolean
+  /** It began before the scale does: cut at the left edge, with no start handle. */
+  cut?: boolean
 }
 
 export interface TimelineRow {
@@ -154,12 +156,12 @@ function Mark({ row, h }: { row: TimelineRow, h: TimelineHandlers | null }) {
     )
   }
   return (
-    <div className={'tlbar' + (m.kind === 'span' ? ' tlspan' : '') + (m.dueCls ? ' ' + m.dueCls : '')}
+    <div className={'tlbar' + (m.kind === 'span' ? ' tlspan' : '') + (m.cut ? ' tlcut' : '') + (m.dueCls ? ' ' + m.dueCls : '')}
       style={bc(row.color, { left: m.left + 'px', width: m.width + 'px' })}
       data-open={row.id} {...dragAttrs} title={m.title}>
       {m.handles ? (
         <>
-          <span className="tlhandle tlhandle-l" data-tlrow={row.id} data-tldrag="start" {...down('start')} />
+          {m.cut ? null : <span className="tlhandle tlhandle-l" data-tlrow={row.id} data-tldrag="start" {...down('start')} />}
           <span className="tlhandle tlhandle-r" data-tlrow={row.id} data-tldrag="due" {...down('due')} />
         </>
       ) : null}

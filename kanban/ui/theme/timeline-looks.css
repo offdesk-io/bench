@@ -52,6 +52,8 @@
   /* The bars: bucket colour, square-ish like the calendar's items. */
   .tlbar { @apply rounded-sm; opacity: 1; }
   .tlbar.tltrail { opacity: .8; }
+  /* Cut at the left edge: it began before the scale does. */
+  .tlbar.tlcut { border-start-start-radius: 0; border-end-start-radius: 0; }
   .tlmilestone { @apply rounded-[2px]; }
   .tlhoverline { @apply bg-muted-foreground; }
   .tlhoverlabel { @apply text-muted-foreground; }

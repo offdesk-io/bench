@@ -500,17 +500,19 @@ await evalJS(`closeDrawer && closeDrawer()`)
    The span runs from the earliest to the latest step date (a step with one
    date gives that one), only while the task has neither date itself. Dragging
    it writes the task's own start and due, both, and never a step. */
+/* Days from today, so the span never falls behind the scale's start. */
+const rel = n => { const t = new Date(); t.setDate(t.getDate() + n); return [t.getFullYear(), t.getMonth() + 1, t.getDate()].map(v => String(v).padStart(2, '0')).join('-') }
 const spanFixture = () => evalJS(`(() => {
   load([
     '# To-do', '', '## 1. Tasks', '',
     '### To do', '',
     '- [ ] Span parent \`id:tlspn1\` [bucket:: People] [impact:: high] [effort:: S]',
-    '  - [ ] Both dates \`id:sp0001\` \`start:2026-09-12\` [due:: 2026-09-14]',
-    '  - [ ] Due only \`id:sp0002\` [due:: 2026-09-18]',
-    '  - [ ] Start only \`id:sp0003\` \`start:2026-09-10\`',
+    '  - [ ] Both dates \`id:sp0001\` \`start:${rel(12)}\` [due:: ${rel(14)}]',
+    '  - [ ] Due only \`id:sp0002\` [due:: ${rel(18)}]',
+    '  - [ ] Start only \`id:sp0003\` \`start:${rel(10)}\`',
     '  - [ ] No dates \`id:sp0004\`',
-    '- [ ] Has a due \`id:tlspn2\` [bucket:: People] [impact:: high] [effort:: S] [due:: 2026-09-25]',
-    '  - [ ] Dated step \`id:sp0005\` [due:: 2026-09-20]',
+    '- [ ] Has a due \`id:tlspn2\` [bucket:: People] [impact:: high] [effort:: S] [due:: ${rel(25)}]',
+    '  - [ ] Dated step \`id:sp0005\` [due:: ${rel(20)}]',
     ''
   ].join('\\n'), 'demo.md', {});
   state.view = 'timeline'; renderView();
@@ -527,13 +529,13 @@ await spanFixture()
   check('a dateless task with dated sub-tasks draws a span from the earliest to the latest step date', await evalJS(`(() => {
     const bar = document.querySelector('.tlbar.tlspan[data-tlrow="${S.span}"]');
     const sc = timelineScale(timelineTasks().dated);
-    return !!bar && parseInt(bar.style.left) === tlOffset(sc, '2026-09-10') * TL_DAY_PX &&
-      parseInt(bar.style.width) === (tlOffset(sc, '2026-09-18') - tlOffset(sc, '2026-09-10') + 1) * TL_DAY_PX;
+    return !!bar && parseInt(bar.style.left) === tlOffset(sc, '${rel(10)}') * TL_DAY_PX &&
+      parseInt(bar.style.width) === (tlOffset(sc, '${rel(18)}') - tlOffset(sc, '${rel(10)}') + 1) * TL_DAY_PX;
   })()`))
   check('a task with a due date of its own draws no span', await evalJS(`
     !document.querySelector('.tlspan[data-tlrow="${S.due}"]') && !!document.querySelector('.tlmilestone[data-tlrow="${S.due}"]')`))
   check('and the span is the only one', await evalJS(`document.querySelectorAll('.tlspan').length`) === 1)
-  const s0 = await offsetOf('2026-09-10')
+  const s0 = await offsetOf(rel(10))
   const p = await dayX(S.span, s0 + 1)
   check('the press lands on the span itself', await evalJS(`document.elementFromPoint(${p.x}, ${p.y})?.dataset.tldrag`) === 'move')
   await mouse('mousePressed', p.x, p.y)
@@ -543,7 +545,7 @@ await spanFixture()
   await new Promise(r => setTimeout(r, 50))
   const d = await taskDates(S.span)
   check('dragging the span three days right writes both dates onto the task',
-    d.start === '2026-09-13' && d.due === '2026-09-21', JSON.stringify(d))
+    d.start === rel(13) && d.due === rel(21), JSON.stringify(d))
   check('and leaves every sub-task date alone', await stepDates(S.span) === before, await stepDates(S.span))
   check('and it now draws as a plain bar', await evalJS(`
     !document.querySelector('.tlspan[data-tlrow="${S.span}"]') && !!document.querySelector('.tlbar[data-tlrow="${S.span}"]')`))
@@ -559,7 +561,7 @@ await spanFixture()
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   })()`)
-  const to = await dayX(S.span, await offsetOf('2026-09-20'))
+  const to = await dayX(S.span, await offsetOf(rel(20)))
   await mouse('mousePressed', h.x, h.y)
   await mouse('mouseMoved', h.x + 10, h.y)
   await mouse('mouseMoved', to.x, h.y)
@@ -567,13 +569,13 @@ await spanFixture()
   await new Promise(r => setTimeout(r, 50))
   const d = await taskDates(S.span)
   check('dragging the right handle writes both dates onto the task, the far edge moved',
-    d.start === '2026-09-10' && d.due === '2026-09-20', JSON.stringify(d))
+    d.start === rel(10) && d.due === rel(20), JSON.stringify(d))
   check('and leaves every sub-task date alone', await stepDates(S.span) === before)
 }
 await spanFixture()
 {
   const S = await spanIds()
-  const p = await dayX(S.span, await offsetOf('2026-09-10') + 1)
+  const p = await dayX(S.span, await offsetOf(rel(10)) + 1)
   await mouse('mousePressed', p.x, p.y)
   await mouse('mouseReleased', p.x, p.y)
   await new Promise(r => setTimeout(r, 50))
@@ -644,6 +646,61 @@ check('with nothing dated at all, timelineSection still returns a scale',
   await evalJS(`!!timelineSection().model.scale`))
 check('and the scale is drawn — a lane with an empty track',
   await evalJS(`!!document.querySelector('.tlscroll .tlbody .tltrack')`))
+/* ---- the scale opens two weeks before today ---- */
+
+await evalJS(`(() => {
+  const day = n => ymd(addDays(today(), n));
+  load(['# To-do', '', '## 1. Tasks', '', '### To do', '',
+    '- [ ] Long running \`id:tlold1\` [impact:: med] [effort:: M] \`start:' + day(-90) + '\` \`due:' + day(7) + '\`',
+    '- [ ] Next month \`id:tlold2\` [impact:: med] [effort:: M] \`due:' + day(30) + '\`',
+    '- [ ] With an old step \`id:tlold3\` [impact:: med] [effort:: M] \`due:' + day(3) + '\`',
+    '  - [x] finished long ago \`due:' + day(-80) + '\`',
+    '  - [ ] still open \`id:tlold4\` \`due:' + day(-40) + '\`',
+    ''].join('\\n'), 'demo.md', {});
+  state.locked = false; state.view = 'timeline'; tlExpanded.clear(); renderView();
+  window.__day = day;
+  window.__task = title => state.doc.buckets[0].tiers.find(t => t.name === 'To do').tasks.find(t => t.title === title);
+  window.__bar = title => document.querySelector('.tlbar[data-open="' + __task(title).id + '"]');
+  window.__from = () => ymd(timelineScale(timelineTasks().dated).min);
+})()`)
+check('an old start date does not pull the scale back: it opens 14 days before today',
+  await evalJS(`__from() === __day(-14)`), await evalJS(`__from()`))
+check('the bar that began earlier is cut at the left edge, with a right handle and no left one', await evalJS(`(() => {
+  const bar = __bar('Long running');
+  return parseFloat(bar.style.left) === 0 && !bar.querySelector('.tlhandle-l') && !!bar.querySelector('.tlhandle-r');
+})()`))
+check('the weeks after today are no fewer than a list with nothing dated has', await evalJS(`(() => {
+  const s = timelineScale(timelineTasks().dated);
+  return s.days - Math.round((today() - s.min) / 86400000) >= TL_MIN_DAYS - 3;
+})()`))
+check('the month it opens in is named, and today is on the scale', await evalJS(`(() => {
+  const m = timelineSection().model.scale;
+  return m.months[0].offset === 0 && m.todayOffset === 14.5;
+})()`))
+
+const drag = async (sel, days) => {
+  const p = await evalJS(`(() => {
+    document.querySelector('.tlscroll').scrollLeft = 0;
+    const r = ${sel}.getBoundingClientRect();
+    return { x: r.left + Math.min(r.width / 2, 100), y: r.top + r.height / 2 };
+  })()`)
+  await mouse('mousePressed', p.x, p.y)
+  await mouse('mouseMoved', p.x + days * 28, p.y)
+  await mouse('mouseReleased', p.x + days * 28, p.y)
+  await new Promise(r => setTimeout(r, 60))
+  return evalJS(`(() => { const t = __task('Long running'); return [t.start, t.due, __day(-90), __day(7)] })()`)
+}
+let got = await drag(`__bar('Long running')`, 2)
+check('moving a cut bar keeps its real start', got[0] === await evalJS(`__day(-88)`) && got[1] === await evalJS(`__day(9)`), JSON.stringify(got))
+got = await drag(`__bar('Long running').querySelector('.tlhandle-r')`, 3)
+check('and its right handle moves the due alone', got[0] === await evalJS(`__day(-88)`) && got[1] > await evalJS(`__day(9)`), JSON.stringify(got))
+
+await evalJS(`closeDrawer(); tlExpanded.add(__task('With an old step').id); renderView()`)
+check('an open step left behind pulls the start back once it is drawn, a finished one does not',
+  await evalJS(`__from() === __day(-43)`), await evalJS(`__from()`))
+await evalJS(`tlExpanded.clear(); __task('Next month').due = __day(-30); renderView()`)
+check('a task that fell due a month ago is brought into view', await evalJS(`__from() === __day(-33)`), await evalJS(`__from()`))
+
 /* ---- the point of the guard ---- */
 
 check('the timeline wrote nothing, which is all it should ever do',
