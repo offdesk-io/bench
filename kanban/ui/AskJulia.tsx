@@ -25,6 +25,8 @@ export function AskJulia({ open, onOpen }: { open: boolean, onOpen: () => void }
       icon={<Hexagon />}
       open={open}
       onClick={onOpen}
+      /* The button's own focus ring is a thin darker border in Light; this makes it as plain as in the dark themes. */
+      className="focus-visible:border-foreground focus-visible:ring-foreground/30"
     />
   )
 }
