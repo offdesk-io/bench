@@ -189,8 +189,7 @@ try {
   check('the autosave writes it once, under Work / To do', await until(() => (disk().match(/\*\*Book the van\*\*/g) || []).length === 1 && !disk().includes('**New task**'), 9000) &&
     /## 1\. Work[\s\S]*### To do[\s\S]*\*\*Book the van\*\*[\s\S]*### Doing/.test(disk()), disk())
   await evalJS(`undo()`)
-  await wait(150)
-  check('one undo takes the card back off', JSON.stringify(await titles('Work', 'To do')) === '["Order badges"]' && await evalJS(`undoStack.length === 0`), JSON.stringify(await titles('Work', 'To do')))
+  check('one undo takes the card back off', await until(async () => JSON.stringify(await titles('Work', 'To do')) === '["Order badges"]' && await evalJS(`undoStack.length === 0`)), JSON.stringify(await titles('Work', 'To do')))
 
   /* ---- with a bucket tab on, closed from the faded area ---- */
 
