@@ -119,21 +119,23 @@ check('the tab is locked', await evalJS(`state.locked === true`))
    and the point of the check is that it stays safe. */
 await evalJS(`state.view = 'overview'; renderView()`)
 
-/* ---- the shell: Tasks finished, then three columns, in reading order ---- */
+/* ---- the shell: Tasks finished under the figures, then three columns, in reading order ---- */
 
-check('the four panels are drawn, This week first and Tasks finished last', await evalJS(`
+check('the four panels are drawn, Tasks finished first, then This week', await evalJS(`
   [...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')
-`) === 'This week|Quick wins|Big rocks|Tasks finished',
+`) === 'Tasks finished|This week|Quick wins|Big rocks',
   await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
 
 /* Since 23 Dec 2026 the row is one grid of four panels in Overview's sheet,
    under a row of figures, as Binder's Overview is. It was Tenon's fill board,
    four flex columns sharing the width by their grow. */
-await evalJS(`window.__cols = () => [...document.querySelectorAll('.tenon-board > .tenon-column')]`)
-check('the row is one grid of four panels, in the sheet under the figures', await evalJS(`(() => {
-  const row = document.querySelector('.tenon-board'), sheet = row?.closest('[data-sheet]');
+await evalJS(`window.__row = () => document.querySelector('.tenon-board:not(.ovrow--finished)');
+  window.__cols = () => [...__row().querySelectorAll(':scope > .tenon-column')];
+  window.__fin = () => document.querySelector('.ovrow--finished > .tenon-column')`)
+check('the row is one grid of three panels, in the sheet under the figures', await evalJS(`(() => {
+  const row = __row(), sheet = row?.closest('[data-sheet]');
   const figs = sheet?.querySelector('[aria-label="Figures"]');
-  return __cols().length === 4 && getComputedStyle(row).display === 'grid' && !!figs &&
+  return __cols().length === 3 && getComputedStyle(row).display === 'grid' && !!figs &&
     figs.compareDocumentPosition(row) === Node.DOCUMENT_POSITION_FOLLOWING;
 })()`))
 check('the figures are the four the panels do not show', await evalJS(`
@@ -141,21 +143,21 @@ check('the figures are the four the panels do not show', await evalJS(`
 `) === 'Late|Due in 7 days|Waiting|Doing now', await evalJS(`
   [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.firstElementChild.textContent).join('|')`))
 check('and This week takes two of the first row\'s four tracks at desktop width', await evalJS(`(() => {
-  const row = document.querySelector('.tenon-board');
+  const row = __row();
   return getComputedStyle(row).gridTemplateColumns.split(' ').length + '/' +
     __cols().map(c => getComputedStyle(c).gridColumnEnd).join(',');
-})()`) === '4/span 2,auto,auto,auto', await evalJS(`(() => {
-  const row = document.querySelector('.tenon-board');
+})()`) === '4/span 2,auto,auto', await evalJS(`(() => {
+  const row = __row();
   return getComputedStyle(row).gridTemplateColumns + ' / ' + __cols().map(c => getComputedStyle(c).gridColumnEnd).join(',');
 })()`))
 /* Tiago, 23 Dec 2026: a grid with no space between its cards, as the rest. In
    the OFFDESK theme, the one this page opens in, the panels' shared edge is
    the row's 1px gap over the line colour. */
 check('in the OFFDESK theme the panels share one hairline: a 1px gap and no edge of their own', await evalJS(`(() => {
-  const row = document.querySelector('.tenon-board'), cs = getComputedStyle(row);
+  const row = __row(), cs = getComputedStyle(row);
   return document.documentElement.classList.contains('theme-offdesk') && cs.columnGap === '1px' && cs.rowGap === '1px' &&
     __cols().every(c => getComputedStyle(c).boxShadow === 'none');
-})()`), await evalJS(`(() => { const cs = getComputedStyle(document.querySelector('.tenon-board'));
+})()`), await evalJS(`(() => { const cs = getComputedStyle(__row());
   return document.documentElement.className + ' / ' + cs.columnGap + ' / ' + __cols().map(c => getComputedStyle(c).boxShadow).join(' | ') })()`))
 
 /* Context lives on the Memory page and Delegate to Claude is not drawn. */
@@ -169,17 +171,17 @@ check('Written reports is not here, it has the Reports page', await evalJS(`
 
 /* Two reference panels and the gap between them, so the wide panel lines up
    with the pair beside it. Since 24 Dec 2026 the pair is Quick wins and Big
-   rocks, and Tasks finished has the row under it to itself. */
+   rocks, and Tasks finished has the row above it to itself. */
 check('This week is exactly two reference panels and the gap between them wide', await evalJS(`
   (() => { const w = __cols().map(c => c.getBoundingClientRect().width);
-    const gap = parseFloat(getComputedStyle(document.querySelector('.tenon-board')).columnGap);
+    const gap = parseFloat(getComputedStyle(__row()).columnGap);
     return Math.abs(w[0] - (2 * w[1] + gap)) < 1 && Math.abs(w[1] - w[2]) < 1 && w[1] > 200 })()
 `), await evalJS(`__cols().map(c => c.getBoundingClientRect().width.toFixed(1)).join(',')`))
-check('Tasks finished has its own row under the other three, the width of the sheet', await evalJS(`(() => {
-  const c = __cols(), rows = [...document.querySelectorAll('.tenon-board')];
-  const last = c[3].getBoundingClientRect(), first = rows[0].getBoundingClientRect();
-  return rows.length === 2 && rows[1].contains(c[3]) && rows[0].contains(c[2]) &&
-    last.top >= first.bottom - 1 && Math.abs(last.width - first.width) < 1;
+check('Tasks finished has its own row right under the figures, above the other three, the width of the sheet', await evalJS(`(() => {
+  const figs = document.querySelector('[aria-label="Figures"]'), fin = __fin().parentElement;
+  const a = fin.getBoundingClientRect(), b = __row().getBoundingClientRect();
+  return figs.nextElementSibling === fin && fin.nextElementSibling === __row() &&
+    a.bottom <= b.top + 1 && Math.abs(__fin().getBoundingClientRect().width - b.width) < 1;
 })()`), await evalJS(`__cols().map(c => JSON.stringify(c.getBoundingClientRect())).join(' ')`))
 check('the two rows share one hairline between them, as the figures and the first row do', await evalJS(`(() => {
   const stack = document.querySelector('[data-sheet-stack]');
@@ -491,11 +493,11 @@ await evalJS(`(() => {
   ].join('\\n'), 'demo.md', {});
   state.locked = true; state.view = 'overview'; state.bucketFilter = new Set(); renderView();
 })()`)
-check('with no task tagged week there is no This week panel: Quick wins and Big rocks, then Tasks finished',
-  await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`) === 'Quick wins|Big rocks|Tasks finished',
+check('with no task tagged week there is no This week panel: Tasks finished, then Quick wins and Big rocks',
+  await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`) === 'Tasks finished|Quick wins|Big rocks',
   await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
 check('and a one-line note stands in for it, at the top of the row', await evalJS(`(() => {
-  const row = document.querySelector('.tenon-board'), note = row.querySelector('[data-slot="week-note"]');
+  const row = __row(), note = row.querySelector('[data-slot="week-note"]');
   return row.dataset.week === 'empty' && !!note && /Nothing due this week/.test(note.textContent) && row.firstElementChild === note &&
     note.getBoundingClientRect().height < 50;
 })()`))
@@ -512,25 +514,25 @@ const loadRow = lines => evalJS(`(() => {
 })()`)
 const rowTitles = () => evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`)
 await loadRow(['- [ ] Standup notes `id:ep0001` [impact:: med] [effort:: S] `week`'])
-check('with no big rock, This week and Quick wins share the row and Big rocks is gone', await rowTitles() === 'This week|Quick wins|Tasks finished', await rowTitles())
+check('with no big rock, This week and Quick wins share the row and Big rocks is gone', await rowTitles() === 'Tasks finished|This week|Quick wins', await rowTitles())
 check('  and they are two equal tracks, with no note', await evalJS(`(() => {
   const c = __cols().slice(0, 2).map(x => x.getBoundingClientRect());
   return Math.abs(c[0].width - c[1].width) < 1 && Math.abs(c[0].top - c[1].top) < 1 && !document.querySelector('.tenon-board [data-slot="week-note"]');
 })()`))
 await loadRow(['- [ ] Ship the redesign `id:ep0002` [impact:: high] [effort:: L] `week`'])
-check('with no quick win, This week and Big rocks share the row', await rowTitles() === 'This week|Big rocks|Tasks finished', await rowTitles())
+check('with no quick win, This week and Big rocks share the row', await rowTitles() === 'Tasks finished|This week|Big rocks', await rowTitles())
 await loadRow(['- [ ] Ship the redesign `id:ep0003` [impact:: high] [effort:: L]'])
 check('with only a big rock, it has the row to itself, under the note about This week', await evalJS(`(() => {
-  const row = document.querySelector('.tenon-board'), c = row.querySelector('.tenon-column');
+  const row = __row(), c = row.querySelector('.tenon-column');
   return row.dataset.panels === '1' && row.querySelectorAll('.tenon-column').length === 1 && !!row.querySelector('[data-slot="week-note"]') &&
     Math.abs(c.getBoundingClientRect().width - row.getBoundingClientRect().width) < 1;
 })()`), await rowTitles())
 await loadRow(['- [ ] A medium task `id:ep0004` [impact:: med] [effort:: M]'])
 check('with all three empty the row is one short line and no panel', await evalJS(`(() => {
-  const row = document.querySelector('.tenon-board');
+  const row = __row();
   return row.dataset.panels === '0' && row.querySelectorAll('.tenon-column').length === 0 && row.children.length === 1 &&
     row.getBoundingClientRect().height < 60;
-})()`), await evalJS(`document.querySelector('.tenon-board').innerText.slice(0, 200)`))
+})()`), await evalJS(`__row().innerText.slice(0, 200)`))
 
 /* ---- the point of the guard ---- */
 

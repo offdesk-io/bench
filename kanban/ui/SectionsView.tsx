@@ -117,9 +117,9 @@ export interface OverviewFigures {
    or on another task, and what is in Doing. They are plain, since Bench has no
    board filter for any of them to open.
 
-   This week leads the first row, two tracks of four at desktop width, then
-   Quick wins and Big rocks a track each: what to do now. Tasks finished has the
-   row under it to itself, its three reports side by side: what got done.
+   Tasks finished has the row right under the figures to itself, its three
+   reports side by side: what got done. Then This week, two tracks of four at
+   desktop width, then Quick wins and Big rocks a track each: what to do now.
    Narrower, This week takes the whole width and the two sit under it, and the
    reports stack; on a phone every panel is the width of the screen, one under
    another, in the same order. */
@@ -163,6 +163,11 @@ export function OverviewView(props: OverviewViewProps) {
           <Stat eyebrow="Waiting" value={figures.waiting} caption="On someone or on another task" />
           <Stat eyebrow="Doing now" value={figures.doing} caption="In the Doing column" />
         </section>
+        {reports ? (
+          <div data-slot="sheet-row" data-sheet-row="" className="ovrow ovrow--finished tenon-board grid gap-3">
+            <TasksFinishedPanel {...reports} />
+          </div>
+        ) : null}
         <div data-slot="sheet-row" data-sheet-row="" data-week={weekEmpty ? 'empty' : undefined} data-panels={shown}
              className={cn('ovrow tenon-board grid gap-3', cols)}>
           {shown === 0 ? (
@@ -184,11 +189,6 @@ export function OverviewView(props: OverviewViewProps) {
             <RefPanel title="Big rocks" desc="High impact, L effort. Needs protected time." body={bigRocks} />
           )}
         </div>
-        {reports ? (
-          <div data-slot="sheet-row" data-sheet-row="" className="ovrow ovrow--finished tenon-board grid gap-3">
-            <TasksFinishedPanel {...reports} />
-          </div>
-        ) : null}
       </div>
       <ListNote />
     </>
