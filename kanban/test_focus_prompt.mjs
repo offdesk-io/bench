@@ -153,21 +153,36 @@ const holdOn = async sel => {
   await evalJS(`__ptr('pointerup', null, ...__pt)`)
   await wait(100)
 }
-/* P is the prompt open, on a focus or the whole list; C is the Ask Julia button in the top bar, which is how it opens. */
+/* P is the prompt open, on a focus or the whole list; C is the floating Ask Julia button, which is how it opens. */
 const P = `document.querySelector('#focusPrompt .focus-prompt')`
-const C = `document.querySelector('#askJulia:not(.hidden)')`
+const C = `document.querySelector('#askJulia')`
 const chipText = () => evalJS(`(${P} && ${P}.querySelector('.focus-prompt__chiptext') && ${P}.querySelector('.focus-prompt__chiptext').textContent) || ''`)
 const runs = () => evalJS(`__runs.length`)
 
 /* ---- the way in ---- */
-check('with nothing held, the way in is one "Ask Julia" button, first in the top bar\'s actions', await until(
-  `!!${C} && !${P} && ${C}.textContent.trim() === 'Ask Julia' && !!${C}.closest('[data-slot=app-header]') && ${C}.closest('[data-slot=app-header]').querySelector('#hdrActionsSlot').contains(${C})`),
+check('with nothing held, the way in is one "Ask Julia" button, floating at the bottom right of the screen', await until(
+  `!!${C} && !${P} && ${C}.textContent.trim() === 'Ask Julia' && getComputedStyle(${C}).position === 'fixed' && !${C}.closest('header')`),
   await evalJS(`document.querySelector('#askJulia') ? document.querySelector('#askJulia').outerHTML.slice(0, 200) : 'no button'`))
-check('  left of the account menu, and not dimmed', await evalJS(`(() => {
-  const r = ${C}.getBoundingClientRect(), t = document.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]').getBoundingClientRect();
-  return r.right <= t.left && r.height >= 31 && __eff(${C}) === 1;
+check('  16px in from the right and bottom edges, not dimmed, and not pressed', await evalJS(`(() => {
+  const r = ${C}.getBoundingClientRect();
+  return Math.abs(innerWidth - r.right - 16) < 1.5 && Math.abs(innerHeight - r.bottom - 16) < 1.5 && r.height >= 31 &&
+    __eff(${C}) === 1 && ${C}.getAttribute('aria-expanded') === 'false';
+})()`), await evalJS(`JSON.stringify([innerWidth, innerHeight, ${C}.getBoundingClientRect()])`))
+check('  at the end of the scroll it covers no card and no Add task button', await evalJS(`(() => {
+  const m = document.querySelector('main'); m.scrollLeft = m.scrollWidth; window.scrollTo(0, document.documentElement.scrollHeight);
+  const r = ${C}.getBoundingClientRect();
+  const hit = [...document.querySelectorAll('#board .tenon-card, #board [data-slot=column-add]')].some(e => {
+    const b = e.getBoundingClientRect();
+    return b.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
+  });
+  window.scrollTo(0, 0); m.scrollLeft = 0;
+  return !hit;
 })()`))
-check('  and nothing floats at the bottom of the page until it is pressed', await evalJS(`!document.querySelector('#focusPrompt .focus-prompt') && !document.querySelector('.focus-prompt__open')`))
+check('  and it sits under the menus, the drawer and the dialogs', await evalJS(`(() => {
+  const z = +getComputedStyle(${C}).zIndex, hdr = +getComputedStyle(document.querySelector('header#hdr')).zIndex;
+  return z > 0 && z < hdr && z < 50;
+})()`))
+check('  and the prompt itself is not drawn until it is pressed', await evalJS(`!document.querySelector('#focusPrompt .focus-prompt')`))
 const onView = async v => {
   await evalJS(`state.view = '${v}'; renderView()`)
   return until(`!!${C} && state.view === '${v}'`)
@@ -179,11 +194,11 @@ await onView('board')
 /* ---- the phone ---- */
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
 await until(`innerWidth === 390 && getComputedStyle(document.querySelector('.phtabs')).display !== 'none'`)
-check('on a phone it is an icon in the top bar, which stays one 49px row, and the tab bar has nothing over it', await until(`(() => {
-  const r = ${C} && ${C}.getBoundingClientRect(), bar = document.querySelector('[data-slot=app-header]').getBoundingClientRect();
-  return !!r && r.width > 0 && r.right <= innerWidth && Math.abs(bar.height - 49) < 0.5 && r.bottom <= bar.bottom &&
-    !!${C}.getAttribute('aria-label') && !document.querySelector('#focusPrompt .focus-prompt');
-})()`), await evalJS(`JSON.stringify([${C} && ${C}.getBoundingClientRect(), document.querySelector('[data-slot=app-header]').getBoundingClientRect()])`))
+check('on a phone it floats above the tab bar, 16px in from the right, and the top bar is one 49px row', await until(`(() => {
+  const r = ${C} && ${C}.getBoundingClientRect(), bar = document.querySelector('[data-slot=app-header]').getBoundingClientRect(), tabs = document.querySelector('.phtabs').getBoundingClientRect();
+  return !!r && r.width > 0 && Math.abs(innerWidth - r.right - 16) < 1.5 && r.bottom <= tabs.top - 8 && Math.abs(bar.height - 49) < 0.5 &&
+    !document.querySelector('#focusPrompt .focus-prompt');
+})()`), await evalJS(`JSON.stringify([${C} && ${C}.getBoundingClientRect(), document.querySelector('.phtabs').getBoundingClientRect()])`))
 await evalJS(`${C}.click()`)
 check('  pressing it opens the prompt above the tab bar', await until(`(() => {
   const p = ${P}; if (!p) return false;
@@ -198,6 +213,7 @@ await wait(200)
 
 /* ---- the whole list ---- */
 await evalJS(`${C}.click()`)
+check('  pressing it opens the prompt and the button reads as pressed', await until(`!!${P} && ${C}.getAttribute('aria-expanded') === 'true'`))
 check('pressing "Ask the PA" opens the prompt on the whole list, with no chip', await until(
   `!!${P} && !${P}.querySelector('.focus-prompt__chip') && !!${P}.querySelector('textarea')`))
 check('  the box has keyboard focus, and a suggestion for the list', await until(

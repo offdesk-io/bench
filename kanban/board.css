@@ -964,7 +964,9 @@
   .tlpopover.on{opacity:1}
 
   /* ---------- board ---------- */
-  main{padding:14px 16px 40px; overflow-x:auto}
+  /* A card in the air must be able to land under the floating Ask Julia button: it lets the drag through. */
+  body.card-dragging #askJulia{pointer-events:none}
+  main{padding:14px 16px 72px; overflow-x:auto}
   /* --cols is set from the number of sections found in the file. */
   .board{
     display:grid; gap:12px; align-items:stretch;
@@ -2744,12 +2746,12 @@
   [data-pa-changed][data-pa-fading]{outline-color:transparent !important; transition:outline-color .3s ease}
   /* The toasts sit at the bottom centre as well: lifted clear while the prompt is there. */
   body.focus-prompting .toasts{bottom:200px}
-  /* On a phone it sits above the tab bar (60px, plus the home bar). */
+  /* On a phone it sits above the tab bar and the Ask Julia button (60px and 52px, plus the home bar). */
   @media (max-width:640px){
-    .focus-prompt{bottom:calc(72px + env(safe-area-inset-bottom))}
-    /* The word goes from the top-bar button so the bar stays on one row; the hexagon and the label for screen readers stay. */
-    #askJulia span{display:none}
-    body.focus-prompting .toasts{bottom:calc(236px + env(safe-area-inset-bottom))}
+    .focus-prompt{bottom:calc(120px + env(safe-area-inset-bottom))}
+    /* The floating Ask Julia button clears the 56px tab bar. */
+    :root{--assistant-fab-inset:56px}
+    body.focus-prompting .toasts{bottom:calc(284px + env(safe-area-inset-bottom))}
   }
   @media (prefers-reduced-motion: reduce){
     .focus-prompt, .focus-prompt__status, [data-pa-changed]{transition:none}

@@ -35,6 +35,7 @@ const FOCUS_DONE_MS = 4000;    // how long Done, or an error, stays before fadin
 const FOCUS_FADE_MS = 300;
 
 let fpNode = null;
+let askNode = null;   // the floating Ask Julia button's own node
 let fpSeq = 0;
 /* The conversation on screen, or null, which is no prompt. */
 let fp = null;
@@ -151,9 +152,15 @@ function fpRender(){
     document.body.appendChild(fpNode);
   }
   const c = fp;
-    // The way in is the Ask Julia button in the top bar (#askJulia), shown whenever the PA could be asked.
-  const ask = $('#askJulia');
-  if (ask) { ask.classList.toggle('hidden', !(state.doc && claudeOn())); ask.onclick = fpOpenList; }
+  /* The way in is the floating Ask Julia button (#askJulia), at the bottom right
+     and drawn whenever the PA could be asked. Its own node, like the prompt's,
+     and kept through a spotlight. */
+  if (!askNode) {
+    askNode = document.createElement('div');
+    askNode.setAttribute('data-focus-keep', '');
+    document.body.appendChild(askNode);
+  }
+  BoardUI.mount(askNode, state.doc && claudeOn() ? BoardUI.h(BoardUI.AskJulia, { open: !!c && c.kind === 'list', onOpen: fpOpenList }) : null);
   fpShown = fpShowing();
   document.body.classList.toggle('focus-prompting', !!c);
   if (!c) { BoardUI.mount(fpNode, null); return; }

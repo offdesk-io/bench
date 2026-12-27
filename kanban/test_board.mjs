@@ -260,6 +260,7 @@ check('over an empty column the ghost is there and the words are not', await eva
   const body = document.querySelector('#board .tenon-column[data-tier="Doing"] .tenon-column__body');
   return body.querySelectorAll('.tenon-dropline').length === 1 && !body.querySelector('[data-slot="board-empty"]');
 })()`))
+check('while a card is in the air the Ask Julia button lets the drag through', await evalJS(`document.body.classList.contains('card-dragging')`))
 check('and the ghost is as tall as the card in the air', await evalJS(`(() => {
   const g = document.querySelector('#board .tenon-column[data-tier="Doing"] .tenon-dropline').getBoundingClientRect().height;
   const c = document.querySelector('#board .tenon-card[data-id="bd0001"]').getBoundingClientRect().height;
@@ -267,6 +268,7 @@ check('and the ghost is as tall as the card in the air', await evalJS(`(() => {
 })()`), await evalJS(`document.querySelector('#board .tenon-dropline').getBoundingClientRect().height + ' vs ' + document.querySelector('#board .tenon-card[data-id="bd0001"]').getBoundingClientRect().height`))
 await evalJS(`__drag('dragend', document.querySelector('#board .tenon-card[data-id="bd0001"]'), 0)`)
 await wait(100)
+check('and once it is let go the button takes presses again', await evalJS(`!document.body.classList.contains('card-dragging')`))
 check('letting go elsewhere leaves the words back and no ghost', await evalJS(`
   !document.querySelector('#board .tenon-dropline') && !!document.querySelector('#board .tenon-column[data-tier="Doing"] [data-slot="board-empty"]')
 `))

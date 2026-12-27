@@ -1070,8 +1070,8 @@ function renderBoard(){
     // to add the card to the bulk selection instead of opening it. See
     // toggleCardSelect() and the action bar it feeds, both in 19-drawer.js.
     onOpen: (id, multi) => { if (multi) toggleCardSelect(id); else openDrawer(id); },
-    onDragStart: id => { dragId = id; },
-    onDragEnd: () => { dragId = null; },
+    onDragStart: id => { dragId = id; document.body.classList.add('card-dragging'); },
+    onDragEnd: () => { dragId = null; document.body.classList.remove('card-dragging'); },
     onHoldStart: (id, el) => { spotlight(el); onCardHoldStart(id, el); },
     onHoldEnd: (id, el) => { clearSpotlight(); onCardHoldEnd(id, el); },
     /* Where the card will land, which is what the ghost shows and what a drop
