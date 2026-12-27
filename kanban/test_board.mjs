@@ -820,7 +820,7 @@ check('ticking a recurring one into Done keeps it the one thing', await evalJS(`
 /* A card whose bucket has nothing in the column yet lands where its bucket comes
    in the bucket order, whatever the pointer is over, and the ghost says so. */
 await evalJS(`load([
-  '# To-do', '', '## 1. Clients', '', '### To do', '', '- [ ] Cx \`id:mb0001\`', '',
+  '# To-do', '', '## 1. Clients', '', '### To do', '', '- [ ] Cx \`id:mb0001\`', '', '### Done', '', '- [x] Cd \`id:mb0007\`', '',
   '## 2. Home', '', '### Doing', '', '- [ ] Hy \`id:mb0005\`', '',
   '## 3. Learning', '', '### To do', '', '- [ ] Lx \`id:mb0004\`', '', '### Doing', '', '- [ ] Ly \`id:mb0006\`', ''
 ].join('\\n'), 'demo.md', {}); renderView()`)
@@ -857,6 +857,22 @@ await evalJS(`(() => {
 })()`)
 await wait(200)
 check('  and the card lands there', await evalJS(`__titles('Doing')`) === 'Cx,Hy,Ly', await evalJS(`__titles('Doing')`))
+
+/* Dropped on Done, a card is ticked and goes first in its own bucket's group there: under the earlier bucket's Done card. */
+await evalJS(`(() => {
+  __drag('dragstart', __card('Hy'), 0);
+  const cd = __card('Cd');
+  __drag('dragover', cd, cd.getBoundingClientRect().top + 2);
+})()`)
+await wait(150)
+check('on Done the ghost is under the earlier bucket\'s card, where the card is put, not at the top', (await ghostAt('Done')) === 1, String(await ghostAt('Done')))
+await evalJS(`(() => {
+  const cd = __card('Cd'), y = cd.getBoundingClientRect().top + 2;
+  __drag('drop', cd, y);
+  __drag('dragend', __card('Hy'), 0);
+})()`)
+await wait(200)
+check('  and the card lands there', await evalJS(`__titles('Done')`) === 'Cd,Hy', await evalJS(`__titles('Done')`))
 
 /* ---- the point of the guard ---- */
 

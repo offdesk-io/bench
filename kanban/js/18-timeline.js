@@ -1080,31 +1080,22 @@ function renderBoard(){
        (no ghost, the drop still counts), and a card dropped on Done is ticked
        and put first however low it is held. */
     place: ({ card, to, after }) => {
-      if (to === DONE_COL) return '';
-      if (sortMode(to) === 'priority') return null;
+      if (sortMode(to) === 'priority' && to !== DONE_COL) return null;
       const me = locate(card);
-      if (!me || bucketHasIn(me.bucket, to, card)) return after;
-      /* Its bucket has no card in this column yet, so the pointer's own answer
-         is only where it is among all of them. The card lands where its bucket
-         comes in the bucket order: under the last card of an earlier bucket, or
-         first when there is none. */
-      const mine = state.doc.buckets.indexOf(me.bucket);
-      let under = '';
-      document.querySelectorAll('#board [data-tier]').forEach(col => {
-        if (col.dataset.tier !== to) return;
-        col.querySelectorAll('.tenon-card').forEach(el => {
-          const o = locate(el.dataset.id);
-          if (o && el.dataset.id !== card && state.doc.buckets.indexOf(o.bucket) < mine) under = el.dataset.id;
-        });
-      });
-      return under;
+      if (!me) return after;
+      /* A card dropped on Done is ticked and put first in its own bucket's Done
+         group, and a card whose bucket has nothing in the column yet starts its
+         group there. Either way it lands under the last card of an earlier
+         bucket, or first when there is none, whatever the pointer is over. */
+      if (to === DONE_COL || !bucketHasIn(me.bucket, to, card)) return underEarlierBuckets(me, to);
+      return after;
     },
     /* A card is only reordered against its own bucket's cards (dropTask reads
        the same ones), so the others are passed over when the place is worked
-       out. Two exceptions: a card dropped on Done goes first whatever its
-       bucket, and a card whose bucket has nothing in the column yet has no
-       cards of its own to be placed against, so all of them count and place()
-       turns the pointer's answer into where the bucket order puts it. */
+       out. Two exceptions: a card dropped on Done, and a card whose bucket has
+       nothing in the column yet, have no cards of their own to be placed
+       against, so all of them count and place() turns the pointer's answer
+       into where the bucket order puts it. */
     counts: (other, card) => {
       const a = locate(other), b = locate(card);
       if (!a || !b) return false;
@@ -1204,6 +1195,21 @@ function timelineStepIds(){
 
 /* Move a task to another tier, inserting near where it was dropped.
    Cards from other buckets are ignored when working out the position. */
+/* The card a card of `me`'s bucket would land under in the column `tierName`, as the
+   board shows it: the last card of an earlier bucket, '' when there is none. */
+function underEarlierBuckets(me, tierName){
+  const mine = state.doc.buckets.indexOf(me.bucket);
+  let under = '';
+  document.querySelectorAll('#board [data-tier]').forEach(col => {
+    if (col.dataset.tier !== tierName) return;
+    col.querySelectorAll('.tenon-card').forEach(el => {
+      const o = locate(el.dataset.id);
+      if (o && el.dataset.id !== me.task.id && state.doc.buckets.indexOf(o.bucket) < mine) under = el.dataset.id;
+    });
+  });
+  return under;
+}
+
 /* Whether a bucket has a card other than `exceptId` under the heading `tierName`. */
 function bucketHasIn(bucket, tierName, exceptId){
   return bucket.tiers.some(t => t.name === tierName && t.tasks.some(x => x.id !== exceptId));
