@@ -874,6 +874,7 @@ window.addEventListener('beforeunload', e => {
 function renderSettingsTabs(){
   const bar = $('#bucketBar'), wrap = $('#bucketFilters');
   if (!bar || !wrap) return;
+  ensureBucketFrame();
   const tabs = settingsTabs();
   if (!tabs.some(t => t[0] === settingsTab)) settingsTab = 'settings';
   bar.classList.remove('hidden');

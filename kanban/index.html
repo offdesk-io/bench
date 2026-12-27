@@ -168,6 +168,7 @@
      a horizontal scroll container — anything sticky inside it measures its top
      against main and never tracks the page (see .tlscroll in board.css). -->
 <div class="bucketbar hidden" id="bucketBar">
+  <div id="bucketFrame"></div>
   <span id="bucketFilters" style="display:contents"></span>
   <button class="iconbtn" id="editBuckets" aria-label="Edit buckets"
           title="Rename, reorder, add or remove the buckets">
@@ -176,7 +177,6 @@
   <!-- The two chips are drawn here by React (HeaderBars.tsx), display:contents
        so they sit in this row as if they were its own children. -->
   <span id="filterChips" style="display:contents"></span>
-  <span class="spacer"></span>
   <!-- Hidden on every view. The column set is settled and shared by every
        bucket, so editing it is a rare, wide-reaching change that does not
        belong one click from the filter bar it sits in. Since 19 Sep 2026 the

@@ -89,7 +89,7 @@ export { ColumnFilter } from './ColumnFilter'
 export { ViewTabs } from './ViewTabs'
 export type { ViewTabsProps, ViewTabDef } from './ViewTabs'
 /* The headline, bucket and theme strips, filter chips, drawn by React since 1 Oct 2026. */
-export { HeadlineBar, FilterTabs, BucketToggles, FilterChips, PhoneChrome } from './HeaderBars'
+export { HeadlineBar, FilterTabs, BucketToggles, BucketBarFrame, FilterChips, PhoneChrome } from './HeaderBars'
 export type {
   HeadlineModel, HeadlineChip, FilterTab, FilterChip,
   PhoneChromeProps, PhoneAction, PhoneBoard, PhoneView, PhoneBucket, PhoneToggle,

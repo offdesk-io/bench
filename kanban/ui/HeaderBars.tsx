@@ -16,10 +16,10 @@
  * class names and attributes as hooks. The phone's chrome below is chunk 7's
  * and still Tenon's.
  */
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Modal, type TagTone } from '@tiagopedras/tenon'
 import { RiArrowDownSLine } from '@remixicon/react'
-import { SegmentedToggles } from '@tiagopedras/tenon-v1/react'
+import { FilterBar, SearchField, SegmentedToggles } from '@tiagopedras/tenon-v1/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ToggleChip } from '@/components/ui/toggle-chip'
@@ -141,6 +141,35 @@ export function BucketToggles({ tabs, label, onToggle }: {
         value: t.key, label: t.label, color: t.color, count: t.count, title: t.title, 'data-color': t.color, 'data-slot': 'segment',
         className: cn('tenon-toggle-group__option', t.on && 'tenon-toggle-group__option--on', t.className),
       }))}
+    />
+  )
+}
+
+/* A node the page already has, moved in as it is, so the id and the handlers the
+   classic scripts set on it survive. React never renders into it. */
+function Hold({ node }: { node: HTMLElement | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { if (node && ref.current && node.parentElement !== ref.current) ref.current.appendChild(node) }, [node])
+  return <div ref={ref} style={{ display: 'contents' }} />
+}
+
+/** The row under the top bar, Tenon's FilterBar on one row from 768px: the bucket
+ *  strip, the edit pencil and the chips at the start, the page's own #q at the end.
+ *  The strip, the pencil and the chips are still drawn by the scripts that own them
+ *  (renderTabs(), renderFilterChips()) into their own hosts, which are moved in here
+ *  once. #q is looked up once and the same element passed every time. */
+export function BucketBarFrame() {
+  const nodes = useRef<{ q: HTMLInputElement | null, strip: HTMLElement | null, edit: HTMLElement | null, chips: HTMLElement | null } | undefined>(undefined)
+  if (!nodes.current) {
+    const el = (id: string) => document.getElementById(id)
+    nodes.current = { q: el('q') as HTMLInputElement | null, strip: el('bucketFilters'), edit: el('editBuckets'), chips: el('filterChips') }
+  }
+  const n = nodes.current
+  return (
+    <FilterBar
+      oneRow
+      start={<><Hold node={n.strip} /><Hold node={n.edit} /><Hold node={n.chips} /></>}
+      search={<SearchField input={n.q} />}
     />
   )
 }

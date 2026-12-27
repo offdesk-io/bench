@@ -164,15 +164,9 @@
 
 /* ---- The bars above the board, in Binder's parts' class lists ---- */
 @layer components {
-  /* The search box beside the bucket strip, in the HTML from the start: the Input part's classes, at the width
-   * Binder's filter box takes. It carries data-slot="input", so the theme's field rules reach it. */
-  #q {
-    @apply h-8 min-h-0 w-full max-w-64 min-w-40 rounded-2xl border border-transparent bg-input/50 px-2.5 py-1 text-base transition-[color,box-shadow] duration-200 outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 md:text-sm;
-  }
-  /* The strip itself: Binder's filter bar, a wrapping row with 8px between its parts. */
-  .bucketbar {
-    @apply gap-2;
-  }
+  /* The search box beside the bucket strip is the page's own #q, which Tenon's SearchField moves into the filter bar
+   * and gives its look. board.css's 33px floor on every search input would make it 1px too tall. */
+  #q { min-height: 0; }
 
   /* The one thing: empty, a dashed slot that says what it is for; set, a panel marked as the one-thing card is. Its
    * layout stays board.css's, which lays it out again on a phone. */

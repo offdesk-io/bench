@@ -165,7 +165,6 @@
      through it. */
   .bucketbar{
     position:sticky; top:var(--header-h, 68px); z-index:15;
-    display:flex; flex-wrap:wrap; gap:6px; align-items:center;
     padding:12px 16px 2px; background:var(--tenon-background-default);
   }
   /* One pill holding N tabs, and one tab. The view tabs in the header and the
@@ -3037,7 +3036,7 @@ body.signed-in #runAgentBtn{display:none !important}
    Backups use. */
 .bucketbar--page #editBuckets, .bucketbar--page #editTiers, .bucketbar--page #filterChips,
 .bucketbar--page #agentFilterChip, .bucketbar--page #mineChip,
-.bucketbar--page #q{display:none !important}
+.bucketbar--page #q, .bucketbar--page [data-slot=search-field]{display:none !important}
 .lists.pview.settingsview{max-width:none}
 /* The page layout every Settings tab shares (settingsPageLayoutHTML() in
    29-settings.js): a title row with Save, a divider, then sections as rows of

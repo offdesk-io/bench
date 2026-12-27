@@ -126,7 +126,20 @@ function shownBuckets(){
     : state.doc.buckets.filter(b => state.bucketFilter.has(b.name));
 }
 
+/* The bucket bar's layout is Tenon's FilterBar (HeaderBars.tsx, BucketBarFrame):
+   it takes the strip, pencil, chips and #q from this page once, and every later
+   draw goes into the same hosts. */
+let bucketFrameMounted = false;
+function ensureBucketFrame(){
+  if (bucketFrameMounted || !window.BoardUI) return;
+  const host = $('#bucketFrame');
+  if (!host) return;
+  bucketFrameMounted = true;
+  BoardUI.mountFlushed(host, BoardUI.h(BoardUI.BucketBarFrame, {}));
+}
+
 function renderTabs(){
+  ensureBucketFrame();
   const wrap = $('#bucketFilters');
   const openIn = b => b.tiers.reduce((m, t) => m + t.tasks.filter(x => !x.done && matches(x, t.name)).length, 0);
   const total = state.doc.buckets.reduce((m, b) => m + openIn(b), 0);
