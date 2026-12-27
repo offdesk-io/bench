@@ -29,7 +29,7 @@ import type { DragEvent } from 'react'
 import { RiArrowUpDownLine, RiPencilLine } from '@remixicon/react'
 import { DropLine } from '@tiagopedras/tenon'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
+import { Textarea } from '@tiagopedras/tenon-v1/react'
 import { BoardColumn, BoardEmpty, ColumnAdd } from '@/components/board-column'
 import { TaskCard, type TaskCardModel } from './TaskCard'
 

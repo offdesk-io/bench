@@ -18,11 +18,9 @@
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Modal, type TagTone } from '@tiagopedras/tenon'
-import { FilterBar, SearchField, SegmentedToggles } from '@tiagopedras/tenon-v1/react'
+import { FilterBar, SearchField, SegmentedToggles, ToggleChip, ToneBadge, type ToneBadgeVariant } from '@tiagopedras/tenon-v1/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { ToggleChip } from '@/components/ui/toggle-chip'
-import { ToneBadge, type ToneBadgeVariant } from '@/components/ui/tone-badge'
 import { InlineMd } from './InlineMd'
 
 export interface HeadlineChip { tone?: TagTone, text: string, title?: string, className?: string }
