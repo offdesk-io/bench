@@ -66,7 +66,7 @@ function delegateSelectHTML(value, dis, id, bucketAgent){
       .concat(agents.map((v, i) => ({ value: v, label: offered[i], group: 'Agents',
                                      iconHtml: v === NOT_SET_UP ? undefined : agentAvatarHTML(v, 18) })))
       .concat(board.map(p => ({ value: p.email, label: personName(p.email), group: 'People',
-                                iconHtml: personAvatarHTML(p.email, personFullName(p.email), 18) })))
+                                iconHtml: personAvatarHTML(p.email, personFullName(p.email), 20) })))
       .concat(people.map(p => ({ value: p, label: label(p), group: 'People', iconHtml: assigneeAvatarHTML(p, 18) || undefined })))
   };
   return '<div class="delegatefield">' +

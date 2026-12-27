@@ -100,12 +100,13 @@ function agentAvatarHTML(to, size){
   return '<span class="avatar" aria-hidden="true">' + avatarSvg(agent, size) + '</span>';
 }
 /* A person's face, for a person given a task on a shared board, where
-   `[to:: ]` holds their email. A circle with their initials on it, where an
-   agent's is a rounded square of shapes, so the two never read as one kind.
-   The colour is one of the same Tenon chart set, seeded from the email, so a
-   person keeps their colour wherever they appear. Initials come from the name
-   they first signed in with: the first and last words' first letters, or the
-   one letter of a one-word name; with no name, the email's first letter. */
+   `[to:: ]` holds their email. A plain circle with their initials on it, as
+   Binder draws its owners, where an agent's is a rounded square of shapes, so
+   the two never read as one kind. The colours are the theme's own variables,
+   here as attributes and restated for the OFFDESK looks in
+   kanban/ui/theme/board-looks.css. Initials come from the name they first
+   signed in with: the first and last words' first letters, or the one letter
+   of a one-word name; with no name, the email's first letter. */
 const PERSON_EMAIL_RE = /^[^@\s,]+@[^@\s,]+\.[^@\s,]+$/;
 /* A name as it may be shown, the same rule as clean_name() in
    core/board_access.py, applied again here because a name reaches the page
@@ -125,12 +126,11 @@ function personInitials(name, email){
 function personAvatarSvg(email, name, size){
   const px = size || 20;
   const ini = personInitials(name, email);
-  const fill = AVATAR_PALETTE[avatarHash(String(email || '').trim().toLowerCase()) % AVATAR_PALETTE.length];
   const text = ini.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return '<svg class="person" viewBox="0 0 40 40" width="' + px + '" height="' + px + '" aria-hidden="true" focusable="false">' +
-    '<circle cx="20" cy="20" r="20" fill="' + fill + '"/>' +
-    '<text x="20" y="20" dy="0.35em" text-anchor="middle" font-size="' + (ini.length > 1 ? 16 : 19) +
-    '" font-weight="600" font-family="inherit" fill="white">' + text + '</text></svg>';
+  return '<svg class="person" viewBox="0 0 20 20" width="' + px + '" height="' + px + '" aria-hidden="true" focusable="false">' +
+    '<circle cx="10" cy="10" r="9.5" fill="var(--muted)"/>' +
+    '<text x="10" y="10" dy="0.35em" text-anchor="middle" font-size="10" font-weight="500"' +
+    ' font-family="inherit" fill="var(--foreground)">' + text + '</text></svg>';
 }
 function personAvatarHTML(email, name, size){
   return '<span class="avatar person" aria-hidden="true">' + personAvatarSvg(email, name, size) + '</span>';

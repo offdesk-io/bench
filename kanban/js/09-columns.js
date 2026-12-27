@@ -391,7 +391,7 @@ function cardModel(t, opts){
     /* A person on a shared board is stored by email and shown by name, with
        a round face rather than an agent's square one. */
     const face = agent ? avatarSvg(agent, 16)
-      : isPersonEmail(to) ? personAvatarSvg(to.toLowerCase(), personFullName(to.toLowerCase()), 16) : undefined;
+      : isPersonEmail(to) ? personAvatarSvg(to.toLowerCase(), personFullName(to.toLowerCase()), 20) : undefined;
     /* Face only on the card (name in the tooltip and aria-label); with no face
        to draw, the text chip stays so the delegation never vanishes. */
     chips.push(face
