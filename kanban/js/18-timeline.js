@@ -733,6 +733,22 @@ function sectionsMountPoint(){
   return host;
 }
 
+let tlOpened = false;   // renderView() clears it on leaving the timeline
+/* On a narrow screen the two weeks before today are wider than the track, so a
+   timeline that has just been opened scrolls until today is three days in. Only
+   once per opening, and not when the scale reaches further back for an old mark,
+   which would scroll it out of view again. */
+function openTimelineAtToday(scale){
+  const scroll = document.querySelector('.tlscroll');
+  if (!scroll || !scale || tlOpened) return;
+  tlOpened = true;
+  scroll.scrollLeft = 0;
+  const x = scale.todayOffset * scale.dayPx;
+  if (scale.todayOffset < TL_BACK_DAYS + 1 && x > scroll.clientWidth - scale.labelWidth) {
+    scroll.scrollLeft = x - 3 * scale.dayPx;
+  }
+}
+
 /* The four figures over Overview's panels, counted on the open top-level tasks
    of the buckets on show (a sub-step is part of its task, so it is not counted
    twice). None of them is a count a panel already shows.
@@ -810,6 +826,7 @@ function renderSections(viewId){
       }),
       count: tl.n,
     } }));
+    openTimelineAtToday(tl.model.scale);
   }
 
   capMsgCards();
@@ -888,6 +905,7 @@ function renderView(){
     : isProjects ? { id:'projects', label:'Projects' }
     : defs.find(d => d.id === state.view);
   const isBoard = def.id === 'board';
+  if (def.id !== 'timeline') tlOpened = false;
   // The bulk action bar only ever means anything on the board — its own
   // check on state.view (19-drawer.js) hides it the moment a tab switch takes
   // this away from 'board', same as leaving the selection itself in place

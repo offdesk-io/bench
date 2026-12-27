@@ -695,6 +695,14 @@ check('moving a cut bar keeps its real start', got[0] === await evalJS(`__day(-8
 got = await drag(`__bar('Long running').querySelector('.tlhandle-r')`, 3)
 check('and its right handle moves the due alone', got[0] === await evalJS(`__day(-88)`) && got[1] > await evalJS(`__day(9)`), JSON.stringify(got))
 
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
+check('on a narrow screen it opens with today in view', await evalJS(`(() => {
+  closeDrawer(); state.view = 'board'; renderView(); state.view = 'timeline'; renderView();
+  const view = document.querySelector('.tlscroll').getBoundingClientRect(), line = document.querySelector('.tltoday').getBoundingClientRect();
+  return line.left > view.left + state.tlLabelWidth && line.left < view.right;
+})()`))
+await send('Emulation.clearDeviceMetricsOverride', {})
+
 await evalJS(`closeDrawer(); tlExpanded.add(__task('With an old step').id); renderView()`)
 check('an open step left behind pulls the start back once it is drawn, a finished one does not',
   await evalJS(`__from() === __day(-43)`), await evalJS(`__from()`))
