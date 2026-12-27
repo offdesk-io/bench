@@ -1338,6 +1338,7 @@ function openDrawer(id, focusTitle){
   state.openProject = null;
   $('#drawer').classList.remove('projectview');
   $('#drawer').classList.toggle('readonly', ro);
+  $('#drawer').classList.toggle('drafting', draftNow);   // a draft is not a task yet: nothing to delete
   /* The headline is the one thing on the whole list, so the control for it sits
      in the panel's frame rather than in the run of fields — a decision about
      the task, next to the other one, instead of the eighth thing to scroll

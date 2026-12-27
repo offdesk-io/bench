@@ -201,6 +201,22 @@ try {
   await evalJS(`document.querySelector('[data-add="To do"]').click()`)
   check('  and an Add after the undo reads "New task" again', await until(async () => await evalJS(`document.querySelector('#drawerTitle').textContent`) === 'New task'),
     await evalJS(`document.querySelector('#drawerTitle').textContent`))
+  /* A draft is not a task yet: nothing to delete, and no headline to make of it. */
+  const ctl = `(() => { const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    return JSON.stringify({ del: vis(document.querySelector('#del')), head: [...document.querySelectorAll('#drawerHead button, #drawer button')].some(b => vis(b) && /headline|the one thing/i.test(b.textContent)) }) })()`
+  check('  and the draft has no Delete task and no Make headline', await evalJS(ctl) === '{"del":false,"head":false}', await evalJS(ctl))
+  await evalJS(`(() => { const e = document.querySelector('#f-title'); e.value = 'Third van'; e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await wait(150)
+  check('  nor once it has a title, until it is saved', await evalJS(ctl) === '{"del":false,"head":false}', await evalJS(ctl))
+  await evalJS(`closeDrawer()`)
+  await evalJS(`undo()`)
+  await evalJS(`document.querySelector('[data-add="To do"]').click()`)
+  await until(async () => await evalJS(`document.querySelector('#drawerTitle').textContent`) === 'New task')
+  check('  after Escape and undo the next Add is bare again', await evalJS(ctl) === '{"del":false,"head":false}', await evalJS(ctl))
+  await evalJS(`closeDrawer()`)
+  await evalJS(`openDrawer(locate(state.doc.buckets[0].tiers[0].tasks[0].id) ? state.doc.buckets[0].tiers[0].tasks[0].id : null)`)
+  await wait(150)
+  check('  while a saved task keeps both', await evalJS(ctl) === '{"del":true,"head":true}', await evalJS(ctl))
   await evalJS(`closeDrawer()`)
 
   /* ---- with a bucket tab on, closed from the faded area ---- */

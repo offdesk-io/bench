@@ -139,6 +139,9 @@
 /* A project is not a task, so its drawer has no Delete. board.css says so in
    the legacy layer, where the button's own display class outranks it. */
 #drawer.projectview #del { display: none; }
+/* A draft is not a task yet, so there is nothing to delete. board.css says the same, but the button's own
+   display (.btn, in the components layer) outranks it. */
+#drawer.drafting #del { display: none; }
 
 /* ---- OFFDESK: one sheet, split by hairlines (Binder's theme-offdesk.css) ---- */
 
