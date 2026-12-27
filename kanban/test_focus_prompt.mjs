@@ -27,7 +27,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-focus-prompt-test-profile'}`, '--window-size=1500,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -165,9 +165,9 @@ check('with nothing held, the way in is one "Ask Julia" button, floating at the 
   await evalJS(`document.querySelector('#askJulia') ? document.querySelector('#askJulia').outerHTML.slice(0, 200) : 'no button'`))
 check('  16px in from the right and bottom edges, not dimmed, and not pressed', await evalJS(`(() => {
   const r = ${C}.getBoundingClientRect();
-  return Math.abs(innerWidth - r.right - 16) < 1.5 && Math.abs(innerHeight - r.bottom - 16) < 1.5 && r.height >= 31 &&
+  return Math.abs(document.documentElement.clientWidth - r.right - 16) < 1.5 && Math.abs(document.documentElement.clientHeight - r.bottom - 16) < 1.5 && r.height >= 31 &&
     __eff(${C}) === 1 && ${C}.getAttribute('aria-expanded') === 'false';
-})()`), await evalJS(`JSON.stringify([innerWidth, innerHeight, ${C}.getBoundingClientRect()])`))
+})()`), await evalJS(`JSON.stringify([document.documentElement.clientWidth, document.documentElement.clientHeight, ${C}.getBoundingClientRect()])`))
 check('  at the end of the scroll it covers no card and no Add task button', await evalJS(`(() => {
   const m = document.querySelector('main'); m.scrollLeft = m.scrollWidth; window.scrollTo(0, document.documentElement.scrollHeight);
   const r = ${C}.getBoundingClientRect();
@@ -288,7 +288,7 @@ check('  the box has keyboard focus and a suggestion for a task', await until(
   `document.activeElement === ${P}.querySelector('textarea') && ${P}.querySelector('textarea').placeholder === 'Move to Doing'`))
 check('  it floats 300px wide at the bottom centre, 36px up', await evalJS(`(() => {
   const r = ${P}.getBoundingClientRect();
-  return Math.abs(r.width - 300) < 1 && Math.abs(innerHeight - r.bottom - 36) < 1.5 && Math.abs(r.left + r.width / 2 - innerWidth / 2) < 1.5;
+  return Math.abs(r.width - 300) < 1 && Math.abs(document.documentElement.clientHeight - r.bottom - 36) < 1.5 && Math.abs(r.left + r.width / 2 - document.documentElement.clientWidth / 2) < 1.5;
 })()`), await evalJS(`JSON.stringify(${P}.getBoundingClientRect())`))
 check('  it is not dimmed with the rest of the page, and takes the pointer', await evalJS(
   `__eff(${P}) === 1 && getComputedStyle(${P}.querySelector('textarea')).pointerEvents === 'auto' && document.body.classList.contains('spotlit')`))
@@ -361,6 +361,9 @@ check('a finished card reply raises "Bench: reply finished" naming the card', aw
   `__notes[1].title === 'Bench: reply finished' && __notes[1].body === 'Beta'`))
 await evalJS(`window.focus = () => { window.__focused = true }; __notes[1].onclick()`)
 check('  clicking it opens that card and closes the notification', await evalJS(`__opened.length === 1 && __opened[0] === 'bd0002' && __notes[1].closed === true && window.__focused === true`), await evalJS(`JSON.stringify(__opened)`))
+/* The outline is on for 4s from the moment the reply settles, so it is read straight after Done shows, not after the checks that follow, which on a slow machine can take longer than that. */
+check('  and the card it changed has a green outline', await until(`${card('bd0002')} && ${card('bd0002')}.getAttribute('data-pa-changed') !== null &&
+  getComputedStyle(${card('bd0002')}).outlineColor === 'rgb(83, 169, 112)'`))
 check('  green, with a check in the avatar', await evalJS(`(() => {
   const s = ${P}.querySelector('.focus-prompt__status');
   return getComputedStyle(s).backgroundColor === 'rgb(4, 41, 19)' &&
@@ -368,8 +371,6 @@ check('  green, with a check in the avatar', await evalJS(`(() => {
     !!s.querySelector('.focus-prompt__avatar path[stroke]');
 })()`))
 check('the pa-changes block was applied', await evalJS(`state.doc.buckets[0].tiers.flatMap(t => t.tasks).find(t => t.title === 'Beta').body.some(l => l.includes('Moved on request.'))`))
-check('  and the card it changed has a green outline', await until(`${card('bd0002')} && ${card('bd0002')}.getAttribute('data-pa-changed') !== null &&
-  getComputedStyle(${card('bd0002')}).outlineColor === 'rgb(83, 169, 112)'`))
 check('the focus is still on', await evalJS(`${card('bd0002')}.classList.contains('is-held')`))
 await wait(4500)
 check('after 4s the card and the outline fade, and the prompt is back to Idle for the next message', await until(

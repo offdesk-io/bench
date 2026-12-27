@@ -66,7 +66,7 @@ try {
   }
 
   chrome = spawn(CHROME_BIN, [
-    '--headless=new', '--mute-audio', `--remote-debugging-port=${CDP}`, '--no-first-run',
+    '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${CDP}`, '--no-first-run',
     `--user-data-dir=${process.env.CHROME_PROFILE ? process.env.CHROME_PROFILE + 'binder' : join(root, 'chrome')}`,
     '--window-size=1400,1000', `${base}/kanban/index.html`,
   ], { stdio: 'ignore' })
