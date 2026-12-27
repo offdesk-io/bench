@@ -233,7 +233,7 @@
     }
     .phicon{width:22px; height:22px; fill:currentColor; flex:none}
     .phfilters{
-      display:flex; align-items:center; gap:8px; position:sticky; top:0; z-index:25;
+      display:flex; align-items:center; gap:8px; position:sticky; top:calc(var(--lockbar-h, 0px) + var(--tenon-app-header-height)); z-index:25;
       padding:6px calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));
       background:var(--tenon-background-default); border-bottom:1px solid var(--tenon-stroke-subtle);
     }
@@ -989,20 +989,6 @@
      because Overview writes its track count inline and each view counts its
      columns differently; the !important is what beats the inline style and
      Plans' tablet rule. The snap lives on main because main is what scrolls. */
-  /* Neither the header nor the bucket strip is pinned on a phone. At 400px the
-     two together stack to about 430px of an 860px screen — the wrapped view
-     tabs, the status line, the Data menu, two rows of bucket tabs, the scoring
-     chip, the Status and AI filters and the search box — and sticky held that
-     at roughly half the screen all the way down a column. They scroll away
-     with the cards now and are reached by scrolling back to the top.
-     Switching view or bucket costs a scroll up, which is the right trade at
-     this size: the board is for reading tasks, and nothing in the header is
-     touched often enough to hold half of it. The one thing that stays pinned
-     is the column strip below, which is four lines tall and says where you
-     are. */
-  @media (max-width:640px){
-    header, header#hdr, .bucketbar{position:static}
-  }
 
   /* The one thing, on a phone: the label on a line of its own, the title across
      the full width, then the chips and the age with Remove on one line below.

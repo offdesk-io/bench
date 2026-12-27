@@ -187,15 +187,23 @@ async function run (label, width, height) {
 
      The 15 Sep decision was that neither the header nor the bucket strip is
      pinned on a phone: stacked, they took half the screen. The phone now has
-     its own chrome, so that decision stands for the old bars and is reversed
-     for the filter row only: one row, 57px, sticky. Asserted at both widths,
+     its own chrome and the shared top bar, one 49px row, which is pinned like
+     the desktop's with the filter row (57px) pinned right under it. Asserted at both widths,
      since the breakpoint is what is under test. */
 
   const pinned = sel => evalJS(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).position`)
-  check(at('the old header is pinned only where it costs nothing'),
-    await pinned('header') === (phone ? 'static' : 'sticky'), await pinned('header'))
+  check(at('the shared top bar is pinned at both widths'),
+    await pinned('#hdr') === 'sticky' && await pinned('[data-slot=app-header]') === 'sticky', await pinned('#hdr'))
   if (phone) {
     check(at('the filter row stays pinned'), await pinned('#phFilters') === 'sticky')
+    check(at('scrolled, the bar keeps the Data menu in view and the filter row sits right under it'), await evalJS(`(async () => {
+      document.body.style.minHeight = '4000px'; window.scrollTo(0, 1500); await new Promise(r => setTimeout(r, 300))
+      const bar = document.querySelector('[data-slot=app-header]').getBoundingClientRect()
+      const btn = document.querySelector('#dataMenuBtn').getBoundingClientRect()
+      const row = document.querySelector('#phFilters').getBoundingClientRect()
+      window.scrollTo(0, 0); document.body.style.minHeight = ''
+      return Math.abs(bar.top) < 1 && btn.top >= 0 && btn.bottom <= bar.bottom && Math.abs(row.top - bar.bottom) < 1
+    })()`))
   } else {
     check(at('the bucket strip is pinned where it costs nothing'), await pinned('.bucketbar') === 'sticky')
   }
