@@ -272,8 +272,13 @@ function refChips(it){
   if (it.urgent) chips.push({ tone: 'urgent', text: 'urgent' });
   if (it.impact) chips.push({ tone: 'neutral', text: IMPACT_EMOJI[it.impact] || it.impact, title: it.impact + ' impact' });
   if (it.effort) chips.push({ tone: 'neutral', text: it.effort });
-  if (it.to && it.to.trim()) chips.push({ tone: 'accent', text: '→ ' + it.to.trim(),
-    title: 'Delegated to ' + it.to.trim() });
+  /* A person shows by face alone, as on the board's card (cardModel()). */
+  const to = it.to && it.to.trim();
+  if (to && isPersonEmail(to)) {
+    const label = 'Delegated to ' + assigneeLabel(to);
+    chips.push({ tone: 'accent', text: '', title: label, label, avatarOnly: true,
+      avatarHTML: personAvatarSvg(to.toLowerCase(), personFullName(to.toLowerCase()), 20) });
+  } else if (to) chips.push({ tone: 'accent', text: '→ ' + to, title: 'Delegated to ' + to });
   return chips;
 }
 

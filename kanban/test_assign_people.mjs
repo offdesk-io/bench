@@ -175,6 +175,12 @@ try {
     const ok = same(card.querySelector('svg.person'), 'amy@example.com') && same(sub, 'amy@example.com') &&
       (!chip || same(chip, state.who.email));
     closeDrawer(); return ok; })()`))
+  const ovFace = await evalJS(`(() => { const t = findTaskByKey('ap0001'), was = t.week; t.week = true; state.view = 'overview'; renderView();
+    const chip = [...document.querySelectorAll('.tenon-board [data-slot="item-card"] svg.person')].map(s => s.closest('[data-slot="badge"]'))
+      .find(c => c.title === 'Delegated to Amy S.');
+    const got = chip ? { text: chip.textContent, html: chip.innerHTML } : null;
+    t.week = was; state.view = 'board'; renderView(); return got; })()`)
+  check('an Overview card shows the same face, name on hover, no email', !!ovFace && ovFace.text === 'AS' && />AS<\/text>/.test(ovFace.html), JSON.stringify(ovFace))
   check('the same face every time',
     await evalJS(`personAvatarSvg('amy@example.com', 'Amy Silva', 16) === personAvatarSvg('AMY@example.com ', 'Amy Silva', 16)`))
   check('a people.md name still shows as written, with no face',
