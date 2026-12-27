@@ -1258,7 +1258,9 @@ function retickSubRows(t, id){
    replaced by a new key on each task open, and unmounted before the project
    panel writes its own markup into #dbody. */
 let drawerSeq = 0;
+let drawerHeadModel = null;   // what the head last drew, so a heading change redraws it rather than patching its text
 function mountDrawerHead(model){
+  drawerHeadModel = model;
   BoardUI.mountFlushed($('#dheadLead'), BoardUI.h(BoardUI.DrawerHeadLead, model));
 }
 function clearDrawerBody(){
@@ -1503,7 +1505,7 @@ function openDrawer(id, focusTitle){
 
   $('#f-title').oninput  = e => {
     t.title = e.target.value; touch();
-    if (fresh) $('#drawerTitle').textContent = t.title.trim() ? 'Edit task' : 'New task';
+    if (fresh && drawerHeadModel) mountDrawerHead({ ...drawerHeadModel, title: t.title.trim() ? 'Edit task' : 'New task' });
   };
   $('#f-to').onchange = e => {
     const was = agentOf(t.to);

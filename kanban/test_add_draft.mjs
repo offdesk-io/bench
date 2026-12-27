@@ -191,6 +191,18 @@ try {
   await evalJS(`undo()`)
   check('one undo takes the card back off', await until(async () => JSON.stringify(await titles('Work', 'To do')) === '["Order badges"]' && await evalJS(`undoStack.length === 0`)), JSON.stringify(await titles('Work', 'To do')))
 
+  /* The heading follows the title, and a second Add after that undo starts on "New task" again. */
+  await evalJS(`document.querySelector('[data-add="To do"]').click()`)
+  check('a fresh draft reads "New task"', await until(async () => await evalJS(`document.querySelector('#drawerTitle').textContent`) === 'New task'))
+  await evalJS(`(() => { const e = document.querySelector('#f-title'); e.value = 'Second van'; e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  check('  and "Edit task" once it has a title', await until(async () => await evalJS(`document.querySelector('#drawerTitle').textContent`) === 'Edit task'))
+  await evalJS(`closeDrawer()`)
+  await evalJS(`undo()`)
+  await evalJS(`document.querySelector('[data-add="To do"]').click()`)
+  check('  and an Add after the undo reads "New task" again', await until(async () => await evalJS(`document.querySelector('#drawerTitle').textContent`) === 'New task'),
+    await evalJS(`document.querySelector('#drawerTitle').textContent`))
+  await evalJS(`closeDrawer()`)
+
   /* ---- with a bucket tab on, closed from the faded area ---- */
 
   await evalJS(`state.bucketFilter = new Set(['Home']); renderView()`)
