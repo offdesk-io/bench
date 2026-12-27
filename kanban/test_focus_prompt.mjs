@@ -357,7 +357,14 @@ check('Done shows the done: line', await until(`${P}.querySelector('.focus-promp
 const doneAt = Date.now()
 /* The outline is on for 4s from the moment the reply settles, so it is read straight after Done shows, not after the checks that follow, which on a slow machine can take longer than that. */
 check('  and the card it changed has a green outline', await until(`${card('bd0002')} && ${card('bd0002')}.getAttribute('data-pa-changed') !== null &&
-  getComputedStyle(${card('bd0002')}).outlineColor === 'rgb(83, 169, 112)'`), await evalJS(`(() => {
+  (() => {
+    /* The colour is the theme's green (--tenon-color-green-450, which differs between the light and dark themes), so it is
+       compared with what the same token resolves to here, not a fixed value. */
+    const probe = document.createElement('i'); probe.style.color = 'var(--tenon-color-green-450, #53a970)'; document.body.appendChild(probe);
+    const want = getComputedStyle(probe).color; probe.remove();
+    const cs = getComputedStyle(${card('bd0002')});
+    return cs.outlineColor === want && cs.outlineStyle === 'solid' && cs.outlineWidth === '1px' && want !== 'rgba(0, 0, 0, 0)';
+  })()`), await evalJS(`(() => {
   const els = [...document.querySelectorAll('[data-id="bd0002"]')];
   return JSON.stringify({ sinceDoneMs: Date.now() - ${doneAt}, marked: [...document.querySelectorAll('[data-pa-changed],[data-pa-fading]')].map(e => [e.tagName, e.className.toString().slice(0, 50), e.getAttribute('data-pa-changed'), e.hasAttribute('data-pa-fading')]),
     found: els.map(e => [e.tagName, e.className.toString().slice(0, 70), e.id, e.getAttribute('data-pa-changed'), e.isConnected, getComputedStyle(e).outlineColor, getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth]),
