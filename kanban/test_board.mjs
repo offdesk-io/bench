@@ -538,7 +538,7 @@ const menuTexts = async () => {
   return t
 }
 const APPEAR = 'Appearance|System|OFFDESK light|OFFDESK dark|Light|Dark|1984'
-check('the Mac board has the account menu with Appearance only, named Appearance', await evalJS(`${menuTrigger}.getAttribute('aria-label') === 'Appearance' && !document.querySelector('[data-slot=app-header] form[action="/auth/logout"]:not(#whoami form)')`) &&
+check('the Mac board has the account menu with Appearance only, named Appearance', await evalJS(`${menuTrigger}.getAttribute('aria-label') === 'Appearance' && !document.querySelector('[data-slot=app-header] form:not(#whoami form)') && !document.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-item]')`) &&
   await menuTexts() === APPEAR)
 await evalJS(`$('#whoName').textContent = 'Joel'; $('#whoami').classList.remove('hidden'); renderView()`)
 await new Promise(r => setTimeout(r, 200))

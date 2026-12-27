@@ -101,7 +101,8 @@ try {
   // draw (the summary field beside the name), so opening it is async.
   const bStart = await evalJS(`(async () => {
     openBucketEditor();
-    await new Promise(r => setTimeout(r, 200));
+    // Poll for the rows rather than sleeping: they draw after the briefs load, which takes longer when the machine is busy.
+    for (let i = 0; i < 60 && !document.querySelector('.bkrow [data-tenon-grip]'); i++) await new Promise(r => setTimeout(r, 100));
     return { rows: document.querySelectorAll('.bkrow').length, names: __names('.bkrow') };
   })()`)
   check('bucket editor opened with a grip on every row',

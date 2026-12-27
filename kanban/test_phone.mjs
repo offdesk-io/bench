@@ -311,6 +311,46 @@ async function run (label, width, height) {
     await wait(300)
     check(at('and Escape closes it'), !(await sheetOpen()))
 
+    // The Data menu, opened from its visible button in the pinned bar.
+    // The tab stays locked, so nothing can save; the menu is only unhidden, as an unlocked board has it.
+    await evalJS(`document.querySelector('#dataMenu').classList.remove('hidden'); document.querySelector('#datasetMenu').classList.remove('hidden')`)
+    await wait(200)
+    await evalJS(`document.querySelector('#dataMenuBtn').click()`)
+    await wait(300)
+    const inView = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const b = e.getBoundingClientRect();
+      return getComputedStyle(e).display !== 'none' && b.width > 0 && b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth })()`
+    check(at('the Data button is on screen and opens its menu'), await evalJS(inView('#dataMenuBtn')) &&
+      await evalJS(`document.querySelector('#dataMenuBtn').getAttribute('aria-expanded') === 'true' && !document.querySelector('#dataMenuPanel').classList.contains('hidden')`))
+    check(at('the menu\'s top shows, with its Lists section'), await evalJS(`(() => { const p = document.querySelector('#dataMenuPanel').getBoundingClientRect(); return p.top >= document.querySelector('[data-slot=app-header]').getBoundingClientRect().bottom - 8 })()`) &&
+      await evalJS(inView('#datasetList')))
+    check(at('it offers Undo, Download copy, Settings and Run the bucket agents now, in that order, all on screen'), await evalJS(`
+      [...document.querySelectorAll('#dataMenuPanel .dropdown-item:not([data-dataset])')].map(b => b.textContent.trim()).join('|') === 'Undo|Download copy|Settings|Run the bucket agents now'`) &&
+      (await Promise.all(['#undo', '#download', '#settingsBtn', '#runAgentBtn'].map(sel => evalJS(inView(sel))))).every(Boolean),
+      await evalJS(`[...document.querySelectorAll('#dataMenuPanel .dropdown-item')].map(b => b.textContent.trim() + ':' + Math.round(b.getBoundingClientRect().top) + '/' + innerHeight).join('|')`))
+    await evalJS(`document.querySelector('#dataMenuBtn').click()`)
+    await wait(200)
+    check(at('pressing the button again closes it'), await evalJS(`document.querySelector('#dataMenuPanel').classList.contains('hidden')`))
+    await evalJS(`document.querySelector('#dataMenu').classList.add('hidden')`)
+
+    // Appearance, from the account menu in the bar.
+    const accountTrigger = `document.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]')`
+    await evalJS(`${accountTrigger}.click()`)
+    await wait(300)
+    check(at('the account menu lists the six Appearance values'), await evalJS(`
+      [...document.querySelectorAll('[data-slot=dropdown-menu-content] [role=menuitemradio]')].map(e => e.textContent.trim()).join('|') === 'System|OFFDESK light|OFFDESK dark|Light|Dark|1984'`))
+    for (const [name, attr] of [['Dark', 'dark'], ['1984', '1984'], ['OFFDESK dark', 'offdesk-dark'], ['Light', 'light']]) {
+      await evalJS(`[...document.querySelectorAll('[data-slot=dropdown-menu-content] [role=menuitemradio]')].find(e => e.textContent.trim() === ${JSON.stringify(name)}).click()`)
+      await wait(300)
+      check(at(`picking ${name} sets data-theme and is remembered`), await evalJS(`document.documentElement.getAttribute('data-theme') === ${JSON.stringify(attr)} && localStorage.getItem('bench-appearance') === ${JSON.stringify(attr)}`))
+      await evalJS(`${accountTrigger}.click()`)
+      await wait(300)
+      check(at(`and ${name} is the one marked in the menu`), await evalJS(`
+        [...document.querySelectorAll('[data-slot=dropdown-menu-content] [role=menuitemradio]')].filter(e => e.getAttribute('aria-checked') === 'true').map(e => e.textContent.trim()).join() === ${JSON.stringify(name)}`))
+    }
+    await evalJS(`[...document.querySelectorAll('[data-slot=dropdown-menu-content] [role=menuitemradio]')].find(e => e.textContent.trim() === 'System').click()`)
+    await wait(300)
+    check(at('System takes the attribute off again'), await evalJS(`!document.documentElement.hasAttribute('data-theme')`))
+
     // Search.
     await evalJS(`document.querySelector('#phSearchBtn').click()`)
     await wait(200)
