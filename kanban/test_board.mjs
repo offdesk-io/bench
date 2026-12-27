@@ -218,6 +218,16 @@ check('the line and the fade are gone afterwards', await evalJS(`
 `))
 check('and the tab knows it has something to save', await evalJS(`state.dirty === true`))
 
+/* A quick drop lands on whatever is under the pointer when the button goes up, which the line may just have moved:
+   the browser takes it only if that element's dragenter was cancelled. */
+check('a drag entering a card, a gap or the column is accepted, so a quick drop is not refused', await evalJS(`(() => {
+  const col = document.querySelector('#board .tenon-column[data-tier="To do"]');
+  const targets = [col.querySelector('.tenon-card'), col.querySelector('.tenon-column__body'), col];
+  return targets.every(el => el.dispatchEvent(new DragEvent('dragenter', {
+    bubbles: true, cancelable: true, dataTransfer: window.__dt || (window.__dt = new DataTransfer())
+  })) === false);
+})()`))
+
 /* Into another column. */
 await evalJS(`(() => {
   __drag('dragstart', document.querySelector('#board .tenon-card[data-id="bd0004"]'), 0);

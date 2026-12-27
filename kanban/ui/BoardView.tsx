@@ -150,6 +150,11 @@ export function BoardView(props: BoardViewProps) {
         }
 
         const drop = locked ? {} : {
+          /* The browser accepts a drop on whatever element is under the pointer when the button goes up, and an
+             element only counts once its dragenter was cancelled. The line going in moves the card under the pointer,
+             so a quick drop lands on an element that has had no dragover yet: without this it is refused and the card
+             snaps back. */
+          onDragEnter: (e: DragEvent<HTMLElement>) => { e.preventDefault() },
           onDragOver: (e: DragEvent<HTMLElement>) => {
             const after = onZoneOver(e, col.tier)
             setOver(col.tier)
