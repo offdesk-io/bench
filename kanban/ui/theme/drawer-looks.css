@@ -1,0 +1,208 @@
+/* The task drawer and the sub-task panel drawn as Binder's organization sheet
+ * (SheetPanel, SheetSection, SheetFields and SheetField in Binder's
+ * web/src/components/ui/). The panels stay the <aside> elements
+ * kanban/js/19-drawer.js opens, resizes and fills, so these rules give Binder's
+ * class lists to the hooks that markup already has. The sections' own markup
+ * is Binder's, written in DrawerPanel.tsx and in sideSection().
+ *
+ * In the components layer, so they win over board.css wherever both set
+ * something. The OFFDESK rules at the end are in no layer, as Binder's
+ * theme-offdesk.css is.
+ */
+@layer components {
+  /* The panel: SheetContent from the right. */
+  :is(#drawer, #subpanel) {
+    @apply border-l border-border bg-popover text-sm text-popover-foreground shadow-xl;
+  }
+  #scrim, #subscrim {
+    @apply bg-black/30 supports-backdrop-filter:backdrop-blur-sm;
+  }
+  /* The head: title, tools, actions and Close. No line under it. */
+  :is(#drawer, #subpanel) .dhead {
+    @apply flex flex-wrap items-center gap-2 border-b-0 pt-5 pr-4 pb-3 pl-6;
+  }
+  :is(#drawer, #subpanel) .dhead [data-slot="sheet-title"] {
+    @apply min-w-0 truncate font-heading text-lg font-medium text-foreground;
+  }
+  :is(#drawer, #subpanel) .dhead .help {
+    @apply text-sm text-muted-foreground;
+  }
+  .dhead .dclose {
+    @apply bg-secondary;
+  }
+  /* The headline pin is an outline button; on, it is pressed. */
+  .dhead .hlpin.on {
+    @apply border-transparent bg-muted text-foreground;
+  }
+  /* The body scrolls under the head. */
+  :is(#drawer, #subpanel) .dbody {
+    @apply px-4 pt-2 pb-8 [overflow-wrap:break-word];
+  }
+  /* The handle on the left edge: a strip wider than the line it draws. */
+  .dgrip {
+    @apply absolute inset-y-0 -left-[3px] z-2 w-[9px] cursor-col-resize touch-none;
+    @apply after:absolute after:inset-y-0 after:left-[3px] after:w-[3px] after:bg-transparent after:transition-[background] after:duration-120;
+    @apply hover:after:bg-primary [&.active]:after:bg-primary;
+  }
+
+  /* SheetFields: the task's own sections on the left, what hangs off it on
+     the right, 24px apart. Sections in a column are 24px apart too, with the
+     rule SheetSection draws above each that follows another. */
+  :is(#drawer, #subpanel) :is(.dcols, .dcol) {
+    @apply gap-6;
+  }
+  /* A section's body: 12px under the title, items 8px apart (12px between
+     the whole fields in Details), as SheetSection spaces them. */
+  :is(#drawer, #subpanel) :is([data-slot="sheet-section"], [data-slot="sheet-subsection"]) {
+    @apply gap-2;
+  }
+  :is(#drawer, #subpanel) details:is([data-slot="sheet-section"], [data-slot="sheet-subsection"])::details-content {
+    @apply gap-2;
+  }
+  :is(#drawer, #subpanel) :is(details[open], div) > [data-slot="sheet-section-head"] {
+    @apply mb-1;
+  }
+  :is(#drawer, #subpanel) details.dgroup::details-content {
+    @apply gap-3;
+  }
+  /* A title and its buttons share a row while they fit; past that the
+     buttons go under it, still on the right. */
+  :is(#drawer, #subpanel) [data-slot="sheet-section-head"] {
+    @apply flex-wrap gap-y-1.5;
+  }
+  :is(#drawer, #subpanel) [data-slot="sheet-section-title"] {
+    @apply whitespace-nowrap;
+  }
+  /* Stacked, the second column's first section follows the first column's
+     last, so it takes the rule a following section has. */
+  @container (max-width: 699px) {
+    :is(#drawer, #subpanel) .dcol-side > [data-slot="sheet-section"]:first-child {
+      @apply border-t border-t-border pt-6;
+    }
+  }
+
+  /* SheetField: a small muted label over the control. */
+  :is(#drawer, #subpanel) .field {
+    @apply gap-1.5;
+  }
+  :is(#drawer, #subpanel) .field > span:first-child {
+    @apply text-xs font-normal tracking-normal text-muted-foreground normal-case;
+  }
+  /* Anything else a field holds directly as a span is a value, not a label. */
+  :is(#drawer, #subpanel) .field > span:not(:first-child, .help) {
+    @apply font-normal tracking-normal normal-case;
+  }
+  :is(#drawer, #subpanel) .field > span.help {
+    @apply text-xs text-muted-foreground;
+  }
+  /* SheetFieldRow: two to a row. */
+  :is(#drawer, #subpanel) .grid2 {
+    @apply grid-cols-2 gap-x-4 gap-y-3;
+  }
+  :is(#drawer, #subpanel) .grid2 > .field {
+    @apply gap-0.5;
+  }
+  /* The labels inside Dependencies are field labels too. */
+  #drawer .deplabel {
+    @apply text-xs font-normal tracking-normal text-muted-foreground normal-case opacity-100;
+  }
+
+  /* Cards in a section: suggestions, agendas and chats are panels on the
+     sheet, with a 1px line. A suggestion's line is dashed, for something not
+     yet sent. */
+  #drawer .msg {
+    @apply m-0 rounded-md border border-dashed border-border bg-card py-2.5 pr-10 pl-3 text-card-foreground;
+  }
+  #drawer .msg:not(.agenda):hover {
+    @apply border-muted-foreground/40 bg-muted;
+  }
+  #drawer .suggwhere {
+    @apply text-xs font-normal text-muted-foreground;
+  }
+  #drawer .suggwhere.draft {
+    @apply font-medium text-warning-text;
+  }
+  #drawer .cvstack .cvcard {
+    @apply rounded-md border-0 bg-card text-card-foreground ring-1 ring-foreground/10;
+  }
+  #drawer .sugg .empty {
+    @apply text-sm text-muted-foreground;
+  }
+
+  /* One fill and one edge for every control in a field: the Dropdown and
+     date buttons take the text input's, where Tenon 0 gave them a fill of
+     their own. */
+  :is(#drawer, #subpanel) .field :is(.tenon-dropdown__button, .tenon-date-button) {
+    @apply rounded-2xl border border-transparent bg-input/50;
+  }
+  /* A field alone on the last row of a pair takes the whole row, as every
+     other field does. */
+  :is(#drawer, #subpanel) .grid2 > .field:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* The Title's heading does not fold, so it has no arrow to leave room for:
+     its label starts where Bucket's and Column's do. */
+  :is(#drawer, #subpanel) [data-slot="sheet-section"].heading > [data-slot="sheet-section-head"] > svg {
+    display: none;
+  }
+  /* The phone's Column select (it stands in for the slider): the same
+     control as the other selects, full width, with its own arrow. */
+  :is(#drawer, #subpanel) .field select.tenon-step-slider__select {
+    @apply w-full appearance-none px-2.5 pr-8 text-sm text-foreground;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+  /* A text box takes the theme's face, not the monospace board.css gave it. */
+  :is(#drawer, #subpanel) .field textarea {
+    font-family: inherit;
+  }
+}
+
+/* OFFDESK: a section's title is a small printed label, as Binder's are. */
+.theme-offdesk [data-slot="sheet-section-title"] {
+    font-family: var(--mono-font);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+/* Field labels: the quieter gray, so the values read first. */
+.theme-offdesk :is(#drawer, #subpanel) :is(.field > span:first-child, .deplabel) { color: var(--faint); }
+/* Every control in a field on the card fill, edged with the control line, as the text inputs are. */
+.theme-offdesk :is(#drawer, #subpanel) .field :is(.tenon-dropdown__button, .tenon-date-button) {
+    background-color: var(--card);
+    border: 1px solid var(--field-line);
+    border-radius: 0;
+}
+.theme-1984 :is(#drawer, #subpanel) .field :is(.tenon-dropdown__button, .tenon-date-button) {
+    background-color: #000000;
+    border-color: var(--edge);
+}
+
+/* Lines, not boxes: panels on the sheet are square-edged with a 1px line, and
+   the sub-task rows are a list with a hairline between them. */
+.theme-offdesk #drawer .cvstack .cvcard { box-shadow: 0 0 0 1px var(--border); }
+.theme-offdesk #drawer [data-slot="sub-row"] { border-radius: 0; }
+.theme-offdesk #drawer [data-slot="sub-row"] + [data-slot="sub-row"] { box-shadow: inset 0 1px 0 var(--border); }
+
+/* A slider with five stops or more names them in two alternating rows, as
+   Binder's StepSlider does, so Reviewing and Cancelled are not broken in two. */
+@layer components {
+  /* A stop's name never breaks inside a word. */
+  .tenon-step-slider__stop {
+    @apply [overflow-wrap:normal] [word-break:keep-all];
+  }
+  .tenon-step-slider__stops:has(> :nth-child(5)) {
+    @apply h-9;
+  }
+  /* Each name then has the room of two stops, so it keeps its line; the
+     width Tenon 0 sets inline is one stop's. */
+  .tenon-step-slider__stops:has(> :nth-child(5)) > .tenon-step-slider__stop {
+    @apply max-w-none! whitespace-nowrap;
+  }
+  .tenon-step-slider__stops:has(> :nth-child(5)) > .tenon-step-slider__stop:nth-child(even) {
+    @apply top-[1.15rem];
+  }
+}

@@ -40,7 +40,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-reports-test-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -163,9 +163,10 @@ await new Promise(r => setTimeout(r, 700))
 
 /* ---- Tasks finished leads Overview's row ---- */
 
-check('Tasks finished leads the Overview row', await evalJS(`(() => {
+/* Since 24 Dec 2026 it ends the row: This week, Quick wins, Big rocks, Tasks finished. */
+check('Tasks finished ends the Overview row', await evalJS(`(() => {
   const t = [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent);
-  return t[0];
+  return t[t.length - 1];
 })()`) === 'Tasks finished', await evalJS(`
   [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent).join('|')`))
 

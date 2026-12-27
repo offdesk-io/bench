@@ -18,8 +18,10 @@
  *
  * Five columns until 19 Sep 2026, then seven, then three when Context and
  * Delegate to Claude went and Reports became a tab. Four now: Tasks finished
- * is back, leading the row at twice a reference column's width, and Written
- * reports stays on the Reports tab. What
+ * is back, and Written reports stays on the Reports tab. Since 24 Dec 2026
+ * This week leads at twice a reference panel's width and Tasks finished ends
+ * the row. Since 23 Dec 2026 they are panels of one
+ * grid in a sheet, under a row of figures, in Binder's Overview look. What
  * they hold is kanban/test_reports.mjs's; what this suite adds about them is
  * that they are there, that they fold like the rest, and that the row's tracks
  * counted them.
@@ -37,7 +39,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-overview-test-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -119,19 +121,42 @@ await evalJS(`state.view = 'overview'; renderView()`)
 
 /* ---- the shell: Tasks finished, then three columns, in reading order ---- */
 
-check('the four columns are drawn, in reading order', await evalJS(`
+check('the four panels are drawn, This week first and Tasks finished last', await evalJS(`
   [...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')
-`) === 'Tasks finished|Big rocks|This week|Quick wins',
+`) === 'This week|Quick wins|Big rocks|Tasks finished',
   await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
 
-/* The row is Tenon's fill board: four columns, sharing the width by their grow. */
-await evalJS(`window.__cols = () => [...document.querySelectorAll('.tenon-board--fill > .tenon-column')]`)
-check('the row is a fill board of four columns', await evalJS(`
-  __cols().length === 4 && getComputedStyle(document.querySelector('.tenon-board--fill')).display === 'flex'
-`))
-check('and Tasks finished grows twice as fast as a reference column', await evalJS(`
-  __cols().map(c => getComputedStyle(c).flexGrow).join(',')
-`) === '2,1,1,1', await evalJS(`__cols().map(c => getComputedStyle(c).flexGrow).join(',')`))
+/* Since 23 Dec 2026 the row is one grid of four panels in Overview's sheet,
+   under a row of figures, as Binder's Overview is. It was Tenon's fill board,
+   four flex columns sharing the width by their grow. */
+await evalJS(`window.__cols = () => [...document.querySelectorAll('.tenon-board > .tenon-column')]`)
+check('the row is one grid of four panels, in the sheet under the figures', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board'), sheet = row?.closest('[data-sheet]');
+  const figs = sheet?.querySelector('[aria-label="Figures"]');
+  return __cols().length === 4 && getComputedStyle(row).display === 'grid' && !!figs &&
+    figs.compareDocumentPosition(row) === Node.DOCUMENT_POSITION_FOLLOWING;
+})()`))
+check('the figures are the four the panels do not show', await evalJS(`
+  [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.firstElementChild.textContent).join('|')
+`) === 'Late|Due in 7 days|Waiting|Doing now', await evalJS(`
+  [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.firstElementChild.textContent).join('|')`))
+check('and This week takes two of the first row\'s four tracks at desktop width', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board');
+  return getComputedStyle(row).gridTemplateColumns.split(' ').length + '/' +
+    __cols().map(c => getComputedStyle(c).gridColumnEnd).join(',');
+})()`) === '4/span 2,auto,auto,auto', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board');
+  return getComputedStyle(row).gridTemplateColumns + ' / ' + __cols().map(c => getComputedStyle(c).gridColumnEnd).join(',');
+})()`))
+/* Tiago, 23 Dec 2026: a grid with no space between its cards, as the rest. In
+   the OFFDESK theme, the one this page opens in, the panels' shared edge is
+   the row's 1px gap over the line colour. */
+check('in the OFFDESK theme the panels share one hairline: a 1px gap and no edge of their own', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board'), cs = getComputedStyle(row);
+  return document.documentElement.classList.contains('theme-offdesk') && cs.columnGap === '1px' && cs.rowGap === '1px' &&
+    __cols().every(c => getComputedStyle(c).boxShadow === 'none');
+})()`), await evalJS(`(() => { const cs = getComputedStyle(document.querySelector('.tenon-board'));
+  return document.documentElement.className + ' / ' + cs.columnGap + ' / ' + __cols().map(c => getComputedStyle(c).boxShadow).join(' | ') })()`))
 
 /* Context lives on the Memory page and Delegate to Claude is not drawn. */
 check('Overview has no Context column and no Delegate to Claude panel', await evalJS(`
@@ -142,16 +167,34 @@ check('Written reports is not here, it has the Reports page', await evalJS(`
   !/Written reports/.test(document.querySelector('#lists').textContent)
 `))
 
-/* Two reference columns and the gap between them, so the wide column lines up
-   with the pair beside it when the row is down to its floors. */
-check('Tasks finished stops at two reference floors and the gap between them', await evalJS(`
-  (() => { const w = __cols().map(c => parseFloat(getComputedStyle(c).minWidth));
-    return w[0] === 2 * w[1] + 16 && w[1] === w[2] && w[2] === w[3] && w[1] > 300 })()
-`), await evalJS(`__cols().map(c => getComputedStyle(c).minWidth).join(',')`))
+/* Two reference panels and the gap between them, so the wide panel lines up
+   with the pair beside it. Since 24 Dec 2026 the pair is Quick wins and Big
+   rocks, and Tasks finished has the row under it to itself. */
+check('This week is exactly two reference panels and the gap between them wide', await evalJS(`
+  (() => { const w = __cols().map(c => c.getBoundingClientRect().width);
+    const gap = parseFloat(getComputedStyle(document.querySelector('.tenon-board')).columnGap);
+    return Math.abs(w[0] - (2 * w[1] + gap)) < 1 && Math.abs(w[1] - w[2]) < 1 && w[1] > 200 })()
+`), await evalJS(`__cols().map(c => c.getBoundingClientRect().width.toFixed(1)).join(',')`))
+check('Tasks finished has its own row under the other three, the width of the sheet', await evalJS(`(() => {
+  const c = __cols(), rows = [...document.querySelectorAll('.tenon-board')];
+  const last = c[3].getBoundingClientRect(), first = rows[0].getBoundingClientRect();
+  return rows.length === 2 && rows[1].contains(c[3]) && rows[0].contains(c[2]) &&
+    last.top >= first.bottom - 1 && Math.abs(last.width - first.width) < 1;
+})()`), await evalJS(`__cols().map(c => JSON.stringify(c.getBoundingClientRect())).join(' ')`))
+check('the two rows share one hairline between them, as the figures and the first row do', await evalJS(`(() => {
+  const stack = document.querySelector('[data-sheet-stack]');
+  const rows = [...stack.children];
+  return rows.length === 3 && getComputedStyle(rows[2]).borderTopWidth === '1px' && getComputedStyle(stack).rowGap === '0px';
+})()`), await evalJS(`[...document.querySelector('[data-sheet-stack]').children].map(r => getComputedStyle(r).borderTopWidth).join()`))
+check('its three reports sit side by side in it: By bucket, Weekly pace, Recent accomplishments', await evalJS(`(() => {
+  const b = [...document.querySelectorAll('#countedOut > .repblock')].map(x => x.getBoundingClientRect());
+  return b.length === 3 && Math.abs(b[0].top - b[1].top) < 1 && Math.abs(b[1].top - b[2].top) < 1 &&
+    b[0].right <= b[1].left + 1 && b[1].right <= b[2].left + 1;
+})()`), await evalJS(`[...document.querySelectorAll('#countedOut > .repblock')].map(x => JSON.stringify(x.getBoundingClientRect())).join(' ')`))
 
 check('a hint with a tag in it renders the tag as code, not literal backticks', await evalJS(`
-  document.querySelector('.tenon-board .tenon-column:nth-child(3) .tenon-column__desc code')?.textContent
-`) === 'week', await evalJS(`document.querySelector('.tenon-board .tenon-column:nth-child(3) .tenon-column__desc')?.innerHTML`))
+  document.querySelector('.tenon-board .tenon-column:nth-child(1) .tenon-column__desc code')?.textContent
+`) === 'week', await evalJS(`document.querySelector('.tenon-board .tenon-column:nth-child(1) .tenon-column__desc')?.innerHTML`))
 
 /* ---- each section counts what it holds ---- */
 
@@ -165,6 +208,63 @@ check('This week counts the one week-tagged task', await countOf('This week') ==
 /* The S task with nobody named is the owner's, so it counts beside the message task.
    Until 21 Sep 2026 an untagged task was skipped for having no `ai:`. */
 check('Quick wins counts the message task and the small one', await countOf('Quick wins') === '2')
+
+/* ---- the four figures: late, due in 7 days, waiting, doing now ---- */
+
+/* Dates are written relative to today, since the figures count from it. The
+   late sub-step, the done task and the day-8 task are the ones that must not
+   count. The fixture is put back for what follows. */
+await evalJS(`(() => {
+  const ymd = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  load([
+    '# To-do', '', '## 1. Tasks', '',
+    '### To do', '',
+    '- [ ] Late one \`id:fg0001\` [bucket:: People] [due:: ' + ymd(-3) + ']',
+    '- [ ] Due today \`id:fg0002\` [bucket:: People] [due:: ' + ymd(0) + ']',
+    '- [ ] Due on day seven \`id:fg0003\` [bucket:: People] [due:: ' + ymd(7) + ']',
+    '- [ ] Due on day eight \`id:fg0004\` [bucket:: People] [due:: ' + ymd(8) + ']',
+    '- [ ] Held by the late one \`id:fg0005\` \`blocked-by:late-one\` [bucket:: People]',
+    '- [ ] Parent of a late step \`id:fg0006\` [bucket:: People]',
+    '  - [ ] Late step [due:: ' + ymd(-2) + ']',
+    '- [x] Done and late \`id:fg0007\` [bucket:: People] [due:: ' + ymd(-5) + ']',
+    '',
+    '### Doing', '',
+    '- [ ] In hand \`id:fg0008\` [bucket:: People] [due:: ' + ymd(-1) + ']',
+    '',
+    '### Reviewing', '',
+    '- [ ] With Sam \`id:fg0009\` [bucket:: People]',
+    ''
+  ].join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; renderView();
+})()`)
+check('Late counts open tasks past their date, and not a step, a done task or one due today',
+  await evalJS(`overviewFigures(allItems()).late`) === 2, await evalJS(`JSON.stringify(overviewFigures(allItems()))`))
+check('Due in 7 days runs from today to the seventh day, and leaves out day eight',
+  await evalJS(`overviewFigures(allItems()).soon`) === 2)
+check('Waiting counts Reviewing and a task held by an open blocker',
+  await evalJS(`overviewFigures(allItems()).waiting`) === 2)
+check('Doing now counts the Doing column', await evalJS(`overviewFigures(allItems()).doing`) === 1)
+check('the figures on the page show the same four numbers, plain (no filter exists for them)', await evalJS(`
+  [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.children[1].textContent).join('|')
+`) === '2|2|2|1' && await evalJS(`
+  !document.querySelector('[aria-label="Figures"] [data-slot="stat"] :is(a, button), [aria-label="Figures"] [data-slot="stat"][role="button"]')`))
+await evalJS(`(() => {
+  const longMessage = Array(12).fill('This is one long suggested message, written to run well past the four lines the card clamps to before anything trims it.').join(' ');
+  load([
+    '# To-do', '', '## 1. Tasks', '',
+    '### To do', '',
+    '- [ ] Ship the redesign \`id:ov0001\` [bucket:: People] [impact:: high] [effort:: L]',
+    '- [ ] Standup notes \`id:ov0002\` [bucket:: People] [impact:: med] [effort:: S] \`week\`',
+    '- [ ] Reply to Sam \`id:ov0003\` [bucket:: People] [impact:: med] [effort:: S]',
+    '  - Suggested message: "' + longMessage + '"',
+    '- [ ] Export the report \`id:ov0004\` [bucket:: People] [impact:: high] [effort:: M] [to:: Implement agent] \`rank:1\`',
+    '',
+    '## Context', '',
+    '- The team runs a fortnightly retro.',
+    ''
+  ].join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; renderView();
+})()`)
 
 /* ---- Tasks finished, the lead column of the row ---- */
 
@@ -223,7 +323,7 @@ check('no Overview column is a <details> or carries a chevron', await evalJS(`
 /* ---- Quick wins' own sort control ---- */
 
 check('Quick wins carries its own sort toggle, not the board\'s', await evalJS(`
-  !!document.querySelector('.tenon-board .tenon-column:nth-child(4) [data-quicksort]')
+  !!document.querySelector('.tenon-board .tenon-column:nth-child(2) [data-quicksort]')
 `))
 
 /* ---- the cards: Tenon's Card, with the attributes the delegated listener reads ---- */
@@ -246,9 +346,19 @@ check('its tick box is Tenon\'s checkbox, unticked', await evalJS(`(() => {
 check('its title opens the task', await evalJS(`
   !!__ref('Ship the redesign')?.querySelector('.reftitle[data-open]')
 `))
-check('where it lives is spelled out under the title', await evalJS(`
-  __ref('Ship the redesign').querySelector('.refwhere').textContent
-`) === 'Tasks · To do', await evalJS(`__ref('Ship the redesign').querySelector('.refwhere').textContent`))
+check('where it lives is spelled out above the title, the bucket then the column', await evalJS(`(() => {
+  const c = __ref('Ship the redesign'), w = c.querySelector('.refwhere');
+  return w.textContent.replace(/\\s*·\\s*/, ' · ') === 'Tasks · To do' && w.dataset.slot === 'item-card-eyebrow' && c.firstElementChild === w &&
+    !!(w.compareDocumentPosition(c.querySelector('.reftitle')) & Node.DOCUMENT_POSITION_FOLLOWING);
+})()`), await evalJS(`__ref('Ship the redesign').querySelector('.refwhere').outerHTML`))
+/* 24 Dec 2026: the pair is the board card's own (theme/board-looks.css): a dot in the bucket's colour before its name. */
+check('its bucket is drawn as a board card draws it: a 7px dot in the bucket colour and a semibold name', await evalJS(`(() => {
+  const c = __ref('Ship the redesign'), b = c.querySelector('.refwhere .bucket');
+  const d = getComputedStyle(b, '::before');
+  return d.content !== 'none' && parseFloat(d.width) === 7 && d.borderRadius.indexOf('50%') === 0 &&
+    d.backgroundColor === getComputedStyle(b).color && getComputedStyle(b).fontWeight === '600' &&
+    getComputedStyle(c, '::before').content === 'none';
+})()`))
 check('This week offers Not this week', await evalJS(`
   __ref('Standup notes')?.querySelector('.tenon-card__dismiss')?.textContent
 `) === 'Not this week')
@@ -322,6 +432,105 @@ check('clicking a card opens it, the same #lists delegation every other view use
   !!document.querySelector('#drawer:not(.hidden)')
 `))
 await evalJS(`closeDrawer()`)
+
+/* ---- the bucket tabs narrow every panel, chart and figure ---- */
+
+/* Two buckets, each with a late task, a Doing task, a task this week, a big
+   rock and two things finished. Tasks finished (its by-bucket rows, weekly pace
+   and recent list) read their own copy of the list, which is where the filter
+   leaked until 24 Dec 2026. */
+await evalJS(`(() => {
+  const ymd = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const lines = ['# To-do', ''];
+  ['Alpha', 'Beta'].forEach((b, i) => {
+    const k = i + 1;
+    lines.push('## ' + k + '. ' + b, '', '### To do', '');
+    lines.push('- [ ] ' + b + ' late \`id:bf' + k + '01\` [due:: ' + ymd(-3) + ']');
+    lines.push('- [ ] ' + b + ' week \`id:bf' + k + '02\` [impact:: med] [effort:: S] \`week\`');
+    lines.push('- [ ] ' + b + ' rock \`id:bf' + k + '03\` [impact:: high] [effort:: L]');
+    lines.push('- [x] ' + b + ' finished one \`id:bf' + k + '04\` [effort:: S] \`done:' + ymd(-1) + '\`');
+    lines.push('- [x] ' + b + ' finished two \`id:bf' + k + '05\` [effort:: M] \`done:' + ymd(-8) + '\`');
+    lines.push('', '### Doing', '', '- [ ] ' + b + ' in hand \`id:bf' + k + '06\`', '');
+  });
+  load(lines.join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; state.bucketFilter = new Set(['Alpha']); renderView();
+})()`)
+const onlyAlpha = await evalJS(`(() => {
+  const text = document.querySelector('.tenon-board')?.innerText || '';
+  const trend = buildWeeklyTrend();
+  return JSON.stringify({
+    beta: /Beta/.test(document.querySelector('#lists').innerText),
+    alpha: /Alpha/.test(document.querySelector('#lists').innerText),
+    finished: completedRecently().map(it => it.bucketName).filter((v, i, a) => a.indexOf(v) === i),
+    rows: buildCompletedByCategory().rows ? buildCompletedByCategory().rows.map(r => r.name) : 'no rows',
+    recent: buildRecentAccomplishments().rows.length,
+    series: trend.series.map(s => s.name),
+    figures: Object.values(overviewFigures(allItems().filter(i => i.bucket === 'Alpha'))).join(','),
+    shown: [...document.querySelectorAll('[aria-label="Figures"] [data-slot="stat"]')].map(s => s.children[1].textContent).join(','),
+  });
+})()`)
+const A = JSON.parse(onlyAlpha)
+check('with one bucket on, nothing on Overview names the other one', A.alpha === true && A.beta === false, onlyAlpha)
+check('Tasks finished counts only that bucket: its rows, its recent list and its weekly series',
+  JSON.stringify(A.finished) === '["Alpha"]' && A.rows !== 'no rows' && JSON.stringify(A.rows) === '["Alpha"]' && A.recent === 2 && JSON.stringify(A.series) === '["Alpha"]', onlyAlpha)
+check('the four figures on the page are that bucket\'s own', A.shown === A.figures, onlyAlpha)
+await evalJS(`state.bucketFilter = new Set(); renderView()`)
+check('with every bucket on again, both are back in the panels and the chart',
+  await evalJS(`/Beta/.test(document.querySelector('#lists').innerText) && buildWeeklyTrend().series.map(s => s.name).join() === 'Alpha,Beta'`))
+await evalJS(`state.bucketFilter = new Set(['Alpha']); renderView()`)
+
+/* ---- nothing tagged week: the panel gives up its track ---- */
+
+await evalJS(`(() => {
+  load([
+    '# To-do', '', '## 1. Tasks', '',
+    '### To do', '',
+    '- [ ] Ship the redesign \`id:nw0001\` [impact:: high] [effort:: L]',
+    '- [ ] Reply to Sam \`id:nw0002\` [impact:: med] [effort:: S]',
+    ''
+  ].join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; state.bucketFilter = new Set(); renderView();
+})()`)
+check('with no task tagged week there is no This week panel: Quick wins and Big rocks, then Tasks finished',
+  await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`) === 'Quick wins|Big rocks|Tasks finished',
+  await evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`))
+check('and a one-line note stands in for it, at the top of the row', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board'), note = row.querySelector('[data-slot="week-note"]');
+  return row.dataset.week === 'empty' && !!note && /Nothing due this week/.test(note.textContent) && row.firstElementChild === note &&
+    note.getBoundingClientRect().height < 50;
+})()`))
+check('Quick wins and Big rocks share that row in two equal tracks', await evalJS(`(() => {
+  const c = __cols().slice(0, 2).map(x => x.getBoundingClientRect());
+  return Math.abs(c[0].width - c[1].width) < 1 && Math.abs(c[0].top - c[1].top) < 1 && c[0].width > 400;
+})()`), await evalJS(`__cols().slice(0, 2).map(c => c.getBoundingClientRect().width.toFixed(1)).join(',')`))
+
+/* ---- any empty panel in the first row gives up its track (24 Dec 2026) ---- */
+
+const loadRow = lines => evalJS(`(() => {
+  load(['# To-do', '', '## 1. Tasks', '', '### To do', ''].concat(${JSON.stringify(lines)}, ['']).join('\\n'), 'demo.md', {});
+  state.locked = true; state.view = 'overview'; state.bucketFilter = new Set(); renderView();
+})()`)
+const rowTitles = () => evalJS(`[...document.querySelectorAll('.tenon-board .tenon-column h3')].map(h => h.textContent).join('|')`)
+await loadRow(['- [ ] Standup notes `id:ep0001` [impact:: med] [effort:: S] `week`'])
+check('with no big rock, This week and Quick wins share the row and Big rocks is gone', await rowTitles() === 'This week|Quick wins|Tasks finished', await rowTitles())
+check('  and they are two equal tracks, with no note', await evalJS(`(() => {
+  const c = __cols().slice(0, 2).map(x => x.getBoundingClientRect());
+  return Math.abs(c[0].width - c[1].width) < 1 && Math.abs(c[0].top - c[1].top) < 1 && !document.querySelector('.tenon-board [data-slot="week-note"]');
+})()`))
+await loadRow(['- [ ] Ship the redesign `id:ep0002` [impact:: high] [effort:: L] `week`'])
+check('with no quick win, This week and Big rocks share the row', await rowTitles() === 'This week|Big rocks|Tasks finished', await rowTitles())
+await loadRow(['- [ ] Ship the redesign `id:ep0003` [impact:: high] [effort:: L]'])
+check('with only a big rock, it has the row to itself, under the note about This week', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board'), c = row.querySelector('.tenon-column');
+  return row.dataset.panels === '1' && row.querySelectorAll('.tenon-column').length === 1 && !!row.querySelector('[data-slot="week-note"]') &&
+    Math.abs(c.getBoundingClientRect().width - row.getBoundingClientRect().width) < 1;
+})()`), await rowTitles())
+await loadRow(['- [ ] A medium task `id:ep0004` [impact:: med] [effort:: M]'])
+check('with all three empty the row is one short line and no panel', await evalJS(`(() => {
+  const row = document.querySelector('.tenon-board');
+  return row.dataset.panels === '0' && row.querySelectorAll('.tenon-column').length === 0 && row.children.length === 1 &&
+    row.getBoundingClientRect().height < 60;
+})()`), await evalJS(`document.querySelector('.tenon-board').innerText.slice(0, 200)`))
 
 /* ---- the point of the guard ---- */
 

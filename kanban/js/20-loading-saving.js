@@ -25,6 +25,7 @@ function load(text, name, opts){
   const doc = parseDoc(text);
   if (!doc.buckets.length) throw new Error('No task buckets found — expected headings like "## 1. People".');
   state.doc = doc;
+  state.draft = null;
   const renamed = renameParked(state.doc);
   const stamped = stampDoneDates(state.doc);
   const minted = mintMissingIds(state.doc);

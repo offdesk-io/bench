@@ -4,7 +4,7 @@
    Conflict modal
    ========================================================================= */
 
-/* The open modal's outermost node (Tenon's .tenon-modal), or null. Callers
+/* The open modal's outermost node (the box, [data-slot="dialog-content"]), or null. Callers
    query their own body through it straight after showModal() returns. */
 let modalEl = null;
 /* The node the React root lives on. The Modal portals to body beside it. */
@@ -62,7 +62,7 @@ async function reload(){
     if (res.ok) diskText = await res.text();
   } catch (err) { /* handled below by the null check */ }
   if (diskText === null) return offerReload(null, true);
-  const mine = serializeDoc(state.doc);
+  const mine = docText();
   let got = null;
   try { got = mergeSaves(state.originalText, mine, diskText); }
   catch (err) { return offerReload(diskText, true); }
@@ -84,7 +84,7 @@ async function reload(){
    something here it would overwrite. diskText may be null if the file could
    not be read, in which case discarding is not offered. */
 function offerReload(diskText, manual){
-  const mine = describeChanges(state.originalText, serializeDoc(state.doc));
+  const mine = describeChanges(state.originalText, docText());
   const theirs = diskText === null ? null : describeChanges(state.originalText, diskText);
 
   const sub = '<strong>todo.md changed on disk</strong> while you had unsaved changes here. ' +
@@ -97,7 +97,7 @@ function offerReload(diskText, manual){
       : changesHTML('Changed on disk', theirs, 'Nothing found — the file may only have been re-saved.'));
 
   const buttons = [{ label:'Keep my changes', primary:true }];
-  buttons.push({ label:'Download my copy first', run: () => downloadText(serializeDoc(state.doc), state.fileName) });
+  buttons.push({ label:'Download my copy first', run: () => downloadText(docText(), state.fileName) });
   if (diskText !== null) {
     buttons.push({ label:'Discard mine, use the file', danger:true, run: () => {
       try { load(diskText, 'todo.md'); rememberStamp(); closeDrawer(); markClean('reloaded from disk'); }
@@ -139,7 +139,7 @@ function offerMerge(info, base, mine){
     closeModal();
     const got = mergeSaves(base, mine, info.current, { prefer });
     // Nothing can be typed while the box is up, but a tab is not a promise.
-    const now = serializeDoc(state.doc);
+    const now = docText();
     const text = now === mine ? got.text : (mergeSaves(mine, now, got.text, { prefer:'mine' }).text);
     reloadInPlace(text, info.current);
     if (info.disk) state.diskStamp = info.disk;

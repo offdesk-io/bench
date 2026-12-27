@@ -75,10 +75,6 @@ function updateLockUI(){
 function syncLockBarHeight(){
   const h = state.locked ? $('#lockBar').offsetHeight : 0;
   document.body.style.setProperty('--lockbar-h', h + 'px');
-  /* The bar pushes the header down without changing its height, so nothing else
-     remeasures — and the bucket strip sticks to the header's bottom edge, which
-     has just moved. */
-  syncHeaderHeight();
 }
 
 /* The bar changes height without the board re-rendering — the window is resized,
@@ -88,21 +84,6 @@ if (window.ResizeObserver) {
   new ResizeObserver(syncLockBarHeight).observe($('#lockBar'));
 } else {
   window.addEventListener('resize', syncLockBarHeight);
-}
-
-/* How much of the viewport the app's own header (and the lock bar above it,
-   when one is showing) already takes up — read back with getBoundingClientRect
-   rather than added by hand, since the two can each change height on their
-   own (the lock bar wraps, the header wraps). Used to size the timeline's own
-   scrolling pane so it fits under the header instead of running off the
-   bottom of the window — see .tlscroll's max-height. */
-function syncHeaderHeight(){
-  document.body.style.setProperty('--header-h', Math.round($('header').getBoundingClientRect().bottom) + 'px');
-}
-if (window.ResizeObserver) {
-  new ResizeObserver(syncHeaderHeight).observe($('header'));
-} else {
-  window.addEventListener('resize', syncHeaderHeight);
 }
 
 $('#exitLock').onclick = exitBackupPreview;

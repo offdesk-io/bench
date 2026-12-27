@@ -80,7 +80,7 @@ try {
   check('nothing was written by the refused PUTs', !existsSync(join(data, 'profile.md')) && !existsSync(join(data, 'settings.json')))
 
   chrome = spawn(CHROME_BIN, [
-    '--headless=new', '--mute-audio', `--remote-debugging-port=${CDP}`, '--no-first-run',
+    '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${CDP}`, '--no-first-run',
     `--user-data-dir=${process.env.CHROME_PROFILE ? process.env.CHROME_PROFILE + 'settings' : join(root, 'chrome')}`,
     '--window-size=1400,1000', `${base}/kanban/index.html`,
   ], { stdio: 'ignore' })
@@ -136,10 +136,10 @@ try {
   // Required: no way out.
   check('onboarding offers no Projects folder', !(await exists('[data-projects]')))
 check('onboarding has no Skip button', !(await evalJS(`settingsRoot().textContent.includes('Skip')`)))
-  check('onboarding has no close button', !(await exists('.tenon-modal__head button')))
+  check('onboarding has no close button', !(await exists('[data-slot="dialog-header"] button')))
   await escape()
   check('Escape does not dismiss onboarding', await shown())
-  await evalJS(`document.querySelector('.tenon-modal__scrim').click()`)
+  await evalJS(`document.querySelector('[data-slot="dialog-overlay"]').click()`)
   await wait(300)
   check('the scrim does not dismiss onboarding', await shown())
   check('no skip flag is kept in the browser', await evalJS(`Object.keys(localStorage).every(k => !/onboard/i.test(k))`))
@@ -179,7 +179,7 @@ check('onboarding has no Skip button', !(await evalJS(`settingsRoot().textConten
   const tabNames = `[...document.querySelectorAll('#bucketFilters .tenon-toggle-group__option')].map(b => b.dataset.value).join()`
   check('Settings is a page on the Settings tab, not a pop-up', await evalJS(`state.view === 'settings' && settingsTab === 'settings' && !modalEl && !!document.querySelector('#settingsPage')`))
   check('the four tabs replace the bucket tabs', await evalJS(tabNames) === 'settings,memory,agents,backups', await evalJS(tabNames))
-  check('and the Settings tab is the one pressed', await evalJS(`document.querySelector('#bucketFilters [data-value=settings]').getAttribute('aria-pressed') === 'true'`))
+  check('and the Settings tab is the one selected', await evalJS(`document.querySelector('#bucketFilters [data-value=settings]').getAttribute('aria-selected') === 'true'`))
   check('the hash names the page and its tab', await evalJS(`location.hash.startsWith('#settings/settings')`))
   check('the Data menu has no Backups or Spend and schedules', await evalJS(`!$('#backupsBtn') && !$('#refCardsBtn') && !!$('#settingsBtn') && !!$('#runAgentBtn')`))
   check('Memory is not in the top bar', await evalJS(`![...document.querySelectorAll('#viewToggle [data-view]')].some(b => b.dataset.view === 'memory')`))
@@ -251,7 +251,7 @@ check('onboarding has no Skip button', !(await evalJS(`settingsRoot().textConten
   await setUnsaved('- Typed, not saved')
   check('an unsaved change raises the browser warning on close or reload', await evalJS(`(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })()`))
   await tabClick('memory'); await wait(400)
-  check('a tab switch asks in the board\'s own modal: Stay, Discard, Save', await evalJS(`!!modalEl && modalEl.textContent.includes('Unsaved changes') && [...modalEl.querySelectorAll('button')].map(b => b.textContent.trim()).filter(t => t !== '×').join() === 'Stay,Discard,Save'`))
+  check('a tab switch asks in the board\'s own modal: Stay, Discard, Save', await evalJS(`!!modalEl && modalEl.textContent.includes('Unsaved changes') && [...modalEl.querySelectorAll('[data-slot="dialog-footer"] button')].map(b => b.textContent.trim()).join() === 'Stay,Discard,Save'`))
   await modalPress('Stay'); await wait(300)
   check('Stay keeps the tab and the typing', await evalJS(`!modalEl && settingsTab === 'settings' && settingsRoot().querySelector('[data-setup]').value === '- Typed, not saved'`))
   await evalJS(`document.querySelector('#viewToggle [data-view=board]').click()`); await wait(400)
@@ -664,7 +664,7 @@ check('onboarding has no Skip button', !(await evalJS(`settingsRoot().textConten
   await press('Save')
   await wait(1500)
   check('Save leads to step 2 in the same modal', await shown() && await evalJS(`settingsRoot().textContent.includes('Step 2 of 2')`))
-  check('step 2 has no Skip, no close, and Escape does nothing', !(await evalJS(`settingsRoot().textContent.includes('Skip')`)) && !(await exists('.tenon-modal__head button')) && (await escape(), await shown()))
+  check('step 2 has no Skip, no close, and Escape does nothing', !(await evalJS(`settingsRoot().textContent.includes('Skip')`)) && !(await exists('[data-slot="dialog-header"] button')) && (await escape(), await shown()))
   check('profile was saved before step 2', /^- Name: Pat$/m.test(readFileSync(join(data2, 'profile.md'), 'utf8')))
   check('the list name starts as Work', await evalJS(`settingsRoot().querySelector('[data-list-name]').value`) === 'Work')
   const rows = () => evalJS(`[...settingsRoot().querySelectorAll('[data-row]')].map(r => [r.querySelector('[data-b-name]').value, r.querySelector('[data-b-about]').value])`)

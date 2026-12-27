@@ -1,0 +1,37 @@
+/* The board's theme: Tailwind, what the shadcn parts in components/ui/ need,
+ * Tenon 1's theme, and Bench's own rules on top. Built into
+ * kanban/dist/board-ui.css beside the Agents view's rules, fonts beside it.
+ *
+ * The layer order is set by the first <style> in kanban/index.html, before
+ * this file loads: theme and base (Tailwind's reset) at the bottom, then
+ * `legacy` (board.css and Tenon 0's stylesheets), then `bridge`, then
+ * components and utilities. So the reset gives way to every rule board.css
+ * sets, and a Tailwind class on the markup gives way to nothing below it.
+ * Tenon 1's own rules are in no layer, so they outrank all of it; an
+ * exception to one is a rule of its own, written after the import.
+ *
+ * The theme is a pair of classes on <html> (theme-offdesk light, and so on),
+ * set from the board's data-theme by the script at the top of index.html.
+ *
+ * Tailwind reads two folders and nothing else: kanban/ui/ and the string-built
+ * half in kanban/js/. Left to find its own sources it reads the whole repo,
+ * README included, and turns prose into classes. A class written in a
+ * kanban/js/ string has to be written whole for it to be found here.
+ */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@tiagopedras/tenon-v1/theme.css";
+@import "./bridge.css";
+@import "./legacy-looks.css";
+@import "./board-looks.css";
+@import "./drawer-looks.css";
+@import "./timeline-looks.css";
+@import "./overview-looks.css";
+@import "./settings-looks.css";
+
+@source "../";
+@source "../../js";
+/* board.css's .btn.outline is a button variant, and Tailwind's `outline`
+ * would draw a line round every one of them. No part uses it bare. */
+@source not inline("outline");

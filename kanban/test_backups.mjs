@@ -36,7 +36,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-backups-test-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -213,14 +213,14 @@ check('the note says what is kept and what is deleted', await evalJS(`
 await evalJS(`window.__backupStatus = 404; renderBackupsView()`)
 await new Promise(r => setTimeout(r, 400))
 check('an older helper is named as the cause, with the command to fix it', await evalJS(`
-  /board helper needs restarting/.test(document.querySelector('#backupsOut .tenon-alert')?.textContent || '') &&
-  /lsof -ti tcp:8765/.test(document.querySelector('#backupsOut .tenon-alert')?.textContent || '')
+  /board helper needs restarting/.test(document.querySelector('#backupsOut [data-slot="alert"]')?.textContent || '') &&
+  /lsof -ti tcp:8765/.test(document.querySelector('#backupsOut [data-slot="alert"]')?.textContent || '')
 `))
 
 await evalJS(`window.__backupStatus = 500; renderBackupsView()`)
 await new Promise(r => setTimeout(r, 400))
 check('any other failure says so plainly instead', await evalJS(`
-  /Could not read the backup list/.test(document.querySelector('#backupsOut .tenon-alert')?.textContent || '')
+  /Could not read the backup list/.test(document.querySelector('#backupsOut [data-slot="alert"]')?.textContent || '')
 `))
 
 await evalJS(`window.__backupStatus = 0; renderBackupsView()`)

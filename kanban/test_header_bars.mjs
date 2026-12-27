@@ -20,7 +20,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-header-bars-test-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -121,8 +121,8 @@ try {
 
   check('the tab strip draws All plus one tab per bucket, with counts', await evalJS(`(() => {
     const t = [...document.querySelectorAll('#bucketFilters .tenon-toggle-group__option')];
-    return t.length === 3 && t[0].classList.contains('taball') && t[0].querySelector('.tenon-toggle-group__count').textContent === '4' &&
-      t[1].dataset.value === 'Work' && t[1].querySelector('.tenon-toggle-group__count').textContent === '3' && !!t[1].querySelector('.tenon-toggle-group__dot');
+    return t.length === 3 && t[0].classList.contains('taball') && t[0].querySelector('[data-slot=segment-count]').textContent === '4' &&
+      t[1].dataset.value === 'Work' && t[1].querySelector('[data-slot=segment-count]').textContent === '3' && !!t[1].querySelector('[data-slot=segment-dot]');
   })()`))
   await evalJS(`document.querySelector('#bucketFilters [data-value="Work"]').click()`)
   await wait(200)
@@ -175,7 +175,6 @@ try {
   check('the phone chrome is in the bundle but not drawn at desktop width, and no control id is doubled', await evalJS(`
     typeof BoardUI.PhoneChrome === 'function' && !!document.querySelector('#phTabs') &&
     getComputedStyle(document.querySelector('#phTabs')).display === 'none' &&
-    getComputedStyle(document.querySelector('#phTop')).display === 'none' &&
     document.querySelectorAll('#agentFilterChip').length === 1 && document.querySelectorAll('#bucketFilters').length === 1`))
 
   /* ---- the Settings page swaps the strip for its tabs ---- */

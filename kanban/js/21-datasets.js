@@ -118,6 +118,13 @@ function reloadPage(){ location.reload(); }
 
 async function switchDataset(name, hashAfter){
   if (!(await settingsPageGate())) { loadDatasets(); return; }
+  /* A draft from a column's Add button is settled first, and one with a title
+     saved as its card before the page goes; one with none is dropped. */
+  if (state.draft) {
+    const kept = titledDraft();
+    closeDrawer();
+    if (kept) await saveFile(false);
+  }
   const from = state.dataset;
   state.switching = true;
   try {
@@ -630,7 +637,7 @@ async function folderBackup(text){
    server's do_PUT: refuse a write built on a version that has moved, back up,
    then write. */
 async function saveToFolder(auto){
-  const text = serializeDoc(state.doc);
+  const text = docText();
   keepCrashCopy(text);
   try {
     const disk = await folderRead();
@@ -805,7 +812,7 @@ async function saveFile(auto, forceBackup){
     else autoStatus('not saved — the board is on another list now');
     return;
   }
-  const text = serializeDoc(state.doc);
+  const text = docText();
   /* The version this document was built on, sent whole. A save arriving after
      somebody else's is merged with theirs on the server (do_PUT), and the
      version is what it merges from. */
@@ -892,7 +899,7 @@ async function saveFile(auto, forceBackup){
       state.originalText = text;
       // The relative stamp is the timestamp on an auto-save, so the clock time
       // would only repeat it. A manual save keeps the clock.
-      if (serializeDoc(state.doc) === text) markClean(note, auto); else markDirty();
+      if (docText() === text) markClean(note, auto); else markDirty();
     }
     // Our own write moved the file, so record it — otherwise the watcher would
     // read the new timestamp as somebody else's edit. The server says which
@@ -936,6 +943,9 @@ async function saveFile(auto, forceBackup){
    board back on this tab's list so they can be saved where they belong. */
 function boardMoved(now, ask){
   if (state.switching) return;
+  // A draft with a title is the owner's change like any other: made a card,
+  // so the question below is asked rather than the page reloaded over it.
+  if (titledDraft()) closeDrawer();
   state.boardMoved = now || '?';
   if (!hasOwnChanges()) {
     state.dirty = false;
@@ -955,7 +965,7 @@ function boardMoved(now, ask){
         await saveFile(false);
       } catch (err) { alert('Could not switch back.\n\n' + (err.message || err)); }
     } },
-    { label:'Download my copy', run: () => downloadText(serializeDoc(state.doc), state.fileName) },
+    { label:'Download my copy', run: () => downloadText(docText(), state.fileName) },
     { label:'Discard mine, open ' + prettyDataset(now), danger:true, run: () => { state.dirty = false; reloadPage(); } },
   ]);
 }
@@ -968,7 +978,7 @@ function boardMoved(now, ask){
    since touched what the other side changed; the next save or watcher tick
    does the rest. */
 function settleMerged(sent, info, note, auto){
-  const now = serializeDoc(state.doc);
+  const now = docText();
   /* Nothing from anybody else and nothing typed since: the reply differs from
      what was sent by the author tags alone, so they are taken in place. */
   if (!info.merged && now === sent && !editingNow() && adoptServerStamps(info.text)) {

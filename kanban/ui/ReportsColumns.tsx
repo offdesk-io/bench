@@ -31,10 +31,16 @@
  * computes rather than the markup it used to build from it. A finished task's
  * title and a written report's summary arrive as plain strings and Tenon's
  * `Markdown` draws them (InlineMd.tsx), since 26 Sep 2026.
+ *
+ * Since 23 Dec 2026 both are panels of a sheet, as Binder's Overview draws
+ * its own (components/sheet-panel.tsx), rather than columns of a Tenon board.
+ * The column heads' hooks stay on them. The Completed figure that opened the
+ * counted body went up into Overview's row of figures, where it leads.
  */
 import type { ReactNode } from 'react'
-import { Alert, Spinner } from '@tiagopedras/tenon'
-import type { BoardColumnConfig } from '@tiagopedras/tenon'
+import { Alert, AlertDescription, AlertTitle, Spinner } from '@tiagopedras/tenon-v1/react'
+import { cn } from '@/lib/utils'
+import { SheetPanel } from '@/components/sheet-panel'
 import { InlineMd } from './InlineMd'
 import {
   CompletedByCategory, RecentAccomplishments, WeeklyTrend,
@@ -76,16 +82,18 @@ export interface ReportsColumnsProps {
 /* A row of buttons rather than a dropdown: this governs every report in the
    column, so the seven windows are worth reading at a glance instead of being
    one click away behind the one currently chosen. The shared `.tabs` object at
-   its small size rather than a segmented control of its own. */
+   its small size, which the suites pin, drawn as Binder's segmented control
+   (data-slot, theme/overview-looks.css). */
 function WindowPicker(props: { windows: ReportWindow[]; current: string; onPick: (id: string) => void }) {
   return (
-    <span className="tabs small" id="reportWindow" role="group" aria-label="How far back to count">
+    <span className="tabs small" id="reportWindow" role="group" aria-label="How far back to count" data-slot="segmented-control">
       {props.windows.map(w => (
         <button
           key={w.id}
           type="button"
           className={'tab' + (w.id === props.current ? ' on' : '')}
           data-window={w.id}
+          data-state={w.id === props.current ? 'checked' : 'unchecked'}
           aria-pressed={w.id === props.current}
           title={w.label}
           onClick={() => props.onPick(w.id)}
@@ -112,64 +120,46 @@ function WrittenRow(props: { report: WrittenReport; onOpen: () => void }) {
   )
 }
 
-/* The picker sits in a <summary> now, where a click would fold the column as
-   well as change the window. Nothing here handles that: the delegated guard in
-   `kanban/js/09-columns.js` already cancels the fold for any button, select,
-   input, label or link inside a column's own head, which is the same guard
-   Quick wins' sort toggle has always relied on. */
-/* Both are column configs for the Overview row's BoardView (SectionsView.tsx),
-   which draws the head, the fold and the body, rather than components of their own. */
-export function tasksFinishedColumn(props: ReportsColumnsProps): BoardColumnConfig {
-  const { windows, window: current, onWindow, range, completed, recent, trend } = props
-  return {
-      key: 'finished',
-      label: 'Tasks finished',
-      className: 'reportsview prose',
-      collapsible: false,
-      /* Two reference columns wide, exactly: two floors and the board's gap
-         between them, so it lines up with the pair beside it. It grows twice
-         as fast too. */
-      grow: 2,
-      minWidth: 'calc(var(--tenon-board-column-min) * 2 + var(--tenon-dimension-200))',
-      /* The head says how many, the same as every column on this row that
-         holds a countable thing — the three reports below it break that one
-         number down by bucket, by task and by week, and none of them is the
-         column's own figure. */
-      count: completed.total,
-      /* One line saying what is in the column, like the four reference
-         sections' hints. It replaced two paragraphs of the same grey type at
-         the top of the body — what counts as finished, and how much of the
-         window the archive covers — which said more about the data than the
-         column needed to say before showing it. */
-      description: 'Everything ticked off inside the window, by bucket, by task and by week.',
-      body: (
-        <>
-        <div className="repwindow">
-          <WindowPicker windows={windows} current={current} onPick={onWindow} />
-          <span className="repdates" id="repDates">{range}</span>
-        </div>
-        <div id="countedOut">
-          <CompletedByCategory {...completed} />
-          <RecentAccomplishments {...recent} />
-          <WeeklyTrend {...trend} />
-        </div>
-        </>
-      ),
-  }
+/* Tasks finished, a panel of Overview's row: the window picker first in its
+   body, then the counted reports, each a block of the panel under a hairline. */
+export function TasksFinishedPanel(props: ReportsColumnsProps & { className?: string }) {
+  const { windows, window: current, onWindow, range, completed, recent, trend, className } = props
+  return (
+    <SheetPanel
+      title="Tasks finished"
+      className={cn('reportsview prose', className)}
+      /* The head says how many, the same as every panel on this row that
+         holds a countable thing. The reports below break that one number down
+         by bucket, by week and by task. */
+      count={completed.total}
+      desc="Everything ticked off inside the window, by bucket, by task and by week."
+    >
+      <div className="repwindow">
+        <WindowPicker windows={windows} current={current} onPick={onWindow} />
+        <span className="repdates" id="repDates">{range}</span>
+      </div>
+      <div id="countedOut" className="flex flex-col xl:-mx-4 xl:grid xl:grid-cols-3">
+        <section data-slot="report-block" className="repblock"><CompletedByCategory {...completed} /></section>
+        <section data-slot="report-block" className="repblock"><WeeklyTrend {...trend} /></section>
+        <section data-slot="report-block" className="repblock"><RecentAccomplishments {...recent} /></section>
+      </div>
+    </SheetPanel>
+  )
 }
 
-export function writtenReportsColumn(props: ReportsColumnsProps): BoardColumnConfig {
+/* Written reports, the Reports page's one panel: a row a report. */
+export function WrittenReportsPanel(props: ReportsColumnsProps) {
   const { written, writtenError, onOpen } = props
 
   let body: ReactNode
   if (writtenError) {
     body = writtenError.kind === 'stale-helper'
       ? (
-        <Alert tone="error" title="The board helper needs restarting.">
+        <Alert variant="destructive"><AlertTitle>The board helper needs restarting.</AlertTitle><AlertDescription>
           It is running, but it is an older copy that does not know about reports yet.
-        </Alert>
+        </AlertDescription></Alert>
       )
-      : <Alert tone="error">Could not read the report list. {writtenError.detail}</Alert>
+      : <Alert variant="destructive"><AlertDescription>Could not read the report list. {writtenError.detail}</AlertDescription></Alert>
   } else if (written === null) {
     body = <div className="loading-state"><Spinner size="md" label="Loading" /></div>
   } else if (!written.length) {
@@ -185,20 +175,21 @@ export function writtenReportsColumn(props: ReportsColumnsProps): BoardColumnCon
     ))
   }
 
-  return {
-    key: 'written',
-    id: 'writtenCol',
-    label: 'Written reports',
-    className: 'reportsview written prose',
-    collapsible: false,
-    // An empty count rather than a 0 that would be wrong for a second.
-    count: written === null ? '' : written.length,
-    description: (
-      <>
-        What moved and what it means, rather than what was ticked. Ask Claude for one and it
-        lands in the <code>data/reports/</code> folder.
-      </>
-    ),
-    body: <div id="writtenOut">{body}</div>,
-  }
+  return (
+    <SheetPanel
+      id="writtenCol"
+      title="Written reports"
+      className="reportsview written prose"
+      // No count rather than a 0 that would be wrong for a second.
+      count={written === null ? '' : written.length}
+      desc={
+        <>
+          What moved and what it means, rather than what was ticked. Ask Claude for one and it
+          lands in the <code>data/reports/</code> folder.
+        </>
+      }
+    >
+      <div id="writtenOut" className="sheetrows">{body}</div>
+    </SheetPanel>
+  )
 }

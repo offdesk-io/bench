@@ -25,7 +25,7 @@ let undoTimer = null;
    older snapshot would not line up with anything on screen. */
 function resetUndo(){
   undoStack = [];
-  undoBaseline = state.doc ? serializeDoc(state.doc) : '';
+  undoBaseline = state.doc ? docText() : '';
   clearTimeout(undoTimer);
   undoTimer = null;
   updateUndoButton();
@@ -40,7 +40,7 @@ function noteUndo(){
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => {
     undoTimer = null;
-    undoBaseline = serializeDoc(state.doc);   // burst settled; this is the next step's floor
+    undoBaseline = docText();   // burst settled; this is the next step's floor
   }, UNDO_GAP_MS);
 }
 function updateUndoButton(){
@@ -54,7 +54,10 @@ function updateUndoButton(){
    Reload from disk already does. Fresh ids mean the drawer can't stay open on
    whatever was showing, same as any other reparse. */
 function undo(){
-  if (state.locked || !undoStack.length) return;
+  if (state.locked) return;
+  // A draft is settled first, so a titled one is the step this takes back.
+  if (state.draft) closeDrawer();
+  if (!undoStack.length) return;
   clearTimeout(undoTimer);
   undoTimer = null;
   const text = undoStack.pop();

@@ -1,0 +1,214 @@
+/* Overview, Reports and Projects drawn in the language of Binder's Overview
+ * (pages/HomePage.tsx and the rules for its sheet in theme-offdesk.css):
+ * one sheet holding a row of figures and a row of panels. In the OFFDESK
+ * theme the sheet is one surface and its rows and panels are split by
+ * hairlines, with no gap and no edge of their own, the way the board's columns
+ * share theirs. The cards in a panel are its rows. In light, dark and 1984 the
+ * same markup is Binder's plain look: separate panels, a gap between them.
+ *
+ * The markup is kanban/ui/SectionsView.tsx, components/sheet-panel.tsx,
+ * OverviewBodies.tsx, ReportsColumns.tsx, ReportsBlocks.tsx, ProjectsView.tsx
+ * and ChainBody.tsx. The first block is in the components layer and uses only
+ * the plain shadcn variables, so every theme takes it; it outranks board.css,
+ * which is in `legacy`, wherever both set something. board.css's `!important`
+ * margins on the reference headings and notes (.refgroup, .refheld, .refmore)
+ * still win, since an important rule in a lower layer beats one in a higher.
+ * The OFFDESK and 1984 blocks after it are in no layer, as in Binder.
+ *
+ * Column marker: none. A reference card's bucket is named above its title, as
+ * the board's cards name it (the eyebrow slot, with the dot in board-looks.css). The Matrix's chain tickets and the project
+ * drawer's task rows do the same.
+ */
+
+@layer components {
+  /* ---- The sheet ---- */
+
+  .ovsheet, .rvsheet, .pvsheet { @apply min-w-0; }
+  .listnote { @apply mx-0.5 mt-3 text-xs text-muted-foreground; }
+
+  /* A panel's head controls: Quick wins' sort toggle is Binder's ghost Button at size xs. */
+  [data-slot="panel-action"] .sortbtn {
+    @apply inline-flex h-6 items-center rounded-2xl border border-transparent bg-transparent px-2 text-xs font-medium whitespace-nowrap text-muted-foreground opacity-100 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30;
+  }
+  [data-slot="panel-action"] .sortbtn.on { @apply text-foreground; }
+
+  /* ---- Reference cards: Binder's ItemCard, a tick box before the title ---- */
+
+  .ovsheet .ref { @apply m-0 border-0; }
+  .ovsheet .reftitle { @apply text-left text-sm leading-snug font-medium text-foreground hover:text-foreground hover:underline; }
+  .ovsheet .refwhere { @apply m-0; }
+  .ovsheet .ref .meta { @apply m-0; }
+  /* A suggestion is the drawer's (drawer-looks.css): a dashed line, for
+     something not yet sent. Cut short, its label may take two lines in a
+     narrow panel, so it gets the room for them. */
+  .ovsheet .ref .msg { @apply mt-1 mr-0 mb-0 ml-0 rounded-md border border-dashed border-border bg-card py-2.5 pr-10 pl-3 text-card-foreground; }
+  .ovsheet .ref .msg:not(.agenda):hover { @apply border-muted-foreground/40 bg-muted; }
+  .ovsheet .ref .msg.capped { @apply pb-9; }
+  .ovsheet .ref .msg.capped::after {
+    @apply h-auto px-3 pt-4 pb-1.5 text-center text-xs leading-tight font-medium whitespace-normal text-muted-foreground;
+    /* Solid under the label: in a narrow panel and a wide face (1984's) the label takes three lines, and the card's clipped text ran on behind it. */
+    background: linear-gradient(to bottom, transparent, var(--card) 14px);
+  }
+  .ovsheet .ref .msg.capped:not(.agenda):hover::after { background: linear-gradient(to bottom, transparent, var(--muted) 14px); }
+  .ovsheet .ref .tenon-card__dismiss {
+    @apply -ml-2 inline-flex h-6 items-center rounded-2xl border-0 bg-transparent px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30;
+  }
+  .ovsheet .refgroup { @apply text-muted-foreground; }
+  .ovsheet .reflink { @apply rounded-2xl border-border bg-transparent text-foreground hover:bg-muted; }
+
+  /* ---- Tasks finished: the window, then a block a report ---- */
+
+  .ovsheet .repwindow { @apply m-0 flex flex-wrap items-center gap-x-3 gap-y-2 pb-3 text-xs; }
+  .ovsheet .repwindow .repdates { @apply text-muted-foreground tabular-nums; }
+  .repblock { @apply -mx-4 border-t border-border px-4 py-4; }
+  .repblock:last-child { @apply pb-0; }
+  .repblock h2, .repblock .trendhead h2 { @apply m-0 mb-2 text-sm font-medium tracking-normal text-foreground; }
+  .repblock .trendhead { @apply mb-2; }
+  .repblock .trendhead h2 { @apply mb-0; }
+  .repblock .help.listlead { @apply m-0 mb-3 text-xs text-muted-foreground; }
+  .repblock .bar { @apply rounded-none bg-muted; }
+  .repblock .bar span { @apply rounded-none; }
+  .repblock .note { @apply text-xs text-muted-foreground; }
+
+  /* The window picker and Line or bars: Binder's segmented control, the tabs look,
+     on the `.tabs.small` the suites pin. */
+  .tabs.small[data-slot="segmented-control"] {
+    @apply inline-flex min-h-7 w-fit max-w-full flex-wrap items-center gap-0 rounded-2xl bg-muted p-[3px] text-muted-foreground;
+  }
+  .tabs.small[data-slot="segmented-control"] > .tab {
+    @apply inline-flex min-h-6 items-center justify-center rounded-2xl border border-transparent bg-transparent px-2.5 py-0 text-xs font-medium whitespace-nowrap text-foreground/65 shadow-none transition-all outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-muted-foreground;
+  }
+  .tabs.small[data-slot="segmented-control"] > .tab[data-state="checked"] {
+    @apply bg-background text-foreground shadow-sm dark:border-input dark:bg-input/30 dark:text-foreground;
+  }
+
+  /* The pace chart's key: Binder's ToggleChip, filled while its bucket shows. */
+  .repblock .tkey {
+    @apply inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-2xl border border-border bg-background px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 dark:bg-transparent;
+  }
+  .repblock .tkey[aria-pressed="true"] { @apply border-transparent bg-secondary text-foreground hover:bg-secondary; }
+  .repblock .trendgrid, .repblock .trendbase { stroke: var(--border); }
+
+  /* Tasks finished has a row to itself on a wide screen: By bucket, Weekly pace and Recent accomplishments
+     side by side, a hairline between them instead of the one above each. The grid itself is
+     #countedOut's classes (ReportsColumns.tsx), which a rule here would not outrank. */
+  /* By bucket in a third of the sheet: the name gives way so the figures stay inside the block's padding. */
+  .ovsheet .reportsview .bkname { flex: 0 1 7em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ovsheet #countedOut > .repblock { @apply xl:mx-0 xl:border-l xl:pb-0 xl:first:border-l-0; }
+
+  /* ---- Rows: written reports and project folders ---- */
+
+  .sheetrows { @apply flex flex-col; }
+  .sheetrows > .repitem {
+    @apply -mx-4 m-0 flex flex-col gap-1 rounded-none border-0 border-t border-border bg-transparent px-4 py-3 shadow-none;
+  }
+  .sheetrows > .repitem:first-child { @apply border-t-0; }
+  .sheetrows > .repitem:hover { @apply bg-muted/50; }
+  .sheetrows .rephead { @apply flex w-full items-baseline justify-between gap-3 border-0 bg-transparent p-0 text-left; }
+  .sheetrows .reptitle { @apply min-w-0 text-sm font-medium text-foreground; }
+  .sheetrows .repdate { @apply flex-none text-xs text-muted-foreground tabular-nums; }
+  .sheetrows .repmeta, .sheetrows .pcpath { @apply text-xs text-muted-foreground; }
+  .sheetrows .repsum, .sheetrows .projcardblurb { @apply m-0 text-sm text-foreground/80; }
+  .projsort { @apply flex items-center gap-1.5 text-xs font-normal text-muted-foreground; }
+
+  /* ---- The dependency chain on the Matrix: each ticket an ItemCard ----
+     Under .mview, so the drawer's blockers, which share .chaincard, keep theirs. */
+
+  .mview .chainitem { @apply mb-4; }
+  .mview .chainitem:last-child { @apply mb-0; }
+  /* The variants' fill and ring are classes on the ticket (ChainBody.tsx), since a class there outranks this layer. */
+  .mview .chaincard.target { outline: 1px dashed var(--muted-foreground); outline-offset: -1px; cursor: pointer; }
+  .mview .chaintitle { @apply text-sm text-foreground; }
+  .mview .chainwhere { @apply m-0; }
+  .mview .chainarrow { @apply text-muted-foreground; }
+  .mview .chainholds { @apply text-xs text-warning-text; }
+
+  /* ---- The project drawer: a folder's tasks as rows ---- */
+
+  #drawer.projectview .projlist { @apply flex flex-col gap-0 border-y border-border; }
+  #drawer.projectview .projrow {
+    @apply flex w-full flex-col items-start gap-1 rounded-none border-0 border-b border-border bg-transparent px-0 py-2.5 text-left hover:bg-muted/50;
+  }
+  #drawer.projectview .projrow:last-child { @apply border-b-0; }
+  #drawer.projectview .projrow .pt { @apply text-sm font-medium text-foreground; }
+  #drawer.projectview .projrow .pw { @apply items-baseline gap-1.5 text-xs text-muted-foreground; }
+  #drawer.projectview .projrow .pw .bucket { @apply flex-none text-[var(--card-accent)]; }
+  #drawer.projectview .projfiles { @apply rounded-none border border-border bg-card; }
+}
+
+/* A project is not a task, so its drawer has no Delete. board.css says so in
+   the legacy layer, where the button's own display class outranks it. */
+#drawer.projectview #del { display: none; }
+/* A draft is not a task yet, so there is nothing to delete. board.css says the same, but the button's own
+   display (.btn, in the components layer) outranks it. */
+#drawer.drafting #del { display: none; }
+
+/* ---- OFFDESK: one sheet, split by hairlines (Binder's theme-offdesk.css) ---- */
+
+.theme-offdesk [data-sheet] { background-color: var(--card); box-shadow: 0 0 0 1px var(--border); }
+.theme-offdesk [data-sheet] :is([data-slot="panel"], [data-slot="stat"]) { border-radius: 0; box-shadow: none; }
+.theme-offdesk [data-sheet-row] { gap: 1px; align-items: stretch; background-color: var(--border); }
+.theme-offdesk [data-sheet-row] > * { background-color: var(--card); }
+.theme-offdesk [data-sheet-stack] { gap: 0; }
+.theme-offdesk [data-sheet-stack] > * + * { border-top: 1px solid var(--border); }
+
+/* A figure's label, a panel's count and the window's dates in the mono type the board's column heads use. */
+.theme-offdesk [data-sheet] :is([data-slot="panel-count"], .repdates, .repdate) {
+    font-family: var(--mono-font);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+}
+.theme-offdesk [data-sheet] [data-slot="panel-count"] { background: none; padding: 0; color: var(--muted-foreground); }
+
+/* A card inside a panel is a row of it, edge to edge, a hairline above every one after the first. */
+.theme-offdesk [data-sheet] [data-slot="item-card"] { border-radius: 0; box-shadow: none; background-color: transparent; }
+.theme-offdesk [data-sheet] .refcol [data-slot="panel-content"] { gap: 0; }
+.theme-offdesk [data-sheet] [data-slot="panel-content"] > [data-slot="item-card"] { margin-inline: -16px; padding: 12px 16px; }
+.theme-offdesk [data-sheet] [data-slot="panel-content"] > [data-slot="item-card"] ~ [data-slot="item-card"] {
+    border-top: 1px solid var(--border);
+}
+.theme-offdesk [data-sheet] [data-slot="board-empty"] { border: 0; justify-content: flex-start; padding-inline: 0; }
+
+/* Segmented controls: the chosen option fills its cell, the rest have no fill, as Binder's. */
+.theme-offdesk .tabs.small[data-slot="segmented-control"] {
+    background-color: var(--card);
+    border: 1px solid var(--field-line);
+    border-radius: 0;
+    padding: 0;
+}
+.theme-offdesk .tabs.small[data-slot="segmented-control"] > .tab {
+    border: 0;
+    border-radius: 0;
+    padding-inline: 10px;
+    box-shadow: none;
+    color: var(--foreground);
+    font-family: var(--mono-font);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+/* A label holding a figure keeps its case: "7d". */
+.theme-offdesk .tabs.small[data-slot="segmented-control"] > .tab[data-window]:not([data-window="week"], [data-window="all"]) {
+    text-transform: none;
+}
+.theme-offdesk .tabs.small[data-slot="segmented-control"] > .tab[data-state="checked"] {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+.theme-offdesk .tabs.small[data-slot="segmented-control"] > .tab:focus-visible { outline-offset: -2px; }
+
+/* The chips and fields in the sheet are square, as the theme's are. */
+.theme-offdesk [data-sheet] :is(.tkey, .sortbtn, .tenon-card__dismiss, .reflink, #projectSort) { border-radius: 0; }
+.theme-offdesk #drawer.projectview .projfiles { border-color: var(--field-line); }
+
+/* The chain's tickets on the Matrix take the board's card edge. */
+.theme-offdesk .mview .chaincard { border-radius: 0; box-shadow: 0 0 0 1px var(--border); }
+.theme-offdesk .mview .chaincard[data-open]:hover { box-shadow: 0 0 0 1px var(--muted-foreground); }
+.theme-offdesk .mview .chaincard.target { box-shadow: none; }
+
+/* ---- 1984: black on black, so each surface is held by a solid line (Binder's theme-1984.css) ---- */
+
+:where(.theme-1984) :is([data-sheet] [data-slot="panel"], [data-sheet] [data-slot="stat"], .ovsheet [data-slot="item-card"], .mview .chaincard) {
+    box-shadow: 0 0 0 1px var(--edge);
+}

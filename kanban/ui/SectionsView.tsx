@@ -1,4 +1,4 @@
-/* Overview, Reports, Matrix and Timeline — the three views `renderSections()` in
+/* Overview, Reports, Matrix and Timeline — the views `renderSections()` in
  * `kanban/js/18-timeline.js` composes, as components. `refSection()`'s job —
  * wrapping a section in the same `Column` every board column already is —
  * moves here; `$('#lists').innerHTML = '<div class="lists ...">' + html +
@@ -17,10 +17,12 @@
  * make one.
  */
 import type { ReactNode } from 'react'
-import { BoardView, Column } from '@tiagopedras/tenon'
-import type { BoardColumnConfig } from '@tiagopedras/tenon'
+import { Column } from '@tiagopedras/tenon'
+import { cn } from '@/lib/utils'
+import { Stat } from '@tiagopedras/tenon-v1/react'
+import { SheetPanel } from '@/components/sheet-panel'
 import {
-  tasksFinishedColumn, writtenReportsColumn, type ReportsColumnsProps,
+  TasksFinishedPanel, WrittenReportsPanel, type ReportsColumnsProps,
 } from './ReportsColumns'
 
 /* A body a section builder already rendered — `{ html, n, filters, sort }`
@@ -87,66 +89,107 @@ export interface OverviewViewProps {
   bigRocks: SectionBody
   thisWeek: SectionBody
   quickWins: SectionBody
-  /** The counted Tasks finished column, leading the row. null before a document
+  /** The counted Tasks finished column, last in the row. null before a document
    *  is loaded: there is nothing to count yet. */
   reports: ReportsColumnsProps | null
+  /** The four figures over the panels: what no panel counts. */
+  figures: OverviewFigures
 }
 
-/* Overview's row and the Reports page are one `BoardView` each, drawn locked
-   and in `fill` layout: nothing on them is dragged, and the columns share the
-   window's width by their `grow`, stop at their floors and scroll sideways
-   under them, a column to a screen below 768px. The board is given no items,
-   since every column brings its own body. */
-const noItems: never[] = []
-const noKey = () => ''
-const noMove = () => false
-
-/* A reference section as a column of the row: the same title and hint every
-   one has always had, and the body, count, sort and open state the section
-   builder returned. */
-function refColumn(key: string, label: string, description: ReactNode, body: SectionBody): BoardColumnConfig {
-  return {
-    key,
-    label,
-    description,
-    count: body.count != null ? body.count : null,
-    sort: body.sort ?? (body.sortHTML ? <span dangerouslySetInnerHTML={{ __html: body.sortHTML }} /> : null),
-    filters: body.filters ?? (body.filtersHTML ? <span dangerouslySetInnerHTML={{ __html: body.filtersHTML }} /> : null),
-    className: 'refcol prose',
-    collapsible: false,
-    body: body.body ?? <span dangerouslySetInnerHTML={{ __html: body.bodyHTML ?? '' }} />,
-  }
+/* What the figures say, counted by overviewFigures() in 18-timeline.js over the
+   open top-level tasks of the buckets on show. */
+export interface OverviewFigures {
+  late: number
+  soon: number
+  waiting: number
+  doing: number
 }
 
-function FillRow({ columns }: { columns: BoardColumnConfig[] }) {
+/* Overview is one sheet, as Binder's Overview is (pages/HomePage.tsx there):
+   a row of figures, then one row of panels. In the OFFDESK theme the sheet is
+   a single surface and its rows split it with hairlines, so nothing in it has
+   a gap or an edge of its own (data-sheet, data-sheet-row and data-sheet-stack,
+   theme/overview-looks.css). In light, dark and 1984 the same markup is
+   Binder's separate panels with a gap between them.
+
+   The figures come first, and each says something no panel under it does:
+   what is late, what falls due in the next seven days, what waits on someone
+   or on another task, and what is in Doing. They are plain, since Bench has no
+   board filter for any of them to open.
+
+   This week leads the first row, two tracks of four at desktop width, then
+   Quick wins and Big rocks a track each: what to do now. Tasks finished has the
+   row under it to itself, its three reports side by side: what got done.
+   Narrower, This week takes the whole width and the two sit under it, and the
+   reports stack; on a phone every panel is the width of the screen, one under
+   another, in the same order. */
+
+/* A reference section as a panel of the row: the same title and hint every
+   one has always had, and the body, count and sort the section builder
+   returned. */
+function RefPanel(props: { title: string, desc: ReactNode, body: SectionBody, className?: string }) {
+  const { title, desc, body, className } = props
+  const sort = body.sort ?? (body.sortHTML ? <span dangerouslySetInnerHTML={{ __html: body.sortHTML }} /> : null)
+  const filters = body.filters ?? (body.filtersHTML ? <span dangerouslySetInnerHTML={{ __html: body.filtersHTML }} /> : null)
   return (
-    <BoardView
-      layout="fill"
-      locked
-      columnTitleAs="h3"
-      columns={columns}
-      items={noItems}
-      getKey={noKey}
-      getColumn={noKey}
-      onMove={noMove}
-    />
+    <SheetPanel
+      title={title}
+      desc={desc}
+      count={body.count != null ? body.count : null}
+      actions={(sort || filters) ? <>{sort}{filters}</> : null}
+      className={cn('refcol prose', className)}
+    >
+      {body.body ?? <span dangerouslySetInnerHTML={{ __html: body.bodyHTML ?? '' }} />}
+    </SheetPanel>
   )
 }
 
 export function OverviewView(props: OverviewViewProps) {
-  const { bigRocks, thisWeek, quickWins, reports } = props
-  /* What got done is the thing to read before picking up anything else, so it
-     leads, and the row runs backwards through the week from there. */
-  const columns: BoardColumnConfig[] = []
-  if (reports) columns.push(tasksFinishedColumn(reports))
-  columns.push(
-    refColumn('big-rocks', 'Big rocks', 'High impact, L effort. Needs protected time.', bigRocks),
-    refColumn('this-week', 'This week', <>Everything tagged <code>week</code>, soonest first.</>, thisWeek),
-    refColumn('quick-wins', 'Quick wins', <>Yours to do: meeting agendas, <code>effort:S</code> and written messages.</>, quickWins),
-  )
+  const { bigRocks, thisWeek, quickWins, reports, figures } = props
+  const weekEmpty = !thisWeek.count
+  const quickEmpty = !quickWins.count
+  const rocksEmpty = !bigRocks.count
+  /* A panel with nothing in it gives up its track: the rest share the row, and a lone
+     line says what is missing, so a row is never held open by a tall blank panel. */
+  const shown = [!weekEmpty, !quickEmpty, !rocksEmpty].filter(Boolean).length
+  const cols = shown === 3 ? 'md:grid-cols-3 xl:grid-cols-4' : shown === 2 ? 'md:grid-cols-2' : ''
+  const span = shown === 3 ? 'md:col-span-3 xl:col-span-2' : undefined
   return (
     <>
-      <FillRow columns={columns} />
+      <div data-slot="overview" data-sheet="" data-sheet-stack="" className="ovsheet flex flex-col gap-4">
+        <section data-sheet-row="" aria-label="Figures" className="ovstats grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat eyebrow="Late" value={figures.late} tone={figures.late ? 'error' : 'default'} caption="Past their due date" />
+          <Stat eyebrow="Due in 7 days" value={figures.soon} caption="Today up to a week out" />
+          <Stat eyebrow="Waiting" value={figures.waiting} caption="On someone or on another task" />
+          <Stat eyebrow="Doing now" value={figures.doing} caption="In the Doing column" />
+        </section>
+        <div data-slot="sheet-row" data-sheet-row="" data-week={weekEmpty ? 'empty' : undefined} data-panels={shown}
+             className={cn('ovrow tenon-board grid gap-3', cols)}>
+          {shown === 0 ? (
+            <p data-slot="week-note" className="weeknote m-0 px-4 py-2 text-xs text-muted-foreground">
+              Nothing due this week, no quick wins and no big rocks.
+            </p>
+          ) : weekEmpty ? (
+            <p data-slot="week-note" className={cn('weeknote m-0 px-4 py-2 text-xs text-muted-foreground', shown === 2 && 'md:col-span-2')}>
+              Nothing due this week. Tag a task <code>week</code> to put it here.
+            </p>
+          ) : null}
+          {weekEmpty ? null : (
+            <RefPanel title="This week" desc={<>Everything tagged <code>week</code>, soonest first.</>} body={thisWeek} className={span} />
+          )}
+          {quickEmpty ? null : (
+            <RefPanel title="Quick wins" desc={<>Yours to do: meeting agendas, <code>effort:S</code> and written messages.</>} body={quickWins} />
+          )}
+          {rocksEmpty ? null : (
+            <RefPanel title="Big rocks" desc="High impact, L effort. Needs protected time." body={bigRocks} />
+          )}
+        </div>
+        {reports ? (
+          <div data-slot="sheet-row" data-sheet-row="" className="ovrow ovrow--finished tenon-board grid gap-3">
+            <TasksFinishedPanel {...reports} />
+          </div>
+        ) : null}
+      </div>
       <ListNote />
     </>
   )
@@ -159,10 +202,14 @@ export interface ReportsViewProps {
   reports: ReportsColumnsProps | null
 }
 
-/* Written reports alone: a reading width and no more, 420px to 600px. */
+/* Written reports alone, one panel at a reading width. */
 export function ReportsView({ reports }: ReportsViewProps) {
   if (!reports) return null
-  return <FillRow columns={[{ ...writtenReportsColumn(reports), minWidth: '420px' }]} />
+  return (
+    <div data-slot="reports" data-sheet="" className="rvsheet max-w-[600px]">
+      <WrittenReportsPanel {...reports} />
+    </div>
+  )
 }
 
 /* ---- Matrix ---- */

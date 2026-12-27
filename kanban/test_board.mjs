@@ -38,7 +38,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-board-test-profile'}`, '--window-size=1500,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -218,6 +218,16 @@ check('the line and the fade are gone afterwards', await evalJS(`
 `))
 check('and the tab knows it has something to save', await evalJS(`state.dirty === true`))
 
+/* A quick drop lands on whatever is under the pointer when the button goes up, which the line may just have moved:
+   the browser takes it only if that element's dragenter was cancelled. */
+check('a drag entering a card, a gap or the column is accepted, so a quick drop is not refused', await evalJS(`(() => {
+  const col = document.querySelector('#board .tenon-column[data-tier="To do"]');
+  const targets = [col.querySelector('.tenon-card'), col.querySelector('.tenon-column__body'), col];
+  return targets.every(el => el.dispatchEvent(new DragEvent('dragenter', {
+    bubbles: true, cancelable: true, dataTransfer: window.__dt || (window.__dt = new DataTransfer())
+  })) === false);
+})()`))
+
 /* Into another column. */
 await evalJS(`(() => {
   __drag('dragstart', document.querySelector('#board .tenon-card[data-id="bd0004"]'), 0);
@@ -238,6 +248,31 @@ check('both counts follow', await evalJS(`
     document.querySelector('#board .tenon-column[data-tier="' + n + '"] .tenon-column__count').textContent).join('/')
 `) === '4/0')
 
+/* A card in the air shows a ghost as tall as itself where it will land, and in an
+   empty column the ghost takes the place of "Nothing here". */
+await evalJS(`(() => {
+  __drag('dragstart', document.querySelector('#board .tenon-card[data-id="bd0001"]'), 0);
+  const body = document.querySelector('#board .tenon-column[data-tier="Doing"] .tenon-column__body');
+  __drag('dragover', body, body.getBoundingClientRect().top + 10);
+})()`)
+await wait(150)
+check('over an empty column the ghost is there and the words are not', await evalJS(`(() => {
+  const body = document.querySelector('#board .tenon-column[data-tier="Doing"] .tenon-column__body');
+  return body.querySelectorAll('.tenon-dropline').length === 1 && !body.querySelector('[data-slot="board-empty"]');
+})()`))
+check('while a card is in the air the Ask Julia button lets the drag through', await evalJS(`document.body.classList.contains('card-dragging')`))
+check('and the ghost is as tall as the card in the air', await evalJS(`(() => {
+  const g = document.querySelector('#board .tenon-column[data-tier="Doing"] .tenon-dropline').getBoundingClientRect().height;
+  const c = document.querySelector('#board .tenon-card[data-id="bd0001"]').getBoundingClientRect().height;
+  return Math.abs(g - c) < 1.5;
+})()`), await evalJS(`document.querySelector('#board .tenon-dropline').getBoundingClientRect().height + ' vs ' + document.querySelector('#board .tenon-card[data-id="bd0001"]').getBoundingClientRect().height`))
+await evalJS(`__drag('dragend', document.querySelector('#board .tenon-card[data-id="bd0001"]'), 0)`)
+await wait(100)
+check('and once it is let go the button takes presses again', await evalJS(`!document.body.classList.contains('card-dragging')`))
+check('letting go elsewhere leaves the words back and no ghost', await evalJS(`
+  !document.querySelector('#board .tenon-dropline') && !!document.querySelector('#board .tenon-column[data-tier="Doing"] [data-slot="board-empty"]')
+`))
+
 /* Done is the tick, not a section. */
 await evalJS(`(() => {
   __drag('dragstart', document.querySelector('#board .tenon-card[data-id="bd0002"]'), 0);
@@ -253,6 +288,18 @@ check('a card dropped on Done is ticked', await evalJS(`
 check('and it now sits under the bucket\'s Done heading, at the top', await evalJS(`__order('Done')`) === 'Beta', await evalJS(`__order('Done')`))
 check('Done is the first heading in the bucket', await evalJS(`state.doc.buckets[0].tiers[0].name`) === 'Done')
 check('and it left the heading it was ticked under', await evalJS(`__order('To do')`) === 'Gamma,Alpha,Delta', await evalJS(`__order('To do')`))
+/* A card dropped on Done always lands at the top, so the line shows the top however low it is held. */
+await evalJS(`(() => {
+  __drag('dragstart', document.querySelector('#board .tenon-card[data-id="bd0003"]'), 0);
+  const beta = document.querySelector('#board .tenon-column[data-tier="Done"] .tenon-card[data-id="bd0002"]');
+  __drag('dragover', beta, beta.getBoundingClientRect().bottom - 2);
+})()`)
+await wait(100)
+check('over the bottom of Done, the line is still above its first card, where the drop will land', await evalJS(`
+  document.querySelector('#board .tenon-column[data-tier="Done"] .tenon-column__body').firstElementChild.className
+`) === 'tenon-dropline' && await evalJS(`document.querySelectorAll('#board .tenon-dropline').length`) === 1)
+await evalJS(`__drag('dragend', document.querySelector('#board .tenon-card[data-id="bd0003"]'), 0)`)
+await wait(100)
 check('unticking a card in Done sends it to the top of To do', await evalJS(`(() => {
   setDone(locate('bd0002').task, false);
   return __order('To do') + ' / done=' + __order('Done');
@@ -310,10 +357,24 @@ await wait(100)
 
 /* ---- adding, and the pencil ---- */
 
-await evalJS(`document.querySelector('#board .tenon-column[data-tier="To do"] .addbtn').click()`)
+check('every column that can be added to ends in an Add task button named for it, with no dashed box', await evalJS(`(() => {
+  const cols = [...document.querySelectorAll('#board .tenon-column')].filter(c => !c.className.includes('donecol') && c.dataset.tier !== 'Cancelled')
+  return cols.length >= 3 && cols.every(c => {
+    const b = c.querySelector('[data-slot=board-column-footer] [data-slot=column-add].addbtn')
+    const cs = b && getComputedStyle(b)
+    return !!b && b.textContent.trim() === 'Add task' && b.getAttribute('aria-label') === 'Add task to ' + c.querySelector('.tenon-column__title').textContent.trim() &&
+      cs.borderTopStyle !== 'dashed' && cs.borderTopColor === 'rgba(0, 0, 0, 0)' && b.matches('[data-slot=column-add]')
+  })
+})()`), await evalJS(`JSON.stringify([...document.querySelectorAll('#board .tenon-column')].map(c => { const b = c.querySelector('[data-slot=column-add]'); return [c.dataset.tier, b && b.getAttribute('aria-label'), b && getComputedStyle(b).borderTopStyle] }))`))
+await evalJS(`window.__beforeAdd = document.querySelectorAll('#board .tenon-column[data-tier="To do"] .tenon-card').length;
+  document.querySelector('#board .tenon-column[data-tier="To do"] .addbtn').click()`)
 await wait(150)
-check('+ Add task puts a new card in that column', await evalJS(`__titles('To do')`).then(t => t.includes('New task')))
+check('+ Add task opens the drawer and puts no card in the column yet', await evalJS(`$('#drawer').classList.contains('open') && !!state.draft &&
+  document.querySelectorAll('#board .tenon-column[data-tier="To do"] .tenon-card').length === window.__beforeAdd`))
+check('its Title has focus', await evalJS(`document.activeElement && document.activeElement.id === 'f-title'`))
 await evalJS(`closeDrawer()`)
+await wait(100)
+check('closing the form hands focus back to that column\'s Add button', await evalJS(`document.activeElement && document.activeElement.dataset.add === 'To do'`))
 check('the head carries a pencil for the tier editor', await evalJS(`
   !!document.querySelector('#board .tenon-column[data-tier="To do"] .coledit[data-editcol="To do"]')
 `))
@@ -351,6 +412,9 @@ await evalJS(`state.locked = false; renderBoard()`)
    fixture (Alpha/Beta/Gamma/Delta) actually varies: a progress bar, a bare
    card and a delegated chip, the last one now carrying Plan agent's own
    avatar (agentAvatarHTML()/avatarSvg(), core/avatar.js — 26 Sep 2026).
+   Taken again on 23 Dec 2026, when the card became Binder's ItemCard and its
+   chips Binder's tone badges (TaskCard.tsx): the same parts in the same
+   order, under new class lists.
    Beta is left out here — its due chip's "Nd late"
    note is relative to today, so pinning its full markup would go stale on a
    clock rather than on a real change; its own structural check ("a due date
@@ -362,9 +426,9 @@ await evalJS(`(() => {
 })()`)
 await wait(200)
 const CARD_PARITY = {
-  bd0001: '<article class="tenon-card tenon-card--flat tenon-card--accent tenon-card--draggable todo" draggable="true" tabindex="0" role="button" data-id="bd0001" style="--tenon-card-accent:var(--tenon-chart-1)"><div class="tenon-card__head"><div class="tenon-card__title">Alpha</div></div><div class="tenon-card__tags"><span class="tenon-tag tenon-tag--neutral" title="high impact">\u{1f525}</span><span class="tenon-tag tenon-tag--neutral">S</span></div><div class="tenon-card__body"><div class="prog"><span>1/2 steps</span><span class="bar"><i style="width:50%"></i></span></div></div></article>',
-  bd0003: '<article class="tenon-card tenon-card--flat tenon-card--accent tenon-card--draggable todo" draggable="true" tabindex="0" role="button" data-id="bd0003" style="--tenon-card-accent:var(--tenon-chart-1)"><div class="tenon-card__head"><div class="tenon-card__title">Gamma</div></div><div class="tenon-card__tags"><span class="tenon-tag tenon-tag--neutral" title="med impact">\u{1f324}️</span><span class="tenon-tag tenon-tag--neutral">M</span></div></article>',
-  bd0004: '<article class="tenon-card tenon-card--flat tenon-card--accent tenon-card--draggable todo" draggable="true" tabindex="0" role="button" data-id="bd0004" style="--tenon-card-accent:var(--tenon-chart-1)"><div class="tenon-card__head"><div class="tenon-card__title">Delta</div></div><div class="tenon-card__tags"><span class="tenon-tag tenon-tag--neutral" title="high impact">\u{1f525}</span><span class="tenon-tag tenon-tag--neutral">S</span><span class="tenon-tag tenon-tag--accent" title="Delegated to Plan agent"><span class="avatar" role="img" aria-label="Delegated to Plan agent"><svg viewBox="0 0 128 128" width="16" height="16" aria-hidden="true" focusable="false"><path d="M0 8C0 3.58172 3.58172 0 8 0H120C124.418 0 128 3.58172 128 8V120C128 124.418 124.418 128 120 128H8C3.58172 128 0 124.418 0 120V8Z" fill="white"></path><path d="M64 18.1194L107.749 49.822L91.0381 101.118H36.9619L20.2514 49.822L64 18.1194Z" fill="#F0B355"></path></svg></span></span></div></article>',
+  bd0001: '<article data-slot="item-card" class="tenon-card relative flex flex-col gap-1.5 rounded-md bg-card p-3 text-xs text-card-foreground shadow-sm ring-1 ring-foreground/5 outline-none focus-visible:ring-3 focus-visible:ring-ring/30 dark:ring-foreground/10 transition-shadow hover:ring-foreground/15 cursor-grab active:cursor-grabbing data-dragging:opacity-40 todo" draggable="true" tabindex="0" role="button" data-id="bd0001" style="--card-accent: var(--tenon-chart-1);"><div data-slot="item-card-head" class="tenon-card__head flex min-w-0 items-baseline gap-2"><div data-slot="item-card-title" class="tenon-card__title m-0 min-w-0 text-[13px] leading-[1.3] font-medium"><span class="tenon-markdown mdinline">Alpha</span></div></div><div data-slot="item-card-tags" class="tenon-card__tags flex flex-wrap items-center gap-1.5"><span data-slot="badge" data-variant="neutral" class="group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-2xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-3! [a]:hover:bg-secondary/80 bg-secondary text-secondary-foreground tenon-tag tenon-tag--neutral" title="high impact">\u{1f525}</span><span data-slot="badge" data-variant="neutral" class="group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-2xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-3! [a]:hover:bg-secondary/80 bg-secondary text-secondary-foreground tenon-tag tenon-tag--neutral">S</span></div><div data-slot="item-card-meta" class="tenon-card__body flex flex-col gap-1 text-xs text-muted-foreground"><div class="prog mt-0 flex items-center gap-1.5"><span>1/2 steps</span><span class="bar h-[3px] flex-1 overflow-hidden bg-border"><i class="block h-full bg-success-border" style="width: 50%;"></i></span></div></div></article>',
+  bd0003: '<article data-slot="item-card" class="tenon-card relative flex flex-col gap-1.5 rounded-md bg-card p-3 text-xs text-card-foreground shadow-sm ring-1 ring-foreground/5 outline-none focus-visible:ring-3 focus-visible:ring-ring/30 dark:ring-foreground/10 transition-shadow hover:ring-foreground/15 cursor-grab active:cursor-grabbing data-dragging:opacity-40 todo" draggable="true" tabindex="0" role="button" data-id="bd0003" style="--card-accent: var(--tenon-chart-1);"><div data-slot="item-card-head" class="tenon-card__head flex min-w-0 items-baseline gap-2"><div data-slot="item-card-title" class="tenon-card__title m-0 min-w-0 text-[13px] leading-[1.3] font-medium"><span class="tenon-markdown mdinline">Gamma</span></div></div><div data-slot="item-card-tags" class="tenon-card__tags flex flex-wrap items-center gap-1.5"><span data-slot="badge" data-variant="neutral" class="group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-2xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-3! [a]:hover:bg-secondary/80 bg-secondary text-secondary-foreground tenon-tag tenon-tag--neutral" title="med impact">\u{1f324}\u{fe0f}</span><span data-slot="badge" data-variant="neutral" class="group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-2xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-3! [a]:hover:bg-secondary/80 bg-secondary text-secondary-foreground tenon-tag tenon-tag--neutral">M</span></div></article>',
+  bd0004: '<article data-slot="item-card" class="tenon-card relative flex flex-col gap-1.5 rounded-md bg-card p-3 text-xs text-card-foreground shadow-sm ring-1 ring-foreground/5 outline-none focus-visible:ring-3 focus-visible:ring-ring/30 dark:ring-foreground/10 transition-shadow hover:ring-foreground/15 cursor-grab active:cursor-grabbing data-dragging:opacity-40 todo" draggable="true" tabindex="0" role="button" data-id="bd0004" style="--card-accent: var(--tenon-chart-1);"><div data-slot="item-card-head" class="tenon-card__head flex min-w-0 items-baseline gap-2"><div data-slot="item-card-title" class="tenon-card__title m-0 min-w-0 text-[13px] leading-[1.3] font-medium"><span class="tenon-markdown mdinline">Delta</span></div></div><div data-slot="item-card-tags" class="tenon-card__tags flex flex-wrap items-center gap-1.5"><span data-slot="badge" data-variant="neutral" class="group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-2xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-3! [a]:hover:bg-secondary/80 bg-secondary text-secondary-foreground tenon-tag tenon-tag--neutral" title="high impact">\u{1f525}</span><span data-slot="badge" data-variant="neutral" class="group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-2xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-3! [a]:hover:bg-secondary/80 bg-secondary text-secondary-foreground tenon-tag tenon-tag--neutral">S</span><span data-slot="badge" data-variant="accent" class="group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-2xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-3! [a]:hover:bg-secondary/80 bg-selected text-accent-text tenon-tag tenon-tag--accent" title="Delegated to Plan agent"><span class="avatar" role="img" aria-label="Delegated to Plan agent"><svg viewBox="0 0 128 128" width="16" height="16" aria-hidden="true" focusable="false"><path d="M0 8C0 3.58172 3.58172 0 8 0H120C124.418 0 128 3.58172 128 8V120C128 124.418 124.418 128 120 128H8C3.58172 128 0 124.418 0 120V8Z" fill="white"></path><path d="M64 18.1194L107.749 49.822L91.0381 101.118H36.9619L20.2514 49.822L64 18.1194Z" fill="#F0B355"></path></svg></span></span></div></article>',
 }
 const pinCheck = await evalJS(`(() => {
   const canon = el => {
@@ -498,8 +562,8 @@ check('defaultAddBucket() guesses the bucket from the filter', addBucketCheck.le
 await evalJS(`state.view = 'board'; renderView()`)
 await new Promise(r => setTimeout(r, 150))
 check('the bar and its tab pill are Tenon\'s, with the board current', await evalJS(`(() => {
-  const bar = document.querySelector('#hdr > #viewToggle > header.tenon-app-header')
-  const links = bar ? [...bar.querySelectorAll('nav a.tenon-app-header__tab, .tenon-app-header__tabs a')] : []
+  const bar = document.querySelector('#hdr > #viewToggle > header[data-slot=app-header]')
+  const links = bar ? [...bar.querySelectorAll('nav a.tenon-app-header__tab')] : []
   const on = links.filter(a => a.getAttribute('aria-current') === 'page')
   return !!bar && links.map(a => a.dataset.view).join() === 'overview,board,timeline,matrix' &&
     links[0].textContent === 'Overview' && links.map(a => a.getAttribute('href')).join() === '#overview,#board,#timeline,#matrix' &&
@@ -507,31 +571,40 @@ check('the bar and its tab pill are Tenon\'s, with the board current', await eva
     document.body.classList.contains('tenon-app-page') && !document.querySelector('.sepbefore')
 })()`))
 check('the old controls moved into the bar with their ids', await evalJS(`(() => {
-  const bar = document.querySelector('.tenon-app-header')
-  const inActions = id => !!document.querySelector('.tenon-app-header__actions #' + id)
-  return !!bar.querySelector('.tenon-app-header__brand h1 svg.wordmark') &&
+  const bar = document.querySelector('[data-slot=app-header]')
+  const inActions = id => !!document.querySelector('#hdrActionsSlot #' + id)
+  return !!bar.querySelector('#hdrBrandSlot h1 svg.wordmark') &&
     ['status', 'archiveBtn', 'whoami', 'whoName', 'dataMenu', 'dataMenuBtn', 'undo', 'settingsBtn'].every(inActions) &&
     !document.querySelector('#hdrStash > *')
 })()`))
-check('no Sign out on the Mac board, and one when signed in', await evalJS(`(() => {
-  const none = !document.querySelector('.tenon-app-header__sign-out')
-  $('#whoami').classList.remove('hidden'); renderView()
-  return none
-})()`) && await (async () => { await new Promise(r => setTimeout(r, 150)); return evalJS(`(() => {
-  const f = document.querySelector('.tenon-app-header__sign-out')
-  const ok = !!f && f.getAttribute('action') === '/auth/logout' && f.textContent.trim() === 'Sign out'
-  $('#whoami').classList.add('hidden'); renderView()
-  return ok
-})()`) })())
+const menuTrigger = `document.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]')`
+const menuTexts = async () => {
+  await evalJS(`${menuTrigger}.click()`); await new Promise(r => setTimeout(r, 300))
+  const t = await evalJS(`[...document.querySelectorAll('[data-slot=dropdown-menu-content] [data-slot$=label], [data-slot=dropdown-menu-content] [role^=menuitem]')].map(e => e.textContent.trim()).join('|')`)
+  await evalJS(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await new Promise(r => setTimeout(r, 300))
+  return t
+}
+const APPEAR = 'Appearance|System|OFFDESK light|OFFDESK dark|Light|Dark|1984'
+check('the Mac board has the account menu with Appearance only, named Appearance', await evalJS(`${menuTrigger}.getAttribute('aria-label') === 'Appearance' && !document.querySelector('[data-slot=app-header] form:not(#whoami form)') && !document.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-item]')`) &&
+  await menuTexts() === APPEAR)
+await evalJS(`$('#whoName').textContent = 'Joel'; $('#whoami').classList.remove('hidden'); renderView()`)
+await new Promise(r => setTimeout(r, 200))
+check('signed in, the menu is the name, Appearance, then Sign out last', await evalJS(`${menuTrigger}.getAttribute('aria-label') === 'Account, Joel'`) &&
+  await menuTexts() === 'Joel|' + APPEAR + '|Sign out' &&
+  await evalJS(`(() => { const f = document.querySelector('form[action="/auth/logout"][method=post]:not(#whoami form)'); return !!f && f.hidden })()`))
+await evalJS(`$('#whoami').classList.add('hidden'); renderView()`)
+await new Promise(r => setTimeout(r, 150))
 await evalJS(`document.querySelector('#viewToggle [data-view=matrix]').click()`)
 await new Promise(r => setTimeout(r, 250))
 check('picking a tab switches the view and the URL', await evalJS(`
   state.view === 'matrix' && location.hash.startsWith('#matrix') &&
   document.querySelector('#viewToggle [data-view=matrix]').getAttribute('aria-current') === 'page'
 `))
-check('the bar measures at least Tenon\'s 53px floor, with no local height rule', await evalJS(`(() => {
-  const h = document.querySelector('.tenon-app-header').getBoundingClientRect().height
-  return h >= 53
+/* Binder's bar since 24 Dec 2026: 49px with its line (8px above and below a 32px row), not Tenon's 53px floor. */
+check('the bar is 49px with its line, as Binder\'s, and the logo 1.05rem tall', await evalJS(`(() => {
+  const h = document.querySelector('[data-slot=app-header]').getBoundingClientRect().height
+  const l = document.querySelector('[data-slot=app-header] svg.wordmark').getBoundingClientRect().height
+  return Math.abs(h - 49) < 0.5 && Math.abs(l - 16.8) < 0.2
 })()`))
 check('Projects has no tab, but a #projects link still draws its list', await evalJS(`(() => {
   const none = !document.querySelector('#viewToggle [data-view=projects]');
@@ -590,10 +663,11 @@ await evalJS(`closeDrawer(); window.__holds = [];
     bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, clientX: x, clientY: y }));
   renderBoard();`)
 const holdCard = `document.querySelector('#board .tenon-card[data-id="bd0002"]')`
-check('at rest the stripe sits at the card edge over a clear left border', await evalJS(
-  `(() => { const el = ${holdCard}, cs = getComputedStyle(el), b = getComputedStyle(el, '::before');
-    return cs.borderLeftColor === 'rgba(0, 0, 0, 0)' && parseFloat(cs.borderLeftWidth) > 0 &&
-      parseFloat(b.left) === -parseFloat(cs.borderLeftWidth) && parseFloat(cs.borderTopWidth) === 1; })()`))
+/* Binder's ItemCard since 23 Dec 2026: no border. The bucket is marked by a dot beside its name (below); the
+   stripe down the edge and ?cardmark=stripe went on 24 Dec 2026. */
+check('at rest the card has no border', await evalJS(
+  `(() => { const cs = getComputedStyle(${holdCard});
+    return parseFloat(cs.borderLeftWidth) === 0 && parseFloat(cs.borderTopWidth) === 0; })()`))
 await evalJS(`window.__fev = []; ['board:focus', 'board:unfocus'].forEach(n => window.addEventListener(n, e => __fev.push(n + ':' + e.detail.kind + ':' + e.detail.taskId + ':' + (e.detail.el === ${holdCard}))))`)
 await evalJS(`(() => { const el = ${holdCard}; const r = el.getBoundingClientRect(); window.__pt = [r.x + 20, r.y + 20];
   __ptr('pointerdown', el, ...__pt); })()`)
@@ -601,16 +675,26 @@ check('pressing a card stops text selection', await evalJS(`document.body.classL
 await evalJS(`new Promise(r => setTimeout(r, 900))`)
 check('a 600ms hold adds the held class and calls the hold hook', await evalJS(
   `${holdCard}.classList.contains('is-held') && __holds.join() === 'start:bd0002'`))
-check('the held ring is the card plus 2px each way, over the bucket stripe', await evalJS(
+check('the held ring is the card plus 2px each way', await evalJS(
   `(() => { const el = ${holdCard}; const c = el.getBoundingClientRect();
-    const a = getComputedStyle(el, '::after'), b = getComputedStyle(el, '::before');
+    const a = getComputedStyle(el, '::after');
     const pad = a.boxSizing === 'border-box' ? 0 : 2;
     const w = parseFloat(a.width) + pad, h = parseFloat(a.height) + pad;
     return Math.abs(w - (c.width + 2)) < 1.5 && Math.abs(h - (c.height + 2)) < 1.5 &&
-      a.backgroundImage.includes('linear-gradient') && parseFloat(b.width) > 0 &&
+      a.backgroundImage.includes('linear-gradient') &&
       getComputedStyle(el).borderLeftColor === 'rgba(0, 0, 0, 0)' &&
       Math.abs(parseFloat(a.left) + parseFloat(getComputedStyle(el).borderLeftWidth) + 1) < 0.5 &&
-      parseFloat(b.left) === -parseFloat(getComputedStyle(el).borderLeftWidth) && getComputedStyle(el).outlineStyle === 'none'; })()`))
+      getComputedStyle(el).outlineStyle === 'none'; })()`))
+/* The bucket's name carries a dot in the bucket's colour. Same markup, so the same card from the React component in the matrix preview. */
+check('the card draws no stripe', await evalJS(
+  `getComputedStyle(${holdCard}, '::before').content === 'none'`))
+check('and a bucket name carries a dot in its colour', await evalJS(
+  `(() => { const card = document.createElement('div'); card.setAttribute('data-slot', 'item-card');
+    card.style.setProperty('--card-accent', 'rgb(1, 2, 3)'); card.innerHTML = '<div data-slot="item-card-eyebrow"><span class="bucket">B</span></div>';
+    document.body.appendChild(card); const b = card.querySelector('.bucket');
+    const dot = getComputedStyle(b, '::before'); const ok = dot.content !== 'none' && dot.backgroundColor === 'rgb(1, 2, 3)' &&
+      parseFloat(dot.width) === 7 && dot.borderRadius.indexOf('50%') === 0;
+    card.remove(); return ok })()`))
 await evalJS(`window.__eff = el => { let o = 1; for (; el; el = el.parentElement) o *= +getComputedStyle(el).opacity; return o }`)
 check('the rest of the page dims while a card is held, and the held card does not', await evalJS(
   `(() => { const other = document.querySelector('#board .tenon-card[data-id="bd0001"]');
@@ -696,6 +780,13 @@ await wait(300)
 await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: oc[0] + 1, y: oc[1] + 1 })
 await wait(100)
 check('after release another card takes hover again', await evalJS(`${otherCard}.matches(':hover')`))
+// A draggable card loses cursor-pointer to cursor-grab, so the OFFDESK hover
+// outline is keyed on role: check it draws on one.
+check('under OFFDESK a hovered draggable card draws the muted outline', await evalJS(`(() => {
+  const c = ${otherCard}; if (!document.documentElement.classList.contains('theme-offdesk') || !c.draggable) return false;
+  const probe = document.createElement('i'); probe.style.color = 'var(--muted-foreground)'; c.appendChild(probe);
+  const want = getComputedStyle(probe).color; probe.remove();
+  return getComputedStyle(c).boxShadow.includes(want) })()`))
 await evalJS(`(() => { spotlight(${holdCard}); clearSpotlight(); clearSpotlight(); })()`)
 await wait(300)
 check('clearing the spotlight twice leaves nothing behind', await evalJS(
@@ -723,6 +814,65 @@ check('ticking a recurring one into Done keeps it the one thing', await evalJS(`
   setDone(t, true);
   return t.headline === '2026-08-17';
 })()`))
+
+/* ---- several buckets in one column ---- */
+
+/* A card whose bucket has nothing in the column yet lands where its bucket comes
+   in the bucket order, whatever the pointer is over, and the ghost says so. */
+await evalJS(`load([
+  '# To-do', '', '## 1. Clients', '', '### To do', '', '- [ ] Cx \`id:mb0001\`', '', '### Done', '', '- [x] Cd \`id:mb0007\`', '',
+  '## 2. Home', '', '### Doing', '', '- [ ] Hy \`id:mb0005\`', '',
+  '## 3. Learning', '', '### To do', '', '- [ ] Lx \`id:mb0004\`', '', '### Doing', '', '- [ ] Ly \`id:mb0006\`', ''
+].join('\\n'), 'demo.md', {}); renderView()`)
+await evalJS(`window.__card = t => [...document.querySelectorAll('#board .tenon-card')].find(c => c.querySelector('.tenon-card__title').textContent.trim() === t)`)
+await wait(300)
+const ghostAt = col => evalJS(`(() => {
+  const g = document.querySelector('#board .tenon-column[data-tier="${col}"] .tenon-dropline');
+  if (!g) return 'none';
+  return [...g.parentElement.children].indexOf(g);
+})()`)
+/* Hy (Home) into To do, which holds Clients' card and Learning's: it comes between them, though held over the top. */
+await evalJS(`(() => {
+  __drag('dragstart', __card('Hy'), 0);
+  const first = __card('Cx');
+  __drag('dragover', first, first.getBoundingClientRect().top + 2);
+})()`)
+await wait(150)
+check('a bucket with nothing in the column: the ghost is where its bucket comes, though held over the top', (await ghostAt('To do')) === 1, String(await ghostAt('To do')))
+await evalJS(`__drag('dragend', __card('Hy'), 0)`)
+await wait(100)
+/* Cx (Clients) into Doing, held over the bottom of its last card: the first bucket, so it is first. */
+await evalJS(`(() => {
+  __drag('dragstart', __card('Cx'), 0);
+  const last = __card('Ly');
+  __drag('dragover', last, last.getBoundingClientRect().bottom - 2);
+})()`)
+await wait(150)
+check('  the first bucket: the ghost is first, though held over the last card', (await ghostAt('Doing')) === 0, String(await ghostAt('Doing')))
+await evalJS(`(() => {
+  const last = __card('Ly');
+  const y = last.getBoundingClientRect().bottom - 2;
+  __drag('drop', last, y);
+  __drag('dragend', __card('Cx'), 0);
+})()`)
+await wait(200)
+check('  and the card lands there', await evalJS(`__titles('Doing')`) === 'Cx,Hy,Ly', await evalJS(`__titles('Doing')`))
+
+/* Dropped on Done, a card is ticked and goes first in its own bucket's group there: under the earlier bucket's Done card. */
+await evalJS(`(() => {
+  __drag('dragstart', __card('Hy'), 0);
+  const cd = __card('Cd');
+  __drag('dragover', cd, cd.getBoundingClientRect().top + 2);
+})()`)
+await wait(150)
+check('on Done the ghost is under the earlier bucket\'s card, where the card is put, not at the top', (await ghostAt('Done')) === 1, String(await ghostAt('Done')))
+await evalJS(`(() => {
+  const cd = __card('Cd'), y = cd.getBoundingClientRect().top + 2;
+  __drag('drop', cd, y);
+  __drag('dragend', __card('Hy'), 0);
+})()`)
+await wait(200)
+check('  and the card lands there', await evalJS(`__titles('Done')`) === 'Cd,Hy', await evalJS(`__titles('Done')`))
 
 /* ---- the point of the guard ---- */
 

@@ -27,7 +27,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-focus-prompt-test-profile'}`, '--window-size=1500,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -153,23 +153,47 @@ const holdOn = async sel => {
   await evalJS(`__ptr('pointerup', null, ...__pt)`)
   await wait(100)
 }
-/* P is the prompt open, on a focus or the whole list; C is it collapsed. */
-const P = `document.querySelector('#focusPrompt .focus-prompt:not(.focus-prompt--collapsed)')`
-const C = `document.querySelector('#focusPrompt .focus-prompt--collapsed')`
+/* P is the prompt open, on a focus or the whole list; C is the floating Ask Julia button, which is how it opens. */
+const P = `document.querySelector('#focusPrompt .focus-prompt')`
+const C = `document.querySelector('#askJulia')`
 const chipText = () => evalJS(`(${P} && ${P}.querySelector('.focus-prompt__chiptext') && ${P}.querySelector('.focus-prompt__chiptext').textContent) || ''`)
 const runs = () => evalJS(`__runs.length`)
 
-/* ---- collapsed ---- */
-check('with nothing held, the prompt sits collapsed as one "Ask the PA" button', await until(
-  `!!${C} && !${P} && ${C}.querySelector('button').textContent.trim() === 'Ask Julia' && !${C}.querySelector('textarea, .focus-prompt__chip')`),
-  await evalJS(`document.querySelector('#focusPrompt') ? document.querySelector('#focusPrompt').innerHTML.slice(0, 200) : 'no node'`))
-check('  at the bottom centre, 36px up, and not dimmed', await evalJS(`(() => {
+/* ---- the way in ---- */
+check('with nothing held, the way in is one "Ask Julia" button, floating at the bottom right of the screen', await until(
+  `!!${C} && !${P} && ${C}.textContent.trim() === 'Ask Julia' && getComputedStyle(${C}).position === 'fixed' && !${C}.closest('header')`),
+  await evalJS(`document.querySelector('#askJulia') ? document.querySelector('#askJulia').outerHTML.slice(0, 200) : 'no button'`))
+check('  16px in from the right and bottom edges, not dimmed, and not pressed', await evalJS(`(() => {
   const r = ${C}.getBoundingClientRect();
-  return Math.abs(innerHeight - r.bottom - 36) < 1.5 && Math.abs(r.left + r.width / 2 - innerWidth / 2) < 1.5 && r.height >= 31 && __eff(${C}) === 1;
-})()`), await evalJS(`JSON.stringify(${C}.getBoundingClientRect())`))
-check('  and the toasts are lifted clear of it', await evalJS(
-  `document.body.classList.contains('focus-prompt-collapsed') && !document.body.classList.contains('focus-prompting') &&
-   (!document.querySelector('.toasts') || getComputedStyle(document.querySelector('.toasts')).bottom === '84px')`))
+  return Math.abs(document.documentElement.clientWidth - r.right - 16) < 1.5 && Math.abs(document.documentElement.clientHeight - r.bottom - 16) < 1.5 && r.height >= 31 &&
+    __eff(${C}) === 1 && ${C}.getAttribute('aria-expanded') === 'false';
+})()`), await evalJS(`JSON.stringify([document.documentElement.clientWidth, document.documentElement.clientHeight, ${C}.getBoundingClientRect()])`))
+check('  at the end of the scroll it covers no card and no Add task button', await evalJS(`(() => {
+  const m = document.querySelector('main'); m.scrollLeft = m.scrollWidth; window.scrollTo(0, document.documentElement.scrollHeight);
+  const r = ${C}.getBoundingClientRect();
+  const hit = [...document.querySelectorAll('#board .tenon-card, #board [data-slot=column-add]')].some(e => {
+    const b = e.getBoundingClientRect();
+    return b.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
+  });
+  window.scrollTo(0, 0); m.scrollLeft = 0;
+  return !hit;
+})()`))
+check('  with a solid fill in every theme, so the cards under it never show through', await evalJS(`(() => {
+  const root = document.documentElement, was = root.getAttribute('data-theme'), c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const bad = ['light', 'dark', 'offdesk', 'offdesk-dark', '1984'].filter(t => {
+    root.setAttribute('data-theme', t);
+    const col = getComputedStyle(${C}).backgroundColor;
+    c.clearRect(0, 0, 1, 1); c.fillStyle = col; c.fillRect(0, 0, 1, 1);
+    return c.getImageData(0, 0, 1, 1).data[3] !== 255;
+  });
+  if (was === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', was);
+  return bad.join() === '';
+})()`))
+check('  and it sits under the menus, the drawer and the dialogs', await evalJS(`(() => {
+  const z = +getComputedStyle(${C}).zIndex, hdr = +getComputedStyle(document.querySelector('header#hdr')).zIndex;
+  return z > 0 && z < hdr && z < 50;
+})()`))
+check('  and the prompt itself is not drawn until it is pressed', await evalJS(`!document.querySelector('#focusPrompt .focus-prompt')`))
 const onView = async v => {
   await evalJS(`state.view = '${v}'; renderView()`)
   return until(`!!${C} && state.view === '${v}'`)
@@ -179,24 +203,44 @@ check('  it shows on every view', (await onView('overview')) && (await onView('t
 await onView('board')
 
 /* ---- the phone ---- */
-await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
-await until(`innerWidth === 390 && getComputedStyle(document.querySelector('.phtabs')).display !== 'none'`)
-check('on a phone it sits above the tab bar, centred', await until(`(() => {
-  const r = ${C} && ${C}.getBoundingClientRect(), bar = document.querySelector('.phtabs').getBoundingClientRect();
-  return !!r && r.bottom <= bar.top - 8 && Math.abs(innerHeight - r.bottom - 72) < 1.5 && Math.abs(r.left + r.width / 2 - innerWidth / 2) < 1.5;
-})()`), await evalJS(`JSON.stringify([${C} && ${C}.getBoundingClientRect(), document.querySelector('.phtabs').getBoundingClientRect()])`))
-await evalJS(`openDrawer('bd0001')`)
-check('  and goes while the drawer, which is the screen there, is open', await until(`!!${C} && getComputedStyle(${C}).display === 'none'`))
-await evalJS(`closeDrawer()`)
-await until(`!!${C} && getComputedStyle(${C}).display !== 'none'`)
+
+/* Where the bottom tab bar shows, Ask Julia is its last tab and nothing floats; wider, the floating button is the only one. */
+for (const w of [360, 390]) {
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: 844, deviceScaleFactor: 2, mobile: true })
+  await until(`innerWidth === ${w} && getComputedStyle(document.querySelector('.phtabs')).display !== 'none'`)
+  check(`at ${w} Ask Julia is the one control, a tab in the bottom bar, with its whole label`, await until(`(() => {
+    const tabs = document.querySelector('.phtabs'), all = document.querySelectorAll('#askJulia, [data-slot=assistant-fab]');
+    const spans = [...tabs.querySelectorAll('.phtab span')];
+    return all.length === 1 && all[0].id === 'askJulia' && tabs.contains(all[0]) && getComputedStyle(all[0]).position !== 'fixed' &&
+      all[0].textContent.trim() === 'Ask Julia' && spans.every(sp => sp.scrollWidth <= sp.clientWidth) && all[0].getBoundingClientRect().right <= innerWidth + 0.5;
+  })()`), await evalJS(`JSON.stringify([...document.querySelectorAll('.phtab span')].map(s => [s.textContent, s.scrollWidth, s.clientWidth]))`))
+  check(`  and the top bar is still one 49px row`, await evalJS(`Math.abs(document.querySelector('[data-slot=app-header]').getBoundingClientRect().height - 49) < 0.5`))
+  await evalJS(`${C}.focus(); ${C}.click()`)
+  check(`  pressing it opens the prompt above the tab bar, and the tab reads as pressed`, await until(`(() => {
+    const p = ${P}; if (!p) return false;
+    const r = p.getBoundingClientRect(), bar = document.querySelector('.phtabs').getBoundingClientRect();
+    return r.bottom <= bar.top - 8 && ${C}.getAttribute('aria-expanded') === 'true';
+  })()`))
+  await key('Escape')
+  check(`  Esc closes it and focus goes back to the tab`, await until(`!${P} && document.activeElement === ${C}`), await evalJS(`document.activeElement.id || document.activeElement.tagName`))
+}
 await send('Emulation.clearDeviceMetricsOverride', {})
 await until(`innerWidth === 1500`)
+check('wider, only the floating button exists, and the tab bar has no Ask Julia', await until(`(() => {
+  const all = document.querySelectorAll('#askJulia, [data-slot=assistant-fab]');
+  return all.length === 1 && all[0].getAttribute('data-slot') === 'assistant-fab' && !document.querySelector('.phtabs #askJulia');
+})()`))
+await evalJS(`${C}.focus(); ${C}.click()`)
+await until(`!!${P}`)
+await key('Escape')
+check('  and focus goes back to it after the prompt closes', await until(`!${P} && document.activeElement === ${C}`), await evalJS(`document.activeElement.id || document.activeElement.tagName`))
 await wait(200)
 
 /* ---- the whole list ---- */
-await evalJS(`${C}.querySelector('button').click()`)
+await evalJS(`${C}.click()`)
+check('  pressing it opens the prompt and the button reads as pressed', await until(`!!${P} && ${C}.getAttribute('aria-expanded') === 'true'`))
 check('pressing "Ask the PA" opens the prompt on the whole list, with no chip', await until(
-  `!!${P} && !${C} && !${P}.querySelector('.focus-prompt__chip') && !!${P}.querySelector('textarea')`))
+  `!!${P} && !${P}.querySelector('.focus-prompt__chip') && !!${P}.querySelector('textarea')`))
 check('  the box has keyboard focus, and a suggestion for the list', await until(
   `document.activeElement === ${P}.querySelector('textarea') && ${P}.querySelector('textarea').placeholder === 'What should Julia do?' &&
    ${P}.querySelector('textarea').getAttribute('aria-label') === 'Ask Julia about the whole list'`),
@@ -204,21 +248,21 @@ check('  the box has keyboard focus, and a suggestion for the list', await until
 check('  it is 300px wide, where a held card’s prompt is', await evalJS(`Math.abs(${P}.getBoundingClientRect().width - 300) < 1`))
 await key('Escape')
 check('Esc closes it back to collapsed, and sends nothing', await until(`!${P} && !!${C}`) && (await runs()) === 0)
-await evalJS(`${C}.querySelector('button').click()`)
+await evalJS(`${C}.click()`)
 await until(`!!${P}`)
 await evalJS(`(() => { const el = ${card('bd0003')}; const pt = __mid(el); __ptr('pointerdown', el, ...pt); __ptr('pointerup', null, ...pt); el.click(); })()`)
 check('a press outside closes it, and the click still opens the card it landed on', await until(
   `!${P} && !!${C} && $('#drawer').classList.contains('open') && state.openTask === 'bd0003'`))
 await evalJS(`closeDrawer()`)
 await wait(200)
-await evalJS(`${C}.querySelector('button').click()`)
+await evalJS(`${C}.click()`)
 await until(`!!${P}`)
 await holdOn(card('bd0002'))
 check('holding a card while it is open points it at that card', await until(`!!${P} && !!${P}.querySelector('textarea')`) && (await chipText()) === 'Task: "Beta"', await chipText())
 await key('Escape')
 await until(`!${P} && !!${C}`)
 
-await evalJS(`${C}.querySelector('button').click()`)
+await evalJS(`${C}.click()`)
 await until(`!!${P} && document.activeElement === ${P}.querySelector('textarea')`)
 await type('What is due this week?')
 await key('Enter')
@@ -244,7 +288,7 @@ check('  the box has keyboard focus and a suggestion for a task', await until(
   `document.activeElement === ${P}.querySelector('textarea') && ${P}.querySelector('textarea').placeholder === 'Move to Doing'`))
 check('  it floats 300px wide at the bottom centre, 36px up', await evalJS(`(() => {
   const r = ${P}.getBoundingClientRect();
-  return Math.abs(r.width - 300) < 1 && Math.abs(innerHeight - r.bottom - 36) < 1.5 && Math.abs(r.left + r.width / 2 - innerWidth / 2) < 1.5;
+  return Math.abs(r.width - 300) < 1 && Math.abs(document.documentElement.clientHeight - r.bottom - 36) < 1.5 && Math.abs(r.left + r.width / 2 - document.documentElement.clientWidth / 2) < 1.5;
 })()`), await evalJS(`JSON.stringify(${P}.getBoundingClientRect())`))
 check('  it is not dimmed with the rest of the page, and takes the pointer', await evalJS(
   `__eff(${P}) === 1 && getComputedStyle(${P}.querySelector('textarea')).pointerEvents === 'auto' && document.body.classList.contains('spotlit')`))
@@ -310,6 +354,22 @@ await evalJS(`(() => {
 })()`)
 check('Done shows the done: line', await until(`${P}.querySelector('.focus-prompt__status--done .focus-prompt__line') &&
   ${P}.querySelector('.focus-prompt__line').textContent === 'Moved Beta to Doing'`), await evalJS(`${P} && ${P}.querySelector('.focus-prompt__line').textContent`))
+const doneAt = Date.now()
+/* The outline is on for 4s from the moment the reply settles, so it is read straight after Done shows, not after the checks that follow, which on a slow machine can take longer than that. */
+check('  and the card it changed has a green outline', await until(`${card('bd0002')} && ${card('bd0002')}.getAttribute('data-pa-changed') !== null &&
+  (() => {
+    /* The colour is the theme's green (--tenon-color-green-450, which differs between the light and dark themes), so it is
+       compared with what the same token resolves to here, not a fixed value. */
+    const probe = document.createElement('i'); probe.style.color = 'var(--tenon-color-green-450, #53a970)'; document.body.appendChild(probe);
+    const want = getComputedStyle(probe).color; probe.remove();
+    const cs = getComputedStyle(${card('bd0002')});
+    return cs.outlineColor === want && cs.outlineStyle === 'solid' && cs.outlineWidth === '1px' && want !== 'rgba(0, 0, 0, 0)';
+  })()`), await evalJS(`(() => {
+  const els = [...document.querySelectorAll('[data-id="bd0002"]')];
+  return JSON.stringify({ sinceDoneMs: Date.now() - ${doneAt}, marked: [...document.querySelectorAll('[data-pa-changed],[data-pa-fading]')].map(e => [e.tagName, e.className.toString().slice(0, 50), e.getAttribute('data-pa-changed'), e.hasAttribute('data-pa-fading')]),
+    found: els.map(e => [e.tagName, e.className.toString().slice(0, 70), e.id, e.getAttribute('data-pa-changed'), e.isConnected, getComputedStyle(e).outlineColor, getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth]),
+    cardEl: (${card('bd0002')}) ? ${card('bd0002')}.className.toString().slice(0, 120) : null,
+    prompt: ${P} ? ${P}.className : null, fpPhase: typeof fp !== 'undefined' && fp ? [fp.phase, fp.fading, fp.id] : null, theme: document.documentElement.getAttribute('data-theme'), cls: document.documentElement.className }) })()`))
 check('the first send asked for notification permission', await evalJS(`Notification.permission === 'granted'`))
 check('a list-level reply raises "Bench: reply finished" with the words it started from', await evalJS(
   `__notes.length === 2 && __notes[0].title === 'Bench: reply finished' && __notes[0].body === 'What is due this week?'`), await evalJS(`JSON.stringify(__notes.map(n => [n.title, n.body]))`))
@@ -324,8 +384,6 @@ check('  green, with a check in the avatar', await evalJS(`(() => {
     !!s.querySelector('.focus-prompt__avatar path[stroke]');
 })()`))
 check('the pa-changes block was applied', await evalJS(`state.doc.buckets[0].tiers.flatMap(t => t.tasks).find(t => t.title === 'Beta').body.some(l => l.includes('Moved on request.'))`))
-check('  and the card it changed has a green outline', await until(`${card('bd0002')} && ${card('bd0002')}.getAttribute('data-pa-changed') !== null &&
-  getComputedStyle(${card('bd0002')}).outlineColor === 'rgb(83, 169, 112)'`))
 check('the focus is still on', await evalJS(`${card('bd0002')}.classList.contains('is-held')`))
 await wait(4500)
 check('after 4s the card and the outline fade, and the prompt is back to Idle for the next message', await until(
@@ -415,7 +473,7 @@ await wait(200)
 
 /* ---- locked ---- */
 await evalJS(`state.locked = true`)
-check('a locked tab shows no prompt, not even collapsed', await until(`!${P} && !${C}`))
+check('a locked tab shows no prompt and no Ask Julia button', await until(`!${P} && !${C}`))
 await holdOn(card('bd0001'))
 check('  and the hold still works', await evalJS(`!${P} && !${C} && ${card('bd0001')}.classList.contains('is-held')`))
 await key('Escape')
@@ -425,7 +483,7 @@ await holdOn(card('bd0001'))
 check('  and the hold still works there too', await evalJS(`!${P} && !${C} && ${card('bd0001')}.classList.contains('is-held')`))
 await key('Escape')
 await evalJS(`chat.available = () => true`)
-check('the collapsed prompt comes back once the PA can be asked again', await until(`!!${C}`))
+check('the Ask Julia button comes back once the PA can be asked again', await until(`!!${C}`))
 
 /* ---- a list with no tasks ---- */
 await evalJS(`(() => {
@@ -437,7 +495,7 @@ await evalJS(`(() => {
   __runs.length = 0;
 })()`)
 await until(`!!${C}`)
-await evalJS(`${C}.querySelector('button').click()`)
+await evalJS(`${C}.click()`)
 check('on a list with no tasks, the prompt asks what needs doing this week', await until(
   `!!${P} && ${P}.querySelector('textarea').placeholder === 'What needs doing this week?'`), await evalJS(`${P} && ${P}.querySelector('textarea').placeholder`))
 await until(`document.activeElement === ${P}.querySelector('textarea')`)

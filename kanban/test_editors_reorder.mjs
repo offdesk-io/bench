@@ -25,7 +25,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-editors-reorder-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -101,7 +101,8 @@ try {
   // draw (the summary field beside the name), so opening it is async.
   const bStart = await evalJS(`(async () => {
     openBucketEditor();
-    await new Promise(r => setTimeout(r, 200));
+    // Poll for the rows rather than sleeping: they draw after the briefs load, which takes longer when the machine is busy.
+    for (let i = 0; i < 60 && !document.querySelector('.bkrow [data-tenon-grip]'); i++) await new Promise(r => setTimeout(r, 100));
     return { rows: document.querySelectorAll('.bkrow').length, names: __names('.bkrow') };
   })()`)
   check('bucket editor opened with a grip on every row',

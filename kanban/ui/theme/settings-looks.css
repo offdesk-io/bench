@@ -1,0 +1,48 @@
+/* The Settings page and the board's dialogs in the language of Binder's forms
+ * and boxes (components/ui/modal.tsx, dialog.tsx, form-field.tsx, tabs.tsx).
+ *
+ * Both are built as strings or on Tenon 0's Modal, so they keep their markup
+ * and class names, which the suites find them by. These rules give those names
+ * the part's look: the box is the popover on a hairline ring with the head
+ * padded 24px, a body that scrolls and a footer under a line on a muted fill
+ * (Binder's ModalHeader, ModalBody and ModalFooter); a field is Binder's
+ * FormField, its label a plain medium line over the control and its hint a
+ * muted line under it; the Settings page's tab strip is the line variant of
+ * Tabs, as the top bar's tabs are.
+ *
+ * The Agents tab draws only its frame here. AgentsApp (PACKAGES/agents-engine)
+ * keeps its own layout, so nothing below reaches into `.agentsapp`.
+ *
+ * In the components layer, above `legacy` (board.css and Tenon 0), so a rule
+ * here wins wherever both set the same thing. The phone's bottom sheet is
+ * chunk 7's and is left out by `:not(.phonesheet)`.
+ */
+@layer components {
+  /* ---- Field: Binder's FormField, wherever the Settings page or a dialog draws one ---- */
+  :is(.spage, .boardmodal) .tenon-field { @apply flex flex-col gap-2; }
+  :is(.spage, .boardmodal) .tenon-field__label {
+    @apply flex w-fit items-center gap-1 text-sm leading-snug font-medium text-foreground normal-case select-none;
+    font-family: inherit; letter-spacing: normal;
+  }
+  :is(.spage, .boardmodal) .tenon-field__note { @apply text-sm leading-normal text-muted-foreground; }
+  :is(.spage, .boardmodal) .tenon-field__note--error { @apply text-destructive; }
+  /* A block of fields with no gap of its own (the Agents tab's models) gets Binder's. */
+  .spage .tenon-field + .tenon-field { margin-top: 14px; }
+  .spage__fields > .tenon-field + .tenon-field { margin-top: 0; }
+
+  /* ---- The Settings page's frame ---- */
+  .spage__head { @apply border-border; }
+  .spage__title { @apply text-xl font-medium; }
+  .spage__label { @apply text-xs font-medium text-muted-foreground; }
+  .spage__desc { @apply text-sm text-muted-foreground; }
+
+  /* ---- The focus prompt: Binder's popover, with the theme's orange where it takes focus ---- */
+  .focus-prompt__box { @apply rounded-2xl bg-popover shadow-xl ring-1 ring-foreground/10; background-image: none; padding: 0; }
+  .focus-prompt__box:focus-within { @apply ring-2 ring-primary; }
+  .focus-prompt__input { @apply rounded-2xl bg-transparent text-popover-foreground placeholder:text-muted-foreground; }
+  .focus-prompt__input::placeholder { color: var(--muted-foreground); }
+  .focus-prompt__chip { @apply bg-secondary text-secondary-foreground; }
+  /* The status card keeps its own colors (orange line, green when done, muted red on an error): the suite pins them. */
+  .focus-prompt__status { @apply rounded-2xl shadow-xl; }
+  .focus-prompt__avatar { @apply rounded-xl; }
+}

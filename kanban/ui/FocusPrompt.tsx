@@ -1,10 +1,9 @@
 /* The floating PA prompt, for the whole list or whatever a hold has put in
  * focus (hold.ts).
  *
- * Fixed at the bottom centre of the viewport on every view. Collapsed, it is
- * one "Ask the PA" button, and pressing it opens the prompt on the whole list,
- * with no chip. While a card, a sub-task or a drawer section is held it is
- * open on that. It carries `data-focus-keep`, so a press inside it does not
+ * Fixed at the bottom centre of the viewport while it is open. It opens on the
+ * whole list, with no chip, from the Ask Julia button in the top bar, and while
+ * a card, a sub-task or a drawer section is held it is open on that. It carries `data-focus-keep`, so a press inside it does not
  * end the focus and the spotlight does not dim it.
  *
  * Four open states, from the Figma file: Idle (the chip above a box to type in),
@@ -24,10 +23,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 export type FocusPromptPhase = 'idle' | 'working' | 'done' | 'error'
 
 export interface FocusPromptProps {
-  /** Drawn as the one "Ask the PA" button, and nothing else below is read. */
-  collapsed?: boolean
-  /** The "Ask the PA" button was pressed. */
-  onOpen?: () => void
   /** Changes with every new focus, which empties the box. */
   focusId: number
   /** `Task`, `Subtask` or a section's name, then what it names. Null for the
@@ -103,17 +98,6 @@ export function FocusPrompt(p: FocusPromptProps) {
     if (!text.trim()) return
     p.onSend(text)
     setText('')
-  }
-
-  if (p.collapsed) {
-    return (
-      <div className="focus-prompt focus-prompt--collapsed" data-focus-keep="">
-        <button type="button" className="focus-prompt__open" onClick={p.onOpen}>
-          <Hexagon />
-          <span>Ask Julia</span>
-        </button>
-      </div>
-    )
   }
 
   const status = p.phase !== 'idle'

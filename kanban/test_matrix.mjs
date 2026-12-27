@@ -32,7 +32,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-matrix-test-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -264,12 +264,34 @@ check('the pinned preview takes pointer events, where a hover preview does not',
 check('and it carries the one control that opens the task', await evalJS(`
   !!document.querySelector('.mpreview .mopen')
 `))
+
+/* 24 Dec 2026: wherever a title shows, the bucket and the column sit above it as a board card's bucket does
+   (theme/board-looks.css): a 7px dot in the bucket's colour and a semibold name. */
+const pairAbove = (root, eyebrow, title) => evalJS(`(() => {
+  const r = ${root}, e = r?.querySelector(${JSON.stringify(eyebrow)}), t = r?.querySelector(${JSON.stringify(title)});
+  if (!e || !t) return 'missing: ' + !!r + !!e + !!t;
+  const b = e.querySelector('.bucket');
+  const d = getComputedStyle(b, '::before');
+  const dot = d.content !== 'none' && parseFloat(d.width) === 7 && d.borderRadius.indexOf('50%') === 0 && d.backgroundColor === getComputedStyle(b).color;
+  const above = !!(e.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING);
+  return JSON.stringify({ above, dot, semibold: getComputedStyle(b).fontWeight === '600', text: e.textContent });
+})()`)
+const previewPair = JSON.parse(await pairAbove(`document.querySelector('.mpreview')`, '[data-slot="item-card-eyebrow"]', '[data-slot="item-card-title"]'))
+check('the preview names the bucket above the title and the column after it, as the board card does',
+  previewPair.above && /^[^·]+\s*· [^·]+$/.test(previewPair.text), JSON.stringify(previewPair))
+check('with the dot and the name semibold',
+  previewPair.dot && previewPair.semibold, JSON.stringify(previewPair))
 await evalJS(`document.querySelector('.mpreview .mopen').click()`)
 await new Promise(r => setTimeout(r, 400))
 check('pressing it opens the task and takes the preview down', await evalJS(`
   !!state.openTask && !document.querySelector('.mpreview.on')
 `), await evalJS(`String(state.openTask) + ' / ' + String(document.querySelector('.mpreview')?.className)`))
 await evalJS(`closeDrawer()`)
+
+/* The dependency chain's tickets are the same pair. */
+const chainPair = JSON.parse(await pairAbove(`document.querySelector('.mview .chaincard.target')`, '.chainwhere', '.chaintitle'))
+check('a chain ticket (the target here, its blocker is a missing slug) has the bucket and column above its title, with the card\'s dot',
+  chainPair.above && chainPair.dot && chainPair.semibold && chainPair.text.replace(/\s*·\s*/, ' · ') === 'Tasks · To do', JSON.stringify(chainPair))
 
 /* A pinned preview is a floating panel: a click anywhere else takes it down,
    and so does Escape. */

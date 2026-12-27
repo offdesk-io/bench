@@ -343,6 +343,60 @@ check('stat card — text needing escaping, which React does rather than esc()',
   }
 }
 
+/* ---- the cascade layers -----------------------------------------------------
+   board.css and Tenon's two stylesheets sit in the `legacy` layer, which
+   kanban/index.html ranks below Tailwind's components and utilities, so a
+   screen restyled with the shadcn parts wins over them. A rule outside the
+   layer would outrank every layer instead, and nothing would show it but a
+   restyled screen that silently looks unchanged. So: nothing outside it. */
+function outsideLegacy(css) {
+  // Comments and strings out first, so a brace in either is not counted.
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""')
+  const rest = src.replace(/^\s*(?:@import\s+[^;]*layer\(legacy\)\s*;\s*)*/, '')
+  const open = /^@layer\s+legacy\s*\{/.exec(rest)
+  if (!open) return 'it does not start with @layer legacy {'
+  let depth = 0
+  for (let i = open[0].length - 1; i < rest.length; i++) {
+    if (rest[i] === '{') depth++
+    else if (rest[i] === '}' && --depth === 0) {
+      const after = rest.slice(i + 1).trim()
+      return after ? `something follows the layer's closing brace: ${after.slice(0, 60)}` : ''
+    }
+  }
+  return 'its @layer legacy block is never closed'
+}
+for (const f of ['kanban/board.css', 'kanban/dist/tenon.css', 'kanban/dist/tenon-react.css']) {
+  const file = path.join(REPO, f)
+  if (!fs.existsSync(file)) { console.log(`note: ${f} not built, skipping its layer check`); continue }
+  const why = outsideLegacy(fs.readFileSync(file, 'utf8'))
+  if (why) fail(`${f} is not all in the legacy layer: ${why}`)
+}
+{
+  const page = fs.readFileSync(path.join(REPO, 'kanban/index.html'), 'utf8')
+  const firstSheet = page.search(/<link rel="stylesheet"/)
+  const order = /<style>\s*@layer\s+([^;]+);/.exec(page)
+  const names = order ? order[1].split(',').map(n => n.trim()) : []
+  if (!order || order.index > firstSheet)
+    fail('kanban/index.html does not name the layer order before its first stylesheet')
+  else if (!(names.indexOf('base') >= 0 && names.indexOf('base') < names.indexOf('legacy')
+    && names.indexOf('legacy') < names.indexOf('bridge') && names.indexOf('bridge') < names.indexOf('components')
+    && names.indexOf('components') < names.indexOf('utilities')))
+    fail(`kanban/index.html ranks the layers ${names.join(', ')}; it wants base, legacy, bridge, components, utilities in that order`)
+}
+/* A part drawn from the shadcn set carries data-slot and may keep Tenon's
+   class names as hooks (the board's columns and cards). Tenon 0's rules step
+   aside from it (stepAside() in vite.config.ts): every `.tenon-x` in one of
+   their selectors is followed by the guard, or a restyled part picks up
+   Tenon's padding and shadows again. */
+for (const f of ['kanban/dist/tenon.css', 'kanban/dist/tenon-react.css']) {
+  const file = path.join(REPO, f)
+  if (!fs.existsSync(file)) continue
+  const src = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const bare = [...src.matchAll(/\.tenon-[\w-]+(?![\w-])(?!:where\(:not\(\[data-slot\]\)\))/g)]
+    .filter(m => { const after = src.slice(m.index); return after.search(/[{;}]/) === after.indexOf('{') })
+  if (bare.length) fail(`${f} has ${bare.length} Tenon selector(s) without the data-slot guard, first ${bare[0][0]}`)
+}
+
 /* ---- the built bundle ----------------------------------------------------- */
 const bundle = path.join(REPO, 'kanban/dist/board-ui.js')
 if (!fs.existsSync(bundle)) {

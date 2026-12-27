@@ -25,6 +25,11 @@
  * cannot reach. The Timeline was the second case, arming native drag handlers
  * after the paint, until its drags became props on 25 Sep 2026.
  */
+/* Tailwind, Tenon 1's theme and the shadcn parts' needs, built into
+   kanban/dist/board-ui.css. See the head of theme/index.css for what it reads
+   and which layer each part sits in. */
+import './theme/index.css'
+
 /* React's own element builder, for the board's classic scripts. They have no
    JSX and no build step of their own, so a ported view assembles its lists as
    `BoardUI.h(BoardUI.TaskCard, props)` — which is what JSX compiles to anyway.
@@ -58,7 +63,7 @@ export { bindReorder, dragHandleHTML } from '@tiagopedras/tenon'
 export type { BindReorderOptions } from '@tiagopedras/tenon'
 export { ProjectsView, ProjectsEmpty } from './ProjectsView'
 export { BackupsView } from './BackupsView'
-export { tasksFinishedColumn, writtenReportsColumn } from './ReportsColumns'
+export { TasksFinishedPanel, WrittenReportsPanel } from './ReportsColumns'
 export { RefSection, ContextBody } from './OverviewBodies'
 export type { RefBlock, RefModel, EmptyKind, ContextGroup, ContextItem } from './OverviewBodies'
 export { ChainBody } from './ChainBody'
@@ -75,6 +80,7 @@ export { bindHold, endFocus, focusedElement, DRAWER_OWN_PRESS } from './hold'
 export type { FocusInfo } from './hold'
 /* The floating PA prompt for a focused element, run from kanban/js/10a-focus-prompt.js. */
 export { FocusPrompt } from './FocusPrompt'
+export { AskJulia } from './AskJulia'
 export type { FocusPromptProps, FocusPromptPhase } from './FocusPrompt'
 export type { TaskCardProps, TaskCardModel, Chip, CardProgress } from './TaskCard'
 export { BoardView } from './BoardView'
@@ -84,10 +90,10 @@ export { ColumnFilter } from './ColumnFilter'
 export { ViewTabs } from './ViewTabs'
 export type { ViewTabsProps, ViewTabDef } from './ViewTabs'
 /* The headline, bucket and theme strips, filter chips, drawn by React since 1 Oct 2026. */
-export { HeadlineBar, FilterTabs, FilterChips, PhoneChrome } from './HeaderBars'
+export { HeadlineBar, FilterTabs, BucketToggles, BucketBarFrame, FilterChips, PhoneChrome } from './HeaderBars'
 export type {
   HeadlineModel, HeadlineChip, FilterTab, FilterChip,
-  PhoneChromeProps, PhoneAction, PhoneBoard, PhoneView, PhoneBucket, PhoneToggle,
+  PhoneChromeProps, PhoneView, PhoneBucket, PhoneToggle,
 } from './HeaderBars'
 /* The task panel's Impact, Effort and Column sliders and its tag chips, on
    Tenon's StepSlider and TagChip. */

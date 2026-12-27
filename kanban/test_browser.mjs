@@ -2,9 +2,12 @@
  *
  * CHROME_BIN wins when set. Otherwise the first installed of Google Chrome,
  * Brave Browser and Chromium is used, from where each platform puts them.
+ * Importing this file also runs the guard (guard.mjs): a suite refuses to start
+ * against anything but the runner's throwaway server.
  * Each suite spawns it headless with --remote-debugging-port, so any
  * Chromium-based browser works.
  */
+import './guard.mjs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 

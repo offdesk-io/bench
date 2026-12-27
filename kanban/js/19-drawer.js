@@ -650,24 +650,54 @@ const DRAWER_HIDDEN = { deps: true, chats: true, prompts: true, jira: true, chat
 /* The same for the sub-task panel: its Flags are off. */
 const SUBPANEL_HIDDEN = { flags: true };
 
+/* The drawer's sections are Binder's sheet sections (SheetSection in Binder's
+   web/src/components/ui/sheet-section.tsx): a chevron that turns a quarter
+   when open, the title, a quieter count and the buttons on the right, and a
+   rule above any section that follows another. SideSection in
+   kanban/ui/DrawerPanel.tsx draws the same markup for the sections React owns,
+   so the class lists here and there are one list written twice, in full, for
+   Tailwind to find. A subsection (inside Details or Outputs) has the same
+   head with its title as a field label (a span: the theme makes every h4
+   bold), and no rule. */
+const SECTION_CLASS = 'field sugg group/section block min-w-0 [[data-slot=sheet-section]+&]:border-t [[data-slot=sheet-section]+&]:border-t-border [[data-slot=sheet-section]+&]:pt-6';
+const SUBSECTION_CLASS = 'field sugg subsec group/subsection block min-w-0';
+const SECTION_HEAD_CLASS = 'flex min-w-0 items-center gap-1 text-foreground';
+const SECTION_SUMMARY_CLASS = "flex min-w-0 items-center gap-1 text-foreground cursor-pointer list-none rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden [&::marker]:content-['']";
+const SECTION_CHEVRON_PATH = 'M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z';
+function sectionChevron(sub, still){
+  const cls = sub
+    ? 'size-3.5 flex-none text-muted-foreground transition-transform duration-120 ease-[ease] motion-reduce:transition-none group-open/subsection:rotate-90'
+    : 'size-4 flex-none text-muted-foreground transition-transform duration-120 ease-[ease] motion-reduce:transition-none group-open/section:rotate-90';
+  return '<svg class="' + cls + (still ? ' invisible' : '') + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + SECTION_CHEVRON_PATH + '"></path></svg>';
+}
+function sectionTitle(label, sub){
+  return sub
+    ? '<span data-slot="sheet-subsection-title" class="min-w-0 text-xs leading-normal text-muted-foreground">' + esc(label) + '</span>'
+    : '<h3 data-slot="sheet-section-title" class="m-0 min-w-0 font-heading text-sm leading-normal font-semibold text-inherit">' + esc(label) + '</h3>';
+}
+
 /* A section that is only its title: Title, which is a heading with no fold. */
 function plainSection(label, body){
-  return '<div class="field sugg heading"><span>' + esc(label) + '</span>' + body + '</div>';
+  return '<div data-slot="sheet-section" class="' + SECTION_CLASS + ' heading">' +
+    '<div data-slot="sheet-section-head" class="' + SECTION_HEAD_CLASS + '">' + sectionChevron(false, true) + sectionTitle(label, false) + '</div>' +
+    body + '</div>';
 }
+
 function sideSection(label, key, body, count, sub, action){
   const k = 'sugg:' + key;
   /* A subsection with nothing in it but "None yet." has nothing to fold: no
      caret, always shown, the same heading. It gets its caret and its stored
      state back as soon as it has content (the panel is redrawn on every edit). */
   if (sub && /^<p class="empty">[^]*<\/p>$/.test(body) && !/<p/.test(body.slice(1))) {
-    return '<div class="field sugg subsec nocollapse" data-collapse="' + esc(k) + '"><span>' + esc(label) + '</span>' + body + '</div>';
+    return '<div data-slot="sheet-subsection" class="' + SUBSECTION_CLASS + ' nocollapse" data-collapse="' + esc(k) + '">' +
+      '<div data-slot="sheet-section-head" class="' + SECTION_HEAD_CLASS + '">' + sectionChevron(true, true) + sectionTitle(label, true) + '</div>' +
+      body + '</div>';
   }
-  return (sub ? '' : '<hr class="dsep">') +
-    '<details class="field sugg' + (sub ? ' subsec' : '') + '" data-collapse="' + esc(k) + '"' +
-    (sectionCollapsed(k) ? '' : ' open') + '>' +
-    '<summary>' + esc(label) +
-    (count > 1 ? ' <em class="sublabel">' + count + '</em>' : '') +
-    (action ? '<span class="sumaction">' + action + '</span>' : '') + '</summary>' +
+  return '<details data-slot="' + (sub ? 'sheet-subsection' : 'sheet-section') + '" class="' + (sub ? SUBSECTION_CLASS : SECTION_CLASS) + '"' +
+    ' data-collapse="' + esc(k) + '"' + (sectionCollapsed(k) ? '' : ' open') + '>' +
+    '<summary data-slot="sheet-section-head" class="' + SECTION_SUMMARY_CLASS + '">' + sectionChevron(sub, false) + sectionTitle(label, sub) +
+    (count > 1 ? '<em class="sublabel ml-1.5 flex-none text-xs not-italic text-muted-foreground tabular-nums">' + count + '</em>' : '') +
+    (action ? '<span data-slot="sheet-section-action" class="sumaction ml-auto flex flex-none items-center gap-2 whitespace-nowrap">' + action + '</span>' : '') + '</summary>' +
     body +
     '</details>';
 }
@@ -1228,7 +1258,9 @@ function retickSubRows(t, id){
    replaced by a new key on each task open, and unmounted before the project
    panel writes its own markup into #dbody. */
 let drawerSeq = 0;
+let drawerHeadModel = null;   // what the head last drew, so a heading change redraws it rather than patching its text
 function mountDrawerHead(model){
+  drawerHeadModel = model;
   BoardUI.mountFlushed($('#dheadLead'), BoardUI.h(BoardUI.DrawerHeadLead, model));
 }
 function clearDrawerBody(){
@@ -1237,6 +1269,12 @@ function clearDrawerBody(){
 }
 
 function openDrawer(id, focusTitle){
+  /* Another task opening ends a draft from a column's Add button, as closing
+     the drawer would. Its own sub-tasks keep it open. */
+  if (state.draft) {
+    const sub = !locate(id) && locateSub(id);
+    if ((sub ? sub.loc.task.id : id) !== state.draft.id) settleDraft(true);
+  }
   const loc = locate(id);
   if (!loc) {
     /* Not a task, so it may be the id written on a sub-task's line. Its task
@@ -1259,6 +1297,7 @@ function openDrawer(id, focusTitle){
   }
   state.openTask = id;
   if (state.newTaskId !== id) state.newTaskId = null;
+  if (state.addOpener && state.addOpener.id !== id) state.addOpener = null;
   state.openSubParent = null;
   /* Drawn under an open sub-task (see openSubtaskDrawer), the task's own panel
      is only being brought up to date behind it, so the second panel stays. */
@@ -1268,6 +1307,7 @@ function openDrawer(id, focusTitle){
   // may change — every field below is disabled and nothing is wired to it.
   const ro = state.locked;
   const fresh = state.newTaskId === id && !ro;
+  const draftNow = !!state.draft && state.draft.id === id;
   // Same list as the board, Done included: a ticked-off task is in the Done
   // column there, so the panel says the same thing rather than hiding it in a
   // tick box that has nothing to do with the other columns.
@@ -1298,6 +1338,7 @@ function openDrawer(id, focusTitle){
   state.openProject = null;
   $('#drawer').classList.remove('projectview');
   $('#drawer').classList.toggle('readonly', ro);
+  $('#drawer').classList.toggle('drafting', draftNow);   // a draft is not a task yet: nothing to delete
   /* The headline is the one thing on the whole list, so the control for it sits
      in the panel's frame rather than in the run of fields — a decision about
      the task, next to the other one, instead of the eighth thing to scroll
@@ -1308,10 +1349,13 @@ function openDrawer(id, focusTitle){
      The help line truncates rather than wrapping when the drawer is narrow, and
      the read-only one is the sentence worth reading. */
   mountDrawerHead({
-    title: ro ? 'View task (read-only)' : fresh && t.title === 'New task' ? 'New task' : 'Edit task',
-    help: (ro ? 'Read-only — from a backup, nothing here can be changed.' : 'Changes save automatically') +
+    title: ro ? 'View task (read-only)' : fresh && !t.title.trim() ? 'New task' : 'Edit task',
+    help: (ro ? 'Read-only — from a backup, nothing here can be changed.'
+              : draftNow ? 'Saved when you close, once it has a title' : 'Changes save automatically') +
           (authorLong(t) ? ' · ' + authorLong(t) : ''),
-    headline: {
+    // Not on a draft: making it the headline would take the headline off the
+    // task that has it, for a task that may never be made.
+    headline: draftNow ? null : {
       on: !!t.headline,
       label: t.headline ? 'The one thing' : 'Make headline',
       hint: t.headline
@@ -1343,7 +1387,7 @@ function openDrawer(id, focusTitle){
       markDirty(); refreshView(); openDrawer(id);
     }
   };
-  const canStart = !proj && !ro && !state.demo && !listFolder;
+  const canStart = !proj && !ro && !state.demo && !listFolder && !draftNow;
   const startLinks = canStart
     ? '<div class="dlinks"><button type="button" class="btn outline small" id="f-projstart">Start a project</button>' +
       '<button type="button" class="btn outline small" id="f-projpick">Use an existing folder</button></div>' +
@@ -1402,7 +1446,7 @@ function openDrawer(id, focusTitle){
       (bucketAgentOfTask(t) || agentOf(t.to)
         ? '<span class="help">The bucket’s agent does the work. Plan first, it waits for your yes to the plan; free rein, it starts straight away. You review what it makes.</span>'
         : '') +
-      (!DRAWER_HIDDEN.chatwith && chat.available() && !ro
+      (!DRAWER_HIDDEN.chatwith && chat.available() && !ro && !draftNow
         ? '<button type="button" class="btn outline small" id="f-chatwith">New chat with this task</button>'
         : ''),
     /* Read-only — the `repeat:` tag is set by the pa skill, never typed into
@@ -1462,7 +1506,7 @@ function openDrawer(id, focusTitle){
 
   $('#f-title').oninput  = e => {
     t.title = e.target.value; touch();
-    if (fresh) $('#drawerTitle').textContent = t.title && t.title !== 'New task' ? 'Edit task' : 'New task';
+    if (fresh && drawerHeadModel) mountDrawerHead({ ...drawerHeadModel, title: t.title.trim() ? 'Edit task' : 'New task' });
   };
   $('#f-to').onchange = e => {
     const was = agentOf(t.to);
@@ -1997,6 +2041,9 @@ function drawerSections(){
 }
 
 function closeDrawer(){
+  settleDraft(true);
+  const opener = state.addOpener;
+  state.addOpener = null;
   state.openTask = null;
   state.openSubParent = null;
   hideSubPanel();
@@ -2005,6 +2052,10 @@ function closeDrawer(){
   $('#drawer').classList.remove('projectview');
   $('#scrim').classList.remove('open');
   syncHash();
+  if (opener) {
+    const btn = [...document.querySelectorAll('#board [data-add]')].find(b => b.dataset.add === opener.tier);
+    if (btn) btn.focus();
+  }
 }
 
 /* ---- The panel, showing a project instead of a task ----
@@ -2043,14 +2094,18 @@ function openProjectDrawer(name){
 
   const row = r => {
     const di = dueInfo(r.task.due);
+    const color = bucketColor(r.bucket, state.doc.buckets.findIndex(b => b.name === r.bucket));
+    /* The bucket and the column sit above the title, as a board card's bucket does:
+       the eyebrow slot and --card-accent are what theme/board-looks.css draws its dot from. */
     return '<button type="button" class="projrow' + (r.task.done ? ' done' : '') +
-        '" data-open="' + r.task.id + '">' +
-      // Rendered, like the same title on a card and in every other list.
-      '<span class="pt">' + mdInline(r.task.title) + '</span>' +
-      '<span class="pw">' + esc(r.bucket + ' · ' + r.tier) +
+        '" data-open="' + r.task.id + '" style="--card-accent:' + esc(color) + '">' +
+      '<span class="pw" data-slot="item-card-eyebrow"><span class="bucket">' + esc(r.bucket) + '</span>' +
+        '<span>· ' + esc(r.tier) + '</span>' +
         (di ? '<em class="tag due ' + di.cls + '">' + esc(di.label) + '</em>' : '') +
         (r.task.headline ? '<em class="tag">the one thing</em>' : '') +
       '</span>' +
+      // Rendered, like the same title on a card and in every other list.
+      '<span class="pt">' + mdInline(r.task.title) + '</span>' +
     '</button>';
   };
 
@@ -2424,6 +2479,7 @@ document.addEventListener('click', e => {
 
 $('#del').onclick = () => {
   if (state.locked) return;
+  if (state.draft) { settleDraft(false); closeDrawer(); return; }   // nothing made yet, nothing to ask
   const loc = state.openTask && locate(state.openTask);
   if (!loc) return;
   if (!confirm('Delete "' + loc.task.title + '"? This removes it from todo.md when you save.')) return;
@@ -2441,7 +2497,21 @@ document.addEventListener('keydown', e => {
     else if (!state.openTask && !state.openProject && state.selectedIds.size) clearSelection();
     else closeDrawer();
   }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    // Saving a draft with a title makes its card, and the drawer stays on it.
+    const d = draftTask();
+    if (d && d.title.trim()) {
+      const back = document.activeElement && document.activeElement.id;
+      const t = settleDraft(true);
+      if (t) {
+        openDrawer(t.id);
+        const el = back && document.getElementById(back);
+        if (el) { el.focus(); if (el.tagName === 'INPUT' && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); }
+      }
+    }
+    saveFile();
+  }
   // Not while a field has focus — cmd/ctrl+Z there means "undo my last few
   // keystrokes", which the browser already does natively on that one field.
   // Hijacking it for a whole-document undo would be a surprise, not a fix.

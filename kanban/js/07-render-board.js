@@ -13,6 +13,8 @@ function delegatedToAgent(t){
 }
 
 function matches(t, tierName){
+  // A draft from a column's Add button has no card until it is settled.
+  if (state.draft && t.id === state.draft.id) return false;
   // Scoring a task the owner has already finished is busywork, so done ones never
   // count as needing it however they are tagged.
   if (state.unscoredOnly && (t.done || !unscored(t))) return false;
@@ -124,7 +126,20 @@ function shownBuckets(){
     : state.doc.buckets.filter(b => state.bucketFilter.has(b.name));
 }
 
+/* The bucket bar's layout is Tenon's FilterBar (HeaderBars.tsx, BucketBarFrame):
+   it takes the strip, pencil, chips and #q from this page once, and every later
+   draw goes into the same hosts. */
+let bucketFrameMounted = false;
+function ensureBucketFrame(){
+  if (bucketFrameMounted || !window.BoardUI) return;
+  const host = $('#bucketFrame');
+  if (!host) return;
+  bucketFrameMounted = true;
+  BoardUI.mountFlushed(host, BoardUI.h(BoardUI.BucketBarFrame, {}));
+}
+
 function renderTabs(){
+  ensureBucketFrame();
   const wrap = $('#bucketFilters');
   const openIn = b => b.tiers.reduce((m, t) => m + t.tasks.filter(x => !x.done && matches(x, t.name)).length, 0);
   const total = state.doc.buckets.reduce((m, b) => m + openIn(b), 0);
@@ -139,7 +154,7 @@ function renderTabs(){
     color: bucketColor(b.name, i),
     title: 'open tasks — click to toggle, several can be on at once'
   })));
-  BoardUI.mountFlushed(wrap, BoardUI.h(BoardUI.FilterTabs, {
+  BoardUI.mountFlushed(wrap, BoardUI.h(BoardUI.BucketToggles, {
     tabs, label: 'Buckets',
     onToggle: name => {
       if (name === ALL_BUCKETS) state.bucketFilter.clear();
@@ -180,7 +195,7 @@ function renderThemeTabs(){
     return;
   }
   bar.classList.remove('hidden');
-  BoardUI.mountFlushed(wrap, BoardUI.h(BoardUI.FilterTabs, {
+  BoardUI.mountFlushed(wrap, BoardUI.h(BoardUI.BucketToggles, {
     tabs: themes.map((name, i) => ({
       key: name, label: name, on: state.themeFilter.has(name),
       color: BUCKET_COLOR[i % BUCKET_COLOR.length],

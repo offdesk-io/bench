@@ -7,9 +7,21 @@
  * does comes back as a callback. These only draw. Class names, ids and the
  * `.on` / `.hidden` hooks are the strings' own, so board.css and the suites
  * that query them read it unchanged.
+ *
+ * Since 23 Dec 2026 the desktop bars are drawn with Binder's parts: the
+ * headline's chips are its tone badges and Remove its button, and the bucket
+ * strip and the chips beside it are its toggle chips, a strip drawn the way
+ * Binder's FilterChips draws one (web/src/components/FilterChips.tsx), with
+ * the count in a small grey cell. The bucket strip keeps Tenon's ToggleGroup
+ * class names and attributes as hooks. The phone's chrome below is chunk 7's
+ * and still Tenon's.
  */
-import { useRef, useState, type ReactNode } from 'react'
-import { Button, Modal, Tag, ToggleChip, ToggleGroup, type TagTone } from '@tiagopedras/tenon'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Modal, type TagTone } from '@tiagopedras/tenon'
+import { FilterBar, SearchField, SegmentedToggles, Tabs, TabsList, TabsTrigger, ToggleChip, ToneBadge, type ToneBadgeVariant } from '@tiagopedras/tenon-v1/react'
+import { cn } from '@/lib/utils'
+import { usePhone } from './phone'
+import { Button } from '@/components/ui/button'
 import { InlineMd } from './InlineMd'
 
 export interface HeadlineChip { tone?: TagTone, text: string, title?: string, className?: string }
@@ -29,7 +41,7 @@ export function HeadlineBar({ model, onClear }: { model: HeadlineModel | null, o
   if (!model) {
     return (
       <>
-        <span className="hllabel">The one thing</span>
+        <span className="hllabel" data-mono="">The one thing</span>
         <span className="hlempty">
           Nothing set. Drag a card here, or open a task and press <strong>Make this the headline</strong>.
         </span>
@@ -38,13 +50,14 @@ export function HeadlineBar({ model, onClear }: { model: HeadlineModel | null, o
   }
   return (
     <>
-      <span className="hllabel">The one thing</span>
+      <span className="hllabel" data-mono="">The one thing</span>
       <div className="hlmain">
         <div className="hltitle"><InlineMd text={model.title} /></div>
         <div className="hlmeta">
-          <span className="hlwhere">{model.where}</span>
+          <span className="hlwhere" data-mono="">{model.where}</span>
           {model.chips.map((c, i) => (
-            <Tag key={i} tone={c.tone || 'neutral'} className={c.className} title={c.title}>{c.text}</Tag>
+            <ToneBadge key={i} variant={(c.tone || 'neutral') as ToneBadgeVariant}
+              className={cn('tenon-tag', `tenon-tag--${c.tone || 'neutral'}`, c.className)} title={c.title}>{c.text}</ToneBadge>
           ))}
         </div>
       </div>
@@ -53,6 +66,7 @@ export function HeadlineBar({ model, onClear }: { model: HeadlineModel | null, o
         {model.solved && <span className="hldone">solved — pick the next one</span>}
         <Button
           size="sm"
+          variant="outline"
           className="hlclear"
           id="hlClear"
           onClick={e => { e.stopPropagation(); onClear() }}
@@ -74,21 +88,72 @@ export interface FilterTab {
   className?: string
 }
 
-/** One strip of toggle pills: the bucket tabs and the theme tabs. Several can
- *  be on at once, so it is Tenon's ToggleGroup, not a SegmentedControl. */
+/** The Settings page's section tabs: Tenon's Tabs, line variant. Each trigger carries
+ *  `data-value` (the suites and the page find them by it). */
 export function FilterTabs({ tabs, label, onToggle }: {
   tabs: FilterTab[]
   label: string
   onToggle: (key: string) => void
 }) {
   return (
-    <ToggleGroup
+    <Tabs value={tabs.find(t => t.on)?.key} onValueChange={key => onToggle(key as string)}>
+      <TabsList variant="line" aria-label={label}>
+        {tabs.map(t => (
+          <TabsTrigger key={t.key} value={t.key} data-value={t.key} title={t.title} className={cn('tenon-toggle-group__option px-3', t.className)}>{t.label}</TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  )
+}
+
+/** The bucket tabs and the theme tabs: Tenon's SegmentedToggles, several on at once.
+ *  Each segment's button carries `data-value` (07-render-board.js and the suites
+ *  find them by it) and `data-color`, which phoneBuckets() reads. The dot and the
+ *  count are the package's `segment-dot` and `segment-count`. */
+export function BucketToggles({ tabs, label, onToggle }: {
+  tabs: FilterTab[]
+  label: string
+  onToggle: (key: string) => void
+}) {
+  return (
+    <SegmentedToggles
       aria-label={label}
-      value={tabs.filter(t => t.on).map(t => t.key)}
+      className="tenon-toggle-group"
+      values={tabs.filter(t => t.on).map(t => t.key)}
       onToggle={onToggle}
       options={tabs.map(t => ({
-        value: t.key, label: t.label, count: t.count, colour: t.color, title: t.title, className: t.className,
+        value: t.key, label: t.label, color: t.color, count: t.count, title: t.title, 'data-color': t.color, 'data-slot': 'segment',
+        className: cn('tenon-toggle-group__option', t.on && 'tenon-toggle-group__option--on', t.className),
       }))}
+    />
+  )
+}
+
+/* A node the page already has, moved in as it is, so the id and the handlers the
+   classic scripts set on it survive. React never renders into it. */
+function Hold({ node }: { node: HTMLElement | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { if (node && ref.current && node.parentElement !== ref.current) ref.current.appendChild(node) }, [node])
+  return <div ref={ref} style={{ display: 'contents' }} />
+}
+
+/** The row under the top bar, Tenon's FilterBar on one row from 768px: the bucket
+ *  strip, the edit pencil and the chips at the start, the page's own #q at the end.
+ *  The strip, the pencil and the chips are still drawn by the scripts that own them
+ *  (renderTabs(), renderFilterChips()) into their own hosts, which are moved in here
+ *  once. #q is looked up once and the same element passed every time. */
+export function BucketBarFrame() {
+  const nodes = useRef<{ q: HTMLInputElement | null, strip: HTMLElement | null, edit: HTMLElement | null, chips: HTMLElement | null } | undefined>(undefined)
+  if (!nodes.current) {
+    const el = (id: string) => document.getElementById(id)
+    nodes.current = { q: el('q') as HTMLInputElement | null, strip: el('bucketFilters'), edit: el('editBuckets'), chips: el('filterChips') }
+  }
+  const n = nodes.current
+  return (
+    <FilterBar
+      oneRow
+      start={<><Hold node={n.strip} /><Hold node={n.edit} /><Hold node={n.chips} /></>}
+      search={<SearchField input={n.q} />}
     />
   )
 }
@@ -118,8 +183,9 @@ export function FilterChips({ chips }: { chips: FilterChip[] }) {
 }
 
 /* ---------------------------------------------------------------------------
- * The phone's chrome, below 640px: a one-row top bar, a sticky filter row and
- * a bottom tab bar, with the sheets they open. Drawn at every width and hidden
+ * The phone's chrome, below 640px: a sticky filter row and a bottom tab bar,
+ * with the sheets they open. The top bar is the shared AppHeader (ViewTabs.tsx),
+ * which draws no tabs of its own there. Drawn at every width and hidden
  * by board.css above 640px, so there is no second breakpoint in here.
  *
  * Nothing in this half owns a behaviour. Every action comes back as a callback,
@@ -130,26 +196,12 @@ export function FilterChips({ chips }: { chips: FilterChip[] }) {
  * it, and the swipe down is added here.
  * ------------------------------------------------------------------------- */
 
-export interface PhoneAction { id: string, label: string, disabled?: boolean, danger?: boolean, run: () => void }
-export interface PhoneBoard { id: string, label: string, current: boolean }
 export interface PhoneView { id: string, label: string }
 export interface PhoneBucket { key: string, label: string, on: boolean, count?: number, colour?: string }
 export interface PhoneToggle { id: string, label: string, on: boolean, disabled?: boolean, onClick: () => void }
 
 export interface PhoneChromeProps {
   hidden: boolean
-  /** The list's name in "Bench · <name>". Empty leaves the bare title. */
-  board: string
-  /** Read when the board sheet opens. Fewer than two means there is nothing to switch to. */
-  boards: () => PhoneBoard[]
-  onBoard: (id: string) => void
-  /** The signed-in person's face, markup from core/avatar.js. Absent draws a plain one. */
-  avatarHTML?: string
-  accountName: string
-  /** The account sheet's actions, read when it opens. */
-  actions: () => PhoneAction[]
-  /** The status line, "edited 2h ago", read when the account sheet opens. */
-  status: () => string
   views: PhoneView[]
   view: string
   onView: (id: string) => void
@@ -162,6 +214,8 @@ export interface PhoneChromeProps {
   /** The mine toggle, then the buckets editor. */
   toggles: () => PhoneToggle[]
   onEditBuckets: (() => void) | null
+  /** Julia as a tab in the bottom bar: given when she can be asked. */
+  ask?: { open: boolean, onOpen: () => void }
 }
 
 const VIEW_ICONS: Record<string, ReactNode> = {
@@ -202,15 +256,16 @@ function Sheet({ title, subtitle, onClose, children }: {
   )
 }
 
-type SheetName = 'board' | 'account' | 'bucket' | 'filters' | null
+type SheetName = 'bucket' | 'filters' | null
 
 export function PhoneChrome(p: PhoneChromeProps) {
+  const phone = usePhone()
   const [sheet, setSheet] = useState<SheetName>(null)
   const [searching, setSearching] = useState(false)
   if (p.hidden) return null
   const close = () => setSheet(null)
-  /* Sheets close before the action runs, so the modal an action opens (Settings,
-     Backups) is not fought over by this one handing focus back to its opener. */
+  /* The sheet closes before the action runs, so the modal an action opens (the
+     bucket editor) is not fought over by this one handing focus back to its opener. */
   const then = (run: () => void) => () => { close(); window.setTimeout(run, 40) }
 
   const buckets = p.buckets()
@@ -223,32 +278,15 @@ export function PhoneChrome(p: PhoneChromeProps) {
       : picked.length + ' buckets'
   const toggles = p.toggles()
   const active = toggles.filter(t => t.on).length
-  const boards = sheet === 'board' ? p.boards() : []
 
   return (
     <>
-      <div className="phtop" id="phTop">
-        {p.board ? (
-          <button type="button" className="phboard" id="phBoard" aria-haspopup="dialog" onClick={() => setSheet('board')}>
-            <span className="phbrand">Bench</span><span className="phdot" aria-hidden="true">·</span>
-            <span className="phname">{p.board}</span><span aria-hidden="true">▾</span>
-          </button>
-        ) : <span className="phbrand">Bench</span>}
-        <button type="button" className="phavatar" id="phAvatar" aria-haspopup="dialog"
-                aria-label={'Account and options' + (p.accountName ? ', ' + p.accountName : '')}
-                onClick={() => setSheet('account')}>
-          {p.avatarHTML
-            ? <span dangerouslySetInnerHTML={{ __html: p.avatarHTML }} />
-            : <Icon><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z" /></Icon>}
-        </button>
-      </div>
-
       {p.showFilters && (
         <div className={'phfilters' + (searching ? ' searching' : '')} id="phFilters">
           {searching ? (
             <>
-              <input type="search" id="phSearch" className="phsearch" placeholder="Search tasks…"
-                     aria-label="Search tasks" autoFocus value={p.query}
+              <input type="search" id="phSearch" className="phsearch" placeholder="Filter tasks…"
+                     aria-label="Filter tasks" autoFocus value={p.query}
                      onChange={e => p.onSearch(e.target.value)} />
               <button type="button" className="phcancel" id="phCancel"
                       onClick={() => { p.onSearch(''); setSearching(false) }}>Cancel</button>
@@ -256,7 +294,7 @@ export function PhoneChrome(p: PhoneChromeProps) {
           ) : (
             <>
               <button type="button" className={'phiconbtn' + (p.query ? ' on' : '')} id="phSearchBtn"
-                      aria-label={p.query ? 'Search tasks, searching for ' + p.query : 'Search tasks'}
+                      aria-label={p.query ? 'Filter tasks, filtering for ' + p.query : 'Filter tasks'}
                       onClick={() => setSearching(true)}>
                 <Icon><path d="M10.5 4a6.5 6.5 0 1 0 4 11.6l4.4 4.4 1.4-1.4-4.4-4.4A6.5 6.5 0 0 0 10.5 4zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z" /></Icon>
               </button>
@@ -280,32 +318,14 @@ export function PhoneChrome(p: PhoneChromeProps) {
             <span>{v.label}</span>
           </button>
         ))}
+        {/* The one Ask Julia control at this width; AskJulia draws none then, and this is drawn only here. */}
+        {phone && p.ask && (
+          <button type="button" id="askJulia" className="phtab" aria-expanded={p.ask.open} title="Ask Julia about the whole list" onClick={p.ask.onOpen}>
+            <Icon><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z" /></Icon>
+            <span>Ask Julia</span>
+          </button>
+        )}
       </nav>
-
-      {sheet === 'board' && (
-        <Sheet title="Switch list" onClose={close}>
-          <div className="phrows">
-            {boards.map(b => (
-              <button key={b.id} type="button" className="phrow" data-board={b.id}
-                      aria-current={b.current ? 'true' : undefined}
-                      onClick={b.current ? close : then(() => p.onBoard(b.id))}>
-                <span>{b.label}</span>{b.current && <span aria-hidden="true">✓</span>}
-              </button>
-            ))}
-          </div>
-        </Sheet>
-      )}
-
-      {sheet === 'account' && (
-        <Sheet title={p.accountName || 'Bench'} subtitle={p.status()} onClose={close}>
-          <div className="phrows">
-            {p.actions().map(a => (
-              <button key={a.id} type="button" className={'phrow' + (a.danger ? ' danger' : '')} data-action={a.id}
-                      disabled={a.disabled} onClick={then(a.run)}>{a.label}</button>
-            ))}
-          </div>
-        </Sheet>
-      )}
 
       {sheet === 'bucket' && (
         <Sheet title="Buckets" onClose={close}>

@@ -3,9 +3,8 @@
 /* =========================================================================
    The focus prompt
 
-   The PA's one way in, at the bottom centre of every view. With nothing in
-   focus it sits collapsed as "Ask the PA", and opening it asks about the whole
-   list, with no chip. A hold puts one thing in focus instead (hold.ts: a board
+   The PA's one way in. With nothing in focus the way in is the Ask Julia
+   button in the top bar, and opening it asks about the whole list, with no chip. A hold puts one thing in focus instead (hold.ts: a board
    or timeline card, a drawer sub-task or a drawer section), and while it lasts
    the prompt is open on that, its chip naming it. FocusPrompt.tsx draws it;
    this is everything around it: when it shows, what its chip says, the message
@@ -36,8 +35,9 @@ const FOCUS_DONE_MS = 4000;    // how long Done, or an error, stays before fadin
 const FOCUS_FADE_MS = 300;
 
 let fpNode = null;
+let askNode = null;   // the floating Ask Julia button's own node
 let fpSeq = 0;
-/* The conversation on screen, or null, which is the prompt collapsed. */
+/* The conversation on screen, or null, which is no prompt. */
 let fp = null;
 let fpShown = '';
 
@@ -152,21 +152,19 @@ function fpRender(){
     document.body.appendChild(fpNode);
   }
   const c = fp;
-  // Collapsed whenever the PA could be asked and nothing is open: a locked
-  // tab, or a board with no chat engine, has no PA to ask.
-  const collapsed = !c && !!state.doc && claudeOn();
+  /* The way in is the floating Ask Julia button (#askJulia), at the bottom right
+     and drawn whenever the PA could be asked. Its own node, like the prompt's,
+     and kept through a spotlight. */
+  if (!askNode) {
+    askNode = document.createElement('div');
+    askNode.setAttribute('data-focus-keep', '');
+    document.body.appendChild(askNode);
+  }
+  if (typeof renderPhoneChrome === 'function') renderPhoneChrome();
+  BoardUI.mount(askNode, state.doc && claudeOn() ? BoardUI.h(BoardUI.AskJulia, { open: !!c && c.kind === 'list', onOpen: fpOpenList }) : null);
   fpShown = fpShowing();
   document.body.classList.toggle('focus-prompting', !!c);
-  document.body.classList.toggle('focus-prompt-collapsed', collapsed);
-  if (!c && !collapsed) { BoardUI.mount(fpNode, null); return; }
-  if (collapsed) {
-    BoardUI.mount(fpNode, BoardUI.h(BoardUI.FocusPrompt, {
-      collapsed: true, onOpen: fpOpenList,
-      focusId: 0, chip: null, placeholder: '', phase: 'idle', line: '', time: '', fading: false, leaving: false,
-      onSend: fpSend,
-    }));
-    return;
-  }
+  if (!c) { BoardUI.mount(fpNode, null); return; }
   const list = c.kind === 'list';
   BoardUI.mount(fpNode, BoardUI.h(BoardUI.FocusPrompt, {
     focusId: c.id, chip: c.chip, placeholder: list ? fpListPlaceholder() : c.placeholder,
@@ -220,7 +218,16 @@ function fpHide(c){
   if (fp !== c || c.leaving) return;
   c.leaving = true;
   fpRender();
-  setTimeout(() => { if (fp === c) { fp = null; fpRender(); } }, fpFadeMs());
+  setTimeout(() => {
+    if (fp !== c) return;
+    fp = null; fpRender();
+    /* Focus goes back to whichever Ask Julia control opened the whole-list prompt, there is only one at a time. */
+    if (c.kind !== 'list') return;
+    setTimeout(() => {   // once React has taken the prompt out
+      const a = $('#askJulia'), at = document.activeElement;
+      if (a && !fp && (!at || at === document.body)) a.focus();
+    }, 60);
+  }, fpFadeMs());
 }
 
 function fpSend(text){

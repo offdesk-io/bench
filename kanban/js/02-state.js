@@ -151,6 +151,11 @@ const state = {
   /* The task a drawer was opened on straight from + Add task. Its Bucket, Due
      and Delegate to sit under the title until another card opens. */
   newTaskId: null,
+  addOpener: null,
+  /* That task while it is still a draft: { id, tiersBefore, floor }, the
+     columns there were before it, and the list as saved (docText()) when
+     markDirty() last looked. See addTask() and settleDraft() in 18-timeline.js. */
+  draft: null,
   openTask: null,
   /* Set while the drawer shows a sub-task: the task it belongs to, which is where
      the Back button goes. openTask holds the sub-task's own id then, the six

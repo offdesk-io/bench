@@ -1,0 +1,191 @@
+/* The board and the bars above it, in Binder's look.
+ *
+ * The first half is Binder's own rules for its board in the OFFDESK theme
+ * (web/src/theme-offdesk.css in Binder): the parts that draw Bench's board
+ * carry the same data-slot names (components/board-column.tsx, TaskCard.tsx),
+ * so the rules are Binder's as written, less the fold, the calendar and the
+ * pages Bench has none of. Like Binder's, they are in no layer, so they beat
+ * the parts' Tailwind classes, which are the plain light and dark look.
+ *
+ * The second half is what Bench has that Binder's board does not: the card
+ * held by a long press, the one thing, the column's pencil and sort toggle,
+ * the drop line, the bucket strip and the headline above the columns.
+ *
+ * Column marker: a rule along the column's top, in the stage's colour (BoardView.tsx),
+ * or the theme's faint line colour for a column with none. No dot.
+ */
+
+/* Column colours, Binder's pipeline stages (web/src/index.css in Binder). BoardView.tsx gives each column its
+ * stage; the OFFDESK theme draws it as the rule along the column's top and the other themes as the edge on its
+ * left. Only Backlog's parked grey changes with the mode. */
+:root {
+  --stage-lead: #9ba2ad;
+  --stage-in-conversation: #f27b3e;
+  --stage-proposal-sent: #f2c500;
+  --stage-won: #419b62;
+  --stage-parked: #595f6a;
+}
+:root.dark { --stage-parked: #808693; }
+
+/* ---- Binder's board, OFFDESK theme ---- */
+
+/* Small printed labels, in the type Tenon gives a table's head. Never for sentences or names. */
+.theme-offdesk :is([data-slot="item-card-eyebrow"], [data-slot="board-column-head"] > div > span, [data-slot="column-add"]) {
+    font-family: var(--mono-font);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+.theme-offdesk :is([data-slot="item-card-eyebrow"], [data-slot="board-column-head"] > div > span) {
+    color: var(--muted-foreground);
+}
+
+/* Surfaces: a panel with a 1px line edge. */
+.theme-offdesk [data-slot="item-card"] { box-shadow: 0 0 0 1px var(--border); }
+
+/* Cards. */
+.theme-offdesk [data-slot="item-card-title"] { font-weight: 600; }
+.theme-offdesk [data-slot="item-card"] { padding: 12px; }
+.theme-offdesk [data-slot="item-card-eyebrow"] { font-size: 10px; }
+.theme-offdesk [data-slot="item-card-tags"] [data-slot="badge"] { font-size: 11px; font-weight: 500; }
+/* Keyed on role, which every card that opens takes: tailwind-merge drops
+   cursor-pointer from a draggable card in favor of cursor-grab. */
+.theme-offdesk [data-slot="item-card"][role="button"]:hover { box-shadow: 0 0 0 1px var(--muted-foreground); }
+.theme-offdesk [data-slot="item-card-title"] { font-size: 14px; line-height: 1.3; }
+
+/* A label holding a figure keeps its case. */
+.theme-offdesk [data-slot="board-column-head"] [data-slot="board-total"] { text-transform: none; }
+.theme-offdesk [data-slot="board-count"][data-count-unit]::after { content: " " attr(data-count-unit); }
+
+/* The board: no column boxes. A rule on each column along the top, a hairline below the set and one between columns. */
+.theme-offdesk [data-slot="board"] {
+    gap: 0;
+    padding: 0 4px;
+    scroll-padding-inline: 4px;
+    border-width: 0 0 1px;
+    border-style: solid;
+    border-color: var(--border);
+}
+.theme-offdesk [data-slot="board-column"] {
+    background-color: transparent;
+    border: 0;
+    border-inline-start: 1px solid var(--border) !important;
+    padding: 16px 12px;
+}
+.theme-offdesk [data-slot="board-column"]:first-of-type {
+    border-inline-start: 0 !important;
+    padding-inline-start: 0;
+}
+.theme-offdesk [data-slot="board-column"]:last-of-type { padding-inline-end: 0; }
+
+/* Head: the title, then a mono row with the count and the total. The pencil sits in the title's corner, where
+ * Binder keeps its fold, so the row under it runs the column's full width. */
+.theme-offdesk [data-slot="board-column-head"] { position: relative; padding: 0 0 16px; }
+.theme-offdesk [data-slot="board-column-head"] > .coledit { position: absolute; top: 0; right: 0; }
+.theme-offdesk [data-slot="board-column-head"] > div { flex-wrap: wrap; justify-content: space-between; row-gap: 4px; }
+.theme-offdesk [data-slot="board-column-head"] h2,
+.theme-offdesk [data-slot="board-column-head"] h3 { flex-basis: 100%; font-size: 15px; line-height: 24px; }
+.theme-offdesk [data-slot="board-column-head"] > div > span {
+    background: none;
+    padding: 0;
+    line-height: 1.3;
+}
+
+/* Status: a rule on top of the column. */
+.theme-offdesk [data-slot="board-column"] {
+    border-top: 3px solid var(--column-colour, var(--faint)) !important;
+}
+
+/* Body: the cards sit straight in the column. A column being dropped on is filled and outlined. */
+.theme-offdesk [data-slot="board-column"] [data-slot="board-column-body"] { margin: 0; padding: 0; }
+.theme-offdesk [data-slot="board-column"][data-drop="accept"] [data-slot="board-column-body"] {
+    background-color: var(--hover);
+    box-shadow: none;
+    outline: 2px dashed var(--orange);
+    outline-offset: 2px;
+}
+.theme-offdesk [data-slot="board-empty"] { border: 0; justify-content: flex-start; }
+
+/* "Add task": a line of text under a hairline. The foot of a column is the ghost Button, its fill taking the 4px the
+ * board keeps clear of its clipping edge, so the text stays level with the cards; the focus ring is drawn inside. */
+.theme-offdesk [data-slot="board-column-footer"] { margin-top: 24px; padding: 12px 0 0; border-color: var(--border); }
+.theme-offdesk [data-slot="column-add"] { width: calc(100% + 8px); margin-inline: -4px; padding-inline: 3px; }
+.theme-offdesk [data-slot="column-add"]:focus-visible { outline-offset: -2px; }
+
+/* ---- What Bench's board has of its own ---- */
+
+/* The author line on a card's eyebrow is words, not a label. */
+.theme-offdesk [data-slot="item-card-eyebrow"] .byline {
+    font-family: var(--sans-font);
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+}
+/* The bucket's name is its colour; the rest of the eyebrow is muted. */
+[data-slot="item-card-eyebrow"] .bucket { font-weight: 600; }
+
+/* How the card shows its bucket: a dot in the bucket's colour beside its name, the dot being the name's ::before. */
+[data-slot="item-card-eyebrow"] .bucket::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background-color: var(--card-accent);
+    vertical-align: 0.5px;
+}
+
+/* Pressed and held (TaskCard.tsx, board.css): the glow and the gradient ring are board.css's, on any card. On this
+ * one, which has no border and keeps its stripe inside its edge, the ring sits evenly 1px out, where the other cards'
+ * border ends, and the corners stay the theme's. */
+[data-slot="item-card"]:is(.is-held, .is-releasing) { border-radius: var(--radius-md); }
+[data-slot="item-card"]:is(.is-held, .is-releasing)::after { inset: -1px; border-radius: calc(var(--radius-md) + 1px); }
+
+/* The one thing: the same card, marked with a tint and a line in the accent. */
+[data-slot="item-card"].onething {
+    background-color: color-mix(in srgb, var(--orange, var(--primary)) 6%, var(--card));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--orange, var(--primary)) 45%, transparent);
+}
+
+/* The column's pencil: renaming a column is rarer than anything else in its head, so it shows when the head is
+ * pointed at or focused, and always on a screen that cannot hover. */
+[data-slot="board-column-head"] .coledit { opacity: 0; pointer-events: none; transition: opacity .12s ease; }
+[data-slot="board-column-head"]:hover .coledit,
+[data-slot="board-column-head"] .coledit:focus-visible { opacity: 1; pointer-events: auto; }
+@media (hover: none) { [data-slot="board-column-head"] .coledit { opacity: 1; pointer-events: auto; } }
+
+/* The sort toggle, on: a label in the accent, as the theme marks a chosen thing. */
+[data-slot="board-column-head"] .sortbtn.on { color: var(--accent-text); }
+
+/* The drop line between cards is Tenon's DropLine, in the theme's focus colour. */
+.theme-offdesk .tenon-dropline { --tenon-dropline-color: var(--orange); }
+
+/* ---- The bars above the board, in Binder's parts' class lists ---- */
+@layer components {
+  /* The search box beside the bucket strip is the page's own #q, which Tenon's SearchField moves into the filter bar
+   * and gives its look. board.css's 33px floor on every search input would make it 1px too tall. */
+  #q { min-height: 0; }
+
+  /* The one thing: empty, a dashed slot that says what it is for; set, a panel marked as the one-thing card is. Its
+   * layout stays board.css's, which lays it out again on a phone. */
+  .headline {
+    @apply rounded-md border border-dashed border-border bg-transparent px-4 py-3 shadow-none;
+  }
+  .headline.set {
+    @apply cursor-pointer border-solid;
+    background-color: color-mix(in srgb, var(--orange, var(--primary)) 6%, var(--card));
+    border-color: color-mix(in srgb, var(--orange, var(--primary)) 45%, transparent);
+  }
+  .headline.set:hover { border-color: var(--orange, var(--primary)); }
+  .headline.over {
+    @apply border-solid bg-[var(--hover,var(--muted))];
+    outline: 2px dashed var(--orange, var(--ring));
+    outline-offset: 2px;
+  }
+  .headline .hltitle { @apply text-base leading-snug font-semibold text-foreground; }
+  .headline .hlempty { @apply text-sm text-muted-foreground; }
+  .headline .hlempty strong { @apply font-semibold text-foreground; }
+  .headline .hlage { @apply text-xs text-muted-foreground; }
+}

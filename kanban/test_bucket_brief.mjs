@@ -38,7 +38,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-brief-test-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -160,11 +160,11 @@ try {
     await new Promise(r => setTimeout(r, 120));
     const sections = [...document.querySelectorAll('[data-brief-section]')].map(b => b.value);
     return {
-      heading: document.querySelector('.tenon-modal__title:not(.aic-box *)')?.textContent || '',
+      heading: document.querySelector('[data-slot="dialog-title"]:not(.aic-box *)')?.textContent || '',
       summary: document.querySelector('#briefSummary')?.value ?? null,
       sections,
-      sub: document.querySelector('.tenon-modal__subtitle:not(.aic-box *)')?.textContent || '',
-      buttons: [...document.querySelectorAll('.tenon-modal__footer button')].map(b => b.textContent)
+      sub: document.querySelector('[data-slot="dialog-description"]:not(.aic-box *)')?.textContent || '',
+      buttons: [...document.querySelectorAll('[data-slot="dialog-footer"] button')].map(b => b.textContent)
     };
   })()`)
   check('the brief sheet opened', sheet.summary !== null)
@@ -180,7 +180,7 @@ try {
   // --- Cancel puts the editor back, and sends nothing of its own ------------
   const beforeCancel = await evalJS(`window.__sent.length`)
   const cancelled = await evalJS(`(async () => {
-    [...document.querySelectorAll('.tenon-modal__footer button')].find(b => b.textContent === 'Cancel').click();
+    [...document.querySelectorAll('[data-slot="dialog-footer"] button')].find(b => b.textContent === 'Cancel').click();
     await new Promise(r => setTimeout(r, 120));
     return { rows: document.querySelectorAll('.bkrow').length, sent: window.__sent.length };
   })()`)
@@ -201,7 +201,7 @@ try {
     const sections = document.querySelectorAll('[data-brief-section]');
     sections[1].value = 'Triage, edited.';
     sections[1].dispatchEvent(new Event('input'));
-    [...document.querySelectorAll('.tenon-modal__footer button')].find(b => b.textContent === 'Save brief').click();
+    [...document.querySelectorAll('[data-slot="dialog-footer"] button')].find(b => b.textContent === 'Save brief').click();
     await new Promise(r => setTimeout(r, 200));
     const last = window.__sent[window.__sent.length - 1] || {};
     return {
@@ -235,7 +235,7 @@ try {
       stream: 'general', text: '# <Bucket name>\\n\\n<!-- NOT FILLED IN YET -->\\n' };
     document.querySelector('.bkrow [data-brief]').click();
     await new Promise(r => setTimeout(r, 120));
-    const prose = document.querySelector('.tenon-modal__box .repdoc')?.textContent || '';
+    const prose = document.querySelector('[data-slot="dialog-content"] .repdoc')?.textContent || '';
     return { prose, summary: document.querySelector('#briefSummary')?.value ?? null };
   })()`)
   check('a brief with no file says so', /No brief yet/.test(fresh.prose), fresh.prose.slice(0, 120))
@@ -258,7 +258,7 @@ try {
     const box = document.querySelectorAll('[data-brief-section]')[0];
     box.value = 'Now written.';
     box.dispatchEvent(new Event('input'));
-    [...document.querySelectorAll('.tenon-modal__footer button')].find(b => b.textContent === 'Save brief').click();
+    [...document.querySelectorAll('[data-slot="dialog-footer"] button')].find(b => b.textContent === 'Save brief').click();
     await new Promise(r => setTimeout(r, 200));
     const last = window.__sent[window.__sent.length - 1] || {};
     return { text: last.body ? JSON.parse(last.body).text : '' };
@@ -294,7 +294,7 @@ try {
     const mode = document.querySelector('#briefMode');
     mode.value = 'free-rein';
     mode.dispatchEvent(new Event('change'));
-    [...document.querySelectorAll('.tenon-modal__footer button')].find(b => b.textContent === 'Save brief').click();
+    [...document.querySelectorAll('[data-slot="dialog-footer"] button')].find(b => b.textContent === 'Save brief').click();
     await new Promise(r => setTimeout(r, 500));
     const last = window.__sent[window.__sent.length - 1] || {};
     return last.body ? JSON.parse(last.body).text : '';
@@ -312,7 +312,7 @@ try {
     await new Promise(r => setTimeout(r, 120));
     document.querySelector('.bkrow [data-brief]').click();
     await new Promise(r => setTimeout(r, 120));
-    [...document.querySelectorAll('.tenon-modal__footer button')].find(b => b.textContent === 'Save brief').click();
+    [...document.querySelectorAll('[data-slot="dialog-footer"] button')].find(b => b.textContent === 'Save brief').click();
     await new Promise(r => setTimeout(r, 500));
     const last = window.__sent[window.__sent.length - 1] || {};
     return last.body ? JSON.parse(last.body).text : '';

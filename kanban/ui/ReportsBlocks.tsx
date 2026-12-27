@@ -27,7 +27,6 @@
  * being found by selector.
  */
 import type { CSSProperties, ReactNode } from 'react'
-import { Stat } from '@tiagopedras/tenon'
 import { InlineMd } from './InlineMd'
 
 /* ---- shared: one finished task as a row ---- */
@@ -110,10 +109,13 @@ function CategoryRow({ row }: { row: CategoryRowData }) {
   )
 }
 
+/* The total's sentence, `totalLine`, headed Overview's figures from 23 Dec 2026
+   to 24 Dec 2026 and is a line under this heading again. */
 export function CompletedByCategory({ total, totalLine, rows, emptyMessage }: CompletedByCategoryData) {
   return (
     <>
-      <Stat eyebrow="Completed" value={total} caption={totalLine} />
+      <h2>By bucket</h2>
+      {total ? <p className="note">{total} {totalLine}</p> : null}
       {total
         ? rows.map(r => <CategoryRow key={r.name} row={r} />)
         : <div className="empty">{emptyMessage}</div>}
@@ -284,10 +286,11 @@ export function WeeklyTrend({ chartType, onChartType, weeks, series, onToggleSer
     <>
       <div className="trendhead">
         <h2>Weekly pace</h2>
-        <span className="tabs small" data-trendtype-group role="group" aria-label="Line or bars">
+        <span className="tabs small" data-trendtype-group role="group" aria-label="Line or bars" data-slot="segmented-control">
           {(['line', 'bars'] as const).map(id => (
             <button key={id} type="button" className={'tab' + (id === chartType ? ' on' : '')}
-              data-trendtype={id} aria-pressed={id === chartType} onClick={() => onChartType(id)}>
+              data-trendtype={id} data-state={id === chartType ? 'checked' : 'unchecked'}
+              aria-pressed={id === chartType} onClick={() => onChartType(id)}>
               {id === 'line' ? 'Line' : 'Bars'}
             </button>
           ))}
@@ -313,7 +316,7 @@ export function WeeklyTrend({ chartType, onChartType, weeks, series, onToggleSer
         </div>
         <div className="trendkey">
           {series.map(s => (
-            <button key={s.name} className={'tkey' + (s.hidden ? ' off' : '')} data-trendkey={s.name}
+            <button key={s.name} data-slot="toggle-chip" className={'tkey' + (s.hidden ? ' off' : '')} data-trendkey={s.name}
               style={{ ['--bc' as string]: s.color } as CSSProperties} aria-pressed={!s.hidden}
               title="Show or hide this bucket" onClick={() => onToggleSeries(s.name)}>
               <i></i>{s.name}

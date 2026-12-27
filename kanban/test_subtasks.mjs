@@ -26,7 +26,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-subtasks-test-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -167,7 +167,7 @@ try {
   check('the panel says it is a sub-task', await evalJS(`document.querySelector('#subTitle').textContent`) === 'View sub-task (read-only)')
   check('what it takes from its task is faded, and what it has of its own is not', await evalJS(`
     [...document.querySelectorAll('#sbody .field')].filter(f => f.classList.contains('inherited'))
-      .map(f => f.querySelector('span').textContent).join('|')`) === 'Impact|Due|Task|Bucket')
+      .map(f => f.querySelector('label, span').textContent).join('|')`) === 'Impact|Due|Task|Bucket')
   check('the assignee and the state are its own', await evalJS(`
     document.querySelector('#s-to').value === 'Morgan' || document.querySelector('#s-to').selectedOptions[0].textContent === 'Morgan'`))
   check('the step\'s note is in the panel', await evalJS(`!!document.querySelector('#sbody #s-note')`))

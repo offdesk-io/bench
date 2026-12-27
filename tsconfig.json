@@ -21,6 +21,9 @@
       "node"
     ],
     "paths": {
+      "@/*": [
+        "./kanban/ui/*"
+      ],
       "@tiagopedras/agents-engine/react": [
         "../PACKAGES/agents-engine/react/index.ts"
       ],

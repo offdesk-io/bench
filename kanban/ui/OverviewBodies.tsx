@@ -1,13 +1,19 @@
-/* What is inside Overview's four reference columns and its Context column.
+/* What is inside Overview's three reference panels and its Context column.
  *
  * Big rocks, This week and Quick wins each build a list of
  * blocks in 10-reference-sections.js and hand it over as data: a run of cards,
- * a group under a heading, a note about what was left out. This draws them. A
- * card is Tenon's `Card` with the board's `ref` class kept on it, for the
+ * a group under a heading, a note about what was left out. This draws them.
+ *
+ * A card is drawn as Binder's ItemCard, the way the board's TaskCard is, since
+ * 23 Dec 2026: ItemCard's class lists and data-slot names written out, with
+ * Tenon's class names kept on its parts (`tenon-card`, `__head`, `__tick`,
+ * `__eyebrow`, `__title`, `__tags`, `__dismiss`) and the board's `ref` class, for the
  * message underneath, which `capMsgCards()` measures as `.ref .msg` after the
- * paint. The tick box, the dimming of a finished card and the Dismiss and
- * Not this week button are Card's own (`onDoneChange`, `done`, `onDismiss`),
- * calling `refActions` in 25-archiving.js. The title, Show them again and the
+ * paint. Inside Overview's sheet the OFFDESK theme draws the cards as rows of
+ * their panel, a hairline between them (theme/overview-looks.css). The tick
+ * box and the Dismiss and Not this week button call `refActions` in
+ * 25-archiving.js, and stop their click there, as Tenon's Card did, so the
+ * delegated listener on `#lists` never sees it. The title, Show them again and the
  * sort toggle are still attributes (`data-open`, `data-quickrestore`,
  * `data-quicksort`) read by the delegated listener on `#lists`, which also
  * serves the drawer and Plans, not React yet.
@@ -18,8 +24,11 @@
  */
 import { Fragment } from 'react'
 import type { CSSProperties } from 'react'
-import { Alert, Card, ColumnEmpty, Pill, Tag } from '@tiagopedras/tenon'
-import type { Chip } from './TaskCard'
+import { Card, Pill, Tag } from '@tiagopedras/tenon'
+import { Alert, AlertDescription } from '@tiagopedras/tenon-v1/react'
+import { cn } from '@/lib/utils'
+import { BoardEmpty } from '@/components/board-column'
+import { ChipSpan as TaskChip, type Chip } from './TaskCard'
 import { InlineMd } from './InlineMd'
 
 export interface RefModel {
@@ -30,7 +39,9 @@ export interface RefModel {
   done: boolean
   /** The title as written, inline Markdown and all. */
   title: string
-  /** Bucket, parent and column, since the card is shown away from its own. */
+  /** The bucket, named above the title as a board card names it. */
+  bucket: string
+  /** Parent and column after it, since the card is shown away from its own. */
   where: string
   chips: Chip[]
   /** Message, prompt, agenda or Jira note, as the drawer's own builders draw it. */
@@ -58,9 +69,8 @@ function ChipSpan({ c }: { c: Chip }) {
   return <span className={c.cls} data-project={c.project} title={c.title}>{c.text}</span>
 }
 
-/* What a card's controls do. They are props on Tenon's Card, which stops a click
-   on its tick box and its buttons there, so the delegated listener on `#lists`
-   never sees them. The functions are `refActions` in 25-archiving.js. */
+/* What a card's controls do. RefCard stops a click on its tick box and its
+   button there, so the delegated listener on `#lists` never sees them. The functions are `refActions` in 25-archiving.js. */
 export interface RefActions {
   /** `sub` is the sub-step's line, or undefined for a task. */
   tick: (id: string, sub?: number) => void
@@ -73,40 +83,67 @@ const DISMISS_TITLE = 'Dismiss this suggestion. Nothing about the task changes â
 export function RefCard({ m, on }: { m: RefModel, on: RefActions }) {
   const target = m.sub != null ? m.sub : undefined
   const dismiss = m.unweek
-    ? { onDismiss: () => on.unweek(m.id, target), dismissLabel: <span title="Take this out of the week">Not this week</span> }
+    ? { act: () => on.unweek(m.id, target), label: 'Not this week', title: 'Take this out of the week' }
     : m.quickDismiss != null
-      ? { onDismiss: () => on.dismissQuick(m.quickDismiss as string), dismissLabel: <span title={DISMISS_TITLE}>Dismiss</span> }
-      : {}
+      ? { act: () => on.dismissQuick(m.quickDismiss as string), label: 'Dismiss', title: DISMISS_TITLE }
+      : null
   return (
-    <Card
-      as="article"
-      className="ref"
-      accent={m.color}
-      style={{ ['--bc' as string]: m.color } as CSSProperties}
-      done={m.done}
-      onDoneChange={() => on.tick(m.id, target)}
-      doneLabel={m.done ? 'Mark as not done' : 'Mark as done'}
-      title={
-        <button
-          className="reftitle"
-          data-open={m.id}
-          title="Open this task"
-        ><InlineMd text={m.title} /></button>
-      }
-      {...dismiss}
+    <article
+      data-slot="item-card"
+      className={cn(
+        'tenon-card ref relative flex min-w-0 flex-col gap-1.5 rounded-md bg-card p-4 text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10',
+        m.done && 'done',
+      )}
+      style={{ ['--bc' as string]: m.color, ['--card-accent' as string]: m.color } as CSSProperties}
     >
-      <div className="refwhere">{m.where}</div>
-      {m.chips.length ? <div className="meta">{m.chips.map((c, i) => <ChipSpan key={i} c={c} />)}</div> : null}
-      {m.bodyHTML ? <div className="refbody" dangerouslySetInnerHTML={{ __html: m.bodyHTML }} /> : null}
-    </Card>
+      <div data-slot="item-card-eyebrow" className="refwhere tenon-card__eyebrow flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground">
+        <span className="bucket max-w-[70%] flex-none truncate text-[var(--card-accent)]">{m.bucket}</span>
+        {m.where ? <span className="refrest min-w-0">{'\u00b7 ' + m.where}</span> : null}
+      </div>
+      <div data-slot="item-card-head" className="tenon-card__head flex min-w-0 items-start gap-2.5">
+        <input
+          type="checkbox"
+          data-slot="item-card-tick"
+          className="tenon-card__tick mt-0.5 size-4 flex-none accent-primary"
+          checked={m.done}
+          aria-label={m.done ? 'Mark as not done' : 'Mark as done'}
+          onClick={e => e.stopPropagation()}
+          onChange={() => on.tick(m.id, target)}
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div data-slot="item-card-title" className="tenon-card__title m-0 min-w-0 text-sm leading-tight font-medium">
+            <button
+              className="reftitle"
+              data-open={m.id}
+              title="Open this task"
+            ><InlineMd text={m.title} /></button>
+          </div>
+          {m.chips.length
+            ? <div data-slot="item-card-tags" className="meta tenon-card__tags flex flex-wrap items-center gap-1.5">{m.chips.map((c, i) => <TaskChip key={i} c={c} />)}</div>
+            : null}
+          {m.bodyHTML ? <div className="refbody" dangerouslySetInnerHTML={{ __html: m.bodyHTML }} /> : null}
+          {dismiss ? (
+            <div data-slot="item-card-footer" className="flex">
+              <button
+                type="button"
+                data-slot="item-card-dismiss"
+                className="tenon-card__dismiss"
+                title={dismiss.title}
+                onClick={e => { e.stopPropagation(); dismiss.act() }}
+              >{dismiss.label}</button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </article>
   )
 }
 
 function Empty({ which }: { which: EmptyKind }) {
   switch (which) {
-    case 'week': return <ColumnEmpty>Nothing is tagged <code>week</code> yet.</ColumnEmpty>
-    case 'rocks': return <ColumnEmpty>No high impact, L effort tasks.</ColumnEmpty>
-    case 'quick': return <ColumnEmpty>Nothing small enough to clear in a gap.</ColumnEmpty>
+    case 'week': return <BoardEmpty>Nothing is tagged <code>week</code> yet.</BoardEmpty>
+    case 'rocks': return <BoardEmpty>No high impact, L effort tasks.</BoardEmpty>
+    case 'quick': return <BoardEmpty>Nothing small enough to clear in a gap.</BoardEmpty>
   }
 }
 
@@ -125,7 +162,7 @@ export function RefSection({ blocks, on }: { blocks: RefBlock[], on: RefActions 
               </Fragment>
             )
           case 'warn':
-            return <Alert key={i} tone="warning" className="refwarn">{b.text}</Alert>
+            return <Alert variant="warning" key={i} className="refwarn"><AlertDescription>{b.text}</AlertDescription></Alert>
           case 'held':
             return (
               <p key={i} className="refheld">

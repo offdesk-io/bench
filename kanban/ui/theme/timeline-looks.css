@@ -1,0 +1,137 @@
+/* The Timeline and the Matrix drawn in the language of Binder's calendar
+ * (components/ui/calendar-view.tsx and its rules in theme-offdesk.css): the
+ * days are a grid of hairlines with no box round them, on the card's surface,
+ * the printed labels are small and mono, and today is a rule of the theme's
+ * orange. The marks keep their bucket colour (--bc), which Binder's items do
+ * not need but Bench's lanes do.
+ *
+ * Neither view has a shadcn part to draw it, so these rules give the hooks
+ * the markup already has (kanban/ui/TimelineBody.tsx, MatrixBody.tsx) the look.
+ * Their layout stays board.css's. The first block is in the components layer
+ * and uses only the plain shadcn variables, so light and dark take it too.
+ * The second is in no layer and is the OFFDESK theme's, as in Binder.
+ *
+ * Column marker: a lane has a rule down its left edge in its bucket colour,
+ * where it had a dot. No dot.
+ */
+
+@layer components {
+  /* ---- Timeline ---- */
+
+  /* One panel, hairline edge, square corners as the calendar's table has. */
+  .tlscroll { @apply rounded-none border border-border bg-card; }
+  .tlrow { @apply border-b border-border; }
+  .tlrow:last-child { @apply border-b-0; }
+  .tllabel { @apply border-r border-border bg-card text-sm text-foreground; }
+  .tlrow:not(.tlheader):not(.tllane):hover,
+  .tlrow:not(.tlheader):not(.tllane):hover .tllabel { @apply bg-muted; }
+  .tlrow.tlsub .tllabeltext { @apply text-muted-foreground; }
+
+  .tlchevron, .tlgrip { @apply text-muted-foreground; }
+  .tlchevron:hover, .tllabel:hover .tlgrip { @apply text-foreground; }
+
+  /* Lanes read as the calendar's days outside the month: no fill of their own. */
+  .tlrow.tllane .tllabel { @apply bg-background text-muted-foreground; }
+  .tlrow.tllane .tltrack { @apply bg-background; }
+  .lanehead::before { @apply text-muted-foreground; }
+  .lanecount { @apply text-muted-foreground; }
+  .tllabel.lanehead .dot { display: none; }
+  .tllabel.lanehead { box-shadow: inset 3px 0 0 var(--bc); padding-left: 12px; }
+
+  .tlsort, .tltoggleall { @apply rounded-sm text-muted-foreground; }
+  .tlsort:hover, .tltoggleall:hover { @apply bg-muted text-foreground; }
+
+  /* The scale: the card's surface, the calendar's weekday row. */
+  .tlrow.tlheader, .tlrow.tlheader .tllabel, .tlrow.tlheader .tltrack { @apply bg-card; }
+  .tlmonth, .tlweeknum { @apply text-muted-foreground; }
+  .tlweekline { @apply bg-border; }
+  /* Weekends are a tint on the day, as the calendar tints a day outside the month, where they were stripes. */
+  .tlweekend { background-image: none; background-color: color-mix(in srgb, var(--foreground) 5%, transparent); }
+  .tlresize:hover::after, .tlresize.active::after { @apply bg-muted-foreground; }
+
+  /* The bars: bucket colour, square-ish like the calendar's items. */
+  .tlbar { @apply rounded-sm; opacity: 1; }
+  .tlbar.tltrail { opacity: .8; }
+  .tlmilestone { @apply rounded-[2px]; }
+  .tlhoverline { @apply bg-muted-foreground; }
+  .tlhoverlabel { @apply text-muted-foreground; }
+
+  .tllegend { @apply text-muted-foreground; }
+  .tlswatch { @apply rounded-sm; }
+
+  /* The date read while a bar is dragged: Binder's popover. */
+  .tlpopover {
+    @apply rounded-md bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10;
+    font-weight: 500;
+  }
+
+  /* ---- Matrix ---- */
+
+  /* Nine cells on one hairline grid, one line between neighbours. */
+  .mgrid { gap: 0; }
+  .mcell {
+    @apply rounded-none border border-border bg-card;
+    margin: 0 -1px -1px 0;
+    /* --w is impact over effort; the tint is the theme's accent, light. */
+    background-color: color-mix(in srgb, var(--primary) calc(var(--w, 1) * 1.5%), var(--card));
+  }
+  .mcell.first { @apply border-border; }
+  /* The board's shared `.empty` (padding for a bare message) would otherwise reach an empty cell. */
+  .mcell.empty { @apply border-solid bg-background; padding: 8px 9px 9px; }
+  .madvice, .mcell.first .madvice { @apply text-foreground; }
+  .mcell.empty .madvice { @apply text-muted-foreground; }
+  .mcount, .maxis, .mhead, .mside, .mhead .mhint { @apply text-muted-foreground; }
+  .mkey { @apply text-muted-foreground; }
+  .mread { @apply text-muted-foreground; }
+  .mread strong { @apply text-foreground; }
+  .mhidden { @apply text-muted-foreground; }
+
+  /* The trays are panels like the calendar's steps with no date: card, hairline, no amber. */
+  .mtray { @apply rounded-none border border-solid border-border bg-card; }
+  .mtrayhead strong, .mtray.mhold .mtrayhead strong { @apply text-foreground; }
+  .mtrayhead span { @apply text-muted-foreground; }
+  .mtray.mhold { @apply bg-background; }
+
+  /* The real card beside a dot is for reading, so it is never dimmed. board.css's own rule for that steps aside
+     from a part with a data-slot, and the card's state classes (todo, done) would dim it. */
+  .mpreview .tenon-card { opacity: 1; @apply shadow-md; }
+
+  /* The way into a task from the preview: an outline button. */
+  .mopen { @apply rounded-md border-border bg-card text-foreground; }
+  .mopen:hover { @apply bg-muted text-foreground; border-color: var(--border); }
+}
+
+/* ---- The OFFDESK theme ---- */
+
+/* Printed labels: Tenon's table-head type. Titles and sentences keep the body face. */
+.theme-offdesk :is(.tlmonth, .tlweeknum, .tltodaylabel, .tlhoverlabel, .tlsort, .tltoggleall, .tllegend,
+  .maxis, .mhead, .mside, .mcount, .mkey, .mtrayhead strong, .mlegend) {
+    font-family: var(--mono-font);
+}
+.theme-offdesk :is(.tlmonth, .tlweeknum, .tltodaylabel, .tlhoverlabel, .tlsort, .tltoggleall, .tllegend,
+  .maxis, .mhead, .mside, .mkey) {
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+.theme-offdesk :is(.tlmonth, .tlweeknum) { color: var(--muted-foreground); }
+.theme-offdesk .mhead .mhint { font-family: var(--mono-font); font-size: 10.5px; letter-spacing: 0.1em; }
+.theme-offdesk .mcount { font-size: 11px; font-weight: 400; }
+.theme-offdesk .tlpopover { font-family: var(--mono-font); font-size: 11px; }
+.theme-offdesk .tlsort, .theme-offdesk .tltoggleall { font-weight: 500; letter-spacing: 0.1em; }
+.theme-offdesk .tlrow.tllane .tllabel { font-family: var(--mono-font); font-size: 10.5px; font-weight: 500; letter-spacing: 0.1em; }
+.theme-offdesk .lanecount { font-weight: 400; }
+
+/* Today is the theme's orange: the line down the scale and its label, and the
+   Matrix's first cell, the one to start in, takes the rule across its top. */
+.theme-offdesk .tltoday, .theme-offdesk .tltodaytick { width: 2px; background: var(--orange); }
+.theme-offdesk .tltodaylabel { color: var(--foreground); font-weight: 600; }
+.theme-offdesk .mcell.first { box-shadow: inset 0 2px 0 var(--orange); }
+.theme-offdesk .mcell { background-color: color-mix(in srgb, var(--orange) calc(var(--w, 1) * 1.2%), var(--card)); }
+.theme-offdesk .mcell.empty { background-color: var(--background); }
+.theme-offdesk .tlscroll, .theme-offdesk .mtray { box-shadow: none; }
+.theme-offdesk .tlrow:not(.tlheader):not(.tllane):hover,
+.theme-offdesk .tlrow:not(.tlheader):not(.tllane):hover .tllabel { background-color: var(--hover); }
+.theme-offdesk .tlhandle { border-radius: 2px; }
+.theme-offdesk .mdot.hl { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--orange); }

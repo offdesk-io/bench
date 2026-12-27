@@ -19,7 +19,9 @@
  * old panel rather than patching it, as assigning innerHTML always did.
  */
 import { useLayoutEffect, useRef } from 'react'
+import { RiArrowRightSLine } from '@remixicon/react'
 import { ToggleChip } from '@tiagopedras/tenon'
+import { cn } from '@/lib/utils'
 
 /* HTML placed inside an element React has drawn empty. `where` follows
    insertAdjacentHTML: the summary of a <details> comes first, so the body goes
@@ -44,19 +46,19 @@ export interface DrawerHeadLeadProps {
 export function DrawerHeadLead(p: DrawerHeadLeadProps) {
   return (
     <>
-      <strong id="drawerTitle">{p.title}</strong>
+      <strong id="drawerTitle" data-slot="sheet-title">{p.title}</strong>
       <span className="help" id="dheadHelp" title={p.help}>{p.help}</span>
       <span className="spacer" />
       <button
         type="button" id="dheadHl"
-        className={'hlpin' + (p.headline ? (p.headline.on ? ' on' : '') : ' hidden')}
+        className={'btn small hlpin' + (p.headline ? (p.headline.on ? ' on' : '') : ' hidden')}
         title={p.headline ? p.headline.hint : undefined}
         disabled={p.headline ? p.headline.disabled : false}
         onClick={p.headline ? p.headline.onClick : undefined}
       >{p.headline ? p.headline.label : 'Make headline'}</button>
       <button
         type="button" id="dheadProj"
-        className={'hlpin' + (p.folder ? '' : ' hidden')}
+        className={'btn small hlpin' + (p.folder ? '' : ' hidden')}
         onClick={p.folder ? p.folder.onClick : undefined}
       >Open project folder</button>
     </>
@@ -68,9 +70,47 @@ function HTMLBox({ as: Tag = 'div', html, ...rest }: { as?: any; html: string; [
   return <Tag {...rest} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
-/* One collapsible section of the side column, the structure sideSection()
-   builds as a string. The body is HTML (children are for the few that are
-   plain), and `sub` marks a subsection with no rule above it. */
+/* The class lists Binder's SheetSection gives a section, written out in
+   full; sideSection() in kanban/js/19-drawer.js writes the same ones into its
+   strings. A subsection is the same head with a field label for its title and
+   no rule above it. */
+const SECTION = 'field sugg group/section block min-w-0 [[data-slot=sheet-section]+&]:border-t [[data-slot=sheet-section]+&]:border-t-border [[data-slot=sheet-section]+&]:pt-6'
+const SUBSECTION = 'field sugg subsec group/subsection block min-w-0'
+const HEAD = 'flex min-w-0 items-center gap-1 text-foreground'
+const SUMMARY = HEAD + " cursor-pointer list-none rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden [&::marker]:content-['']"
+
+function SectionHead({ label, sub, still }: { label: string; sub?: boolean; still?: boolean }) {
+  return (
+    <>
+      <RiArrowRightSLine
+        aria-hidden="true"
+        className={cn(
+          'flex-none text-muted-foreground transition-transform duration-120 ease-[ease] motion-reduce:transition-none',
+          sub ? 'size-3.5 group-open/subsection:rotate-90' : 'size-4 group-open/section:rotate-90',
+          still && 'invisible',
+        )}
+      />
+      {sub
+        ? <span data-slot="sheet-subsection-title" className="min-w-0 text-xs leading-normal text-muted-foreground">{label}</span>
+        : <h3 data-slot="sheet-section-title" className="m-0 min-w-0 font-heading text-sm leading-normal font-semibold text-inherit">{label}</h3>}
+    </>
+  )
+}
+
+/* A heading that does not fold, its title lined up with the ones that do:
+   Title. */
+function PlainSection({ label, className, children }: { label: string; className?: string; children?: React.ReactNode }) {
+  return (
+    <div data-slot="sheet-section" className={cn(SECTION, className)}>
+      <div data-slot="sheet-section-head" className={HEAD}><SectionHead label={label} still /></div>
+      {children}
+    </div>
+  )
+}
+
+/* One collapsible section, the structure sideSection() builds as a string.
+   The body is HTML (children are for the few that are plain), and `sub`
+   marks a subsection. */
 function SideSection(p: {
   label: string; id: string; count?: number; sub?: boolean
   /** A subsection holding only its empty state: no fold, no caret, always shown. */
@@ -88,27 +128,24 @@ function SideSection(p: {
   const ref = useHTML(p.html)
   if (p.sub && p.empty) {
     return (
-      <div className="field sugg subsec nocollapse" data-collapse={key}>
-        <span>{p.label}</span>
+      <div data-slot="sheet-subsection" className={cn(SUBSECTION, 'nocollapse')} data-collapse={key}>
+        <div data-slot="sheet-section-head" className={HEAD}><SectionHead label={p.label} sub still /></div>
         {p.children}
       </div>
     )
   }
   return (
-    <>
-      {p.sub ? null : <hr className="dsep" />}
-      <details
-        ref={ref} className={'field sugg' + (p.sub ? ' subsec' : '') + (p.className ? ' ' + p.className : '')}
-        data-collapse={key} open={p.open(key)}
-      >
-        <summary>
-          {p.label}
-          {p.count && p.count > 1 ? <> <em className="sublabel">{p.count}</em></> : null}
-          {p.action ? <span className="sumaction">{p.action}</span> : null}
-        </summary>
-        {p.children}
-      </details>
-    </>
+    <details
+      ref={ref} data-slot={p.sub ? 'sheet-subsection' : 'sheet-section'} className={cn(p.sub ? SUBSECTION : SECTION, p.className)}
+      data-collapse={key} open={p.open(key)}
+    >
+      <summary data-slot="sheet-section-head" className={SUMMARY}>
+        <SectionHead label={p.label} sub={p.sub} />
+        {p.count && p.count > 1 ? <em className="sublabel ml-1.5 flex-none text-xs not-italic text-muted-foreground tabular-nums">{p.count}</em> : null}
+        {p.action ? <span data-slot="sheet-section-action" className="sumaction ml-auto flex flex-none items-center gap-2 whitespace-nowrap">{p.action}</span> : null}
+      </summary>
+      {p.children}
+    </details>
   )
 }
 
@@ -171,10 +208,9 @@ export function DrawerBody(p: DrawerBodyProps) {
   return (
     <div className="dcols">
       <div className="dcol dcol-main">
-        <div className="field sugg heading">
-          <span>Title</span>
+        <PlainSection label="Title" className="heading">
           <input type="text" id="f-title" defaultValue={p.title} disabled={ro} />
-        </div>
+        </PlainSection>
         {p.fresh ? (
           <div className="dnewfields">
             {bucketField}
@@ -185,8 +221,8 @@ export function DrawerBody(p: DrawerBodyProps) {
         <SideSection label="Details" id="details" collapseKey="details" className="dgroup" open={p.open}>
           {p.fresh ? null : bucketField}
           {p.themeHTML != null ? <HTMLBox className="field" html={'<span>Theme</span>' + p.themeHTML} /> : null}
-          <details className="field sugg subsec" data-collapse="notes" open={noteOpen}>
-            <summary>Description</summary>
+          <details data-slot="sheet-subsection" className={SUBSECTION} data-collapse="notes" open={noteOpen}>
+            <summary data-slot="sheet-section-head" className={SUMMARY}><SectionHead label="Description" sub /></summary>
             <div id="f-body-view" className="repdoc noteview" title={ro ? undefined : 'Click to edit'} />
             <div id="f-body-mount" />
           </details>

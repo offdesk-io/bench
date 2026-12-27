@@ -62,7 +62,7 @@ try {
   check('the page without a sign-in is a 401', (await fetch(`${base}/kanban/index.html`)).status === 401)
 
   chrome = spawn(CHROME_BIN, [
-    '--headless=new', '--mute-audio', `--remote-debugging-port=${CDP}`, '--no-first-run',
+    '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${CDP}`, '--no-first-run',
     `--user-data-dir=${process.env.CHROME_PROFILE ? process.env.CHROME_PROFILE + 'signedin' : join(root, 'chrome')}`,
     '--window-size=1400,1000', 'about:blank',
   ], { stdio: 'ignore' })
@@ -95,6 +95,14 @@ try {
   check('the header names who is signed in', await evalJS(`$('#whoName').textContent`) === 'Joël')
   check('with a Sign out posting to nginx', await evalJS(
     `(() => { const f = $('#whoami form'); return !$('#whoami').classList.contains('hidden') && f.method === 'post' && f.getAttribute('action') === '/auth/logout' })()`))
+  check('the account menu is named for them and ends with Sign out', await evalJS(`(async () => {
+    const t = document.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]')
+    if (t.getAttribute('aria-label') !== 'Account, Joël') return false
+    t.click(); await new Promise(r => setTimeout(r, 300))
+    const items = [...document.querySelectorAll('[data-slot=dropdown-menu-content] [role^=menuitem]')].map(e => e.textContent.trim())
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    return items[items.length - 1] === 'Sign out'
+  })()`))
   check('the page knows it is signed in', await evalJS(`document.body.classList.contains('signed-in') && state.who.email === 'joel@example.com'`))
   check('no Agents tab', await evalJS(`!settingsTabs().some(t => t[0] === 'agents') && !$('#viewToggle').textContent.includes('Agents')`))
   check('no Agents tab, and Memory, Settings and Backups remain', await evalJS(`settingsTabs().map(t => t[0]).join() === 'settings,memory,backups'`))

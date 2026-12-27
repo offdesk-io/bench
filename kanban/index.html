@@ -13,6 +13,53 @@
 <link rel="icon" href="/kanban/brand/favicon-32.png" type="image/png" sizes="32x32" media="(prefers-color-scheme: light)">
 <link rel="icon" href="/kanban/brand/favicon-32-dark.png" type="image/png" sizes="32x32" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="/kanban/brand/apple-touch-icon.png">
+<!-- Which stylesheet gives way to which, set before any of them loads: the
+     order a layer is first named in is its rank for the whole page. Tailwind's
+     theme and reset (base) sit lowest, so the reset gives way to anything the
+     board's own styles set. `legacy` is board.css and Tenon 0's two
+     stylesheets, each wrapped in @layer legacy (board.css by hand, Tenon's by
+     the vite build as it copies them). `bridge` points Tenon 0's variables at
+     Tenon 1's (kanban/ui/theme/bridge.css). The shadcn parts' classes
+     (components, utilities) sit above, so a screen restyled with them wins
+     wherever it sets something. `properties` is Tailwind's own, for browsers
+     without @property. Anything outside a layer, Tenon 1's theme rules,
+     chat.css and the Agents view's rules, outranks all of it. -->
+<style>@layer properties, theme, base, legacy, bridge, components, utilities;</style>
+<!-- Tenon 1's theme is a pair of classes on <html>; the board's appearance is
+     data-theme, which js/00-os-appearance.js sets from the OFFDESK OS. This
+     keeps the classes in step with it, from before the first paint and on
+     every change:
+       no data-theme (System)  theme-offdesk, light or dark as the computer is
+       offdesk / offdesk-dark  theme-offdesk light / dark
+       light / dark            plain light / dark
+       1984                    theme-1984 dark
+     board.css and Tenon 0 still read data-theme, so it stays as it is. -->
+<script>
+(function () {
+  var root = document.documentElement;
+  var os = window.matchMedia('(prefers-color-scheme: dark)');
+  var THEMES = {
+    'offdesk': ['theme-offdesk', 'light'], 'offdesk-dark': ['theme-offdesk', 'dark'],
+    'light': ['light'], 'dark': ['dark'], '1984': ['theme-1984', 'dark']
+  };
+  function apply() {
+    var want = THEMES[root.getAttribute('data-theme')] || ['theme-offdesk', os.matches ? 'dark' : 'light'];
+    ['theme-offdesk', 'theme-1984', 'light', 'dark'].forEach(function (c) {
+      root.classList.toggle(c, want.indexOf(c) !== -1);
+    });
+  }
+  /* The choice made in the account menu, kept on this device. Read before
+     anything paints; ?theme= and the OS's messages are applied later by
+     js/00-os-appearance.js and win. */
+  try {
+    var saved = localStorage.getItem('bench-appearance');
+    if (saved && saved !== 'system' && THEMES[saved]) root.setAttribute('data-theme', saved);
+  } catch (e) { /* storage blocked: no saved choice */ }
+  apply();
+  new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  os.addEventListener('change', apply);
+})();
+</script>
 <!-- Tenon, the design system. Copied out of the installed package into
      kanban/dist/ by the vite build, beside board-ui.js, so the one path works
      both here and on Vercel, where there is no server and no node_modules.
@@ -32,9 +79,11 @@
      DEMO_URL is: the page is served at / on Vercel and at /kanban/ locally, and a
      relative href would only resolve in one of the two. -->
 <link rel="stylesheet" href="/kanban/board.css">
-<!-- The Agents view's own stylesheet, from PACKAGES/agents-engine/react, which
-     vite writes beside board-ui.js. Every rule in it sits under .agents-ui, so
-     it reaches nothing of the board's. -->
+<!-- What the bundle carries: Tailwind and what the shadcn parts need, in the
+     layers named above, and the Agents view's own stylesheet, from
+     PACKAGES/agents-engine/react, every rule of which sits under .agents-ui, so
+     it reaches nothing of the board's. vite writes it beside board-ui.js, with
+     any font it points at beside it. -->
 <link rel="stylesheet" href="/kanban/dist/board-ui.css">
 </head>
 <body class="tenon-app-page">
@@ -56,8 +105,7 @@
      parts below are what the classic scripts bind by id as they load, before
      that bundle exists, so they start in #hdrStash and ViewTabs moves them into
      the bar's brand and actions slots (same elements, same ids). The outer
-     <header> stays because syncHeaderHeight() (16-backup-preview.js) observes
-     it, and it needs to exist before the bundle does. -->
+     <header> stays because it is the sticky holder of the bar and needs to exist before the bundle does. -->
 <header id="hdr" class="hidden">
   <div id="viewToggle"></div>
   <div id="hdrStash" hidden>
@@ -119,6 +167,7 @@
      a horizontal scroll container — anything sticky inside it measures its top
      against main and never tracks the page (see .tlscroll in board.css). -->
 <div class="bucketbar hidden" id="bucketBar">
+  <div id="bucketFrame"></div>
   <span id="bucketFilters" style="display:contents"></span>
   <button class="iconbtn" id="editBuckets" aria-label="Edit buckets"
           title="Rename, reorder, add or remove the buckets">
@@ -127,7 +176,6 @@
   <!-- The two chips are drawn here by React (HeaderBars.tsx), display:contents
        so they sit in this row as if they were its own children. -->
   <span id="filterChips" style="display:contents"></span>
-  <span class="spacer"></span>
   <!-- Hidden on every view. The column set is settled and shared by every
        bucket, so editing it is a rare, wide-reaching change that does not
        belong one click from the filter bar it sits in. Since 19 Sep 2026 the
@@ -142,7 +190,7 @@
           title="Rename, reorder, add or remove the columns (states) tasks move through">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 4h4v16h-4z"/></svg>
   </button>
-  <input type="search" id="q" placeholder="Search tasks…">
+  <input type="search" id="q" data-slot="input" placeholder="Filter tasks…" aria-label="Filter tasks">
 </div>
 
 <!-- A second row, only ever visible under exactly one bucket tab: the themes
@@ -158,7 +206,7 @@
 <div class="headline hidden" id="headline"></div>
 
 <main id="main">
-  <div class="board hidden" id="board"></div>
+  <div class="board hidden" id="board" data-slot="board"></div>
   <!-- Move to column, Move to bucket, Delete — for whatever shift- or cmd/ctrl-
        clicking a card has put in state.selectedIds. Hidden until that holds
        something; built by renderBulkBar() in 19-drawer.js. -->
@@ -176,8 +224,8 @@
      be used costs a button. -->
 
 <div class="scrim" id="scrim"></div>
-<aside id="drawer">
-  <div class="dgrip" id="dgrip" title="Drag to resize · double-click to reset"></div>
+<aside id="drawer" data-slot="sheet-content" data-side="right">
+  <div class="dgrip" id="dgrip" data-slot="sheet-grip" title="Drag to resize · double-click to reset"></div>
   <!-- One row, and no footer under the body: what used to sit at the bottom of
        the panel was a Delete button and a line saying the panel saves itself,
        both of which are about the panel as a whole and neither of which was
@@ -185,25 +233,25 @@
        reads as a caption on the title, so it sits next to it; the three buttons
        are all decisions about the task as a whole, so they are one group at the
        other end, drawn at one size (see .dhead .btn in the stylesheet). -->
-  <div class="dhead">
+  <div class="dhead" data-slot="sheet-header">
     <div id="dheadLead" style="display:contents"></div>
-    <button class="btn danger" id="del">Delete task</button>
-    <button class="btn ghost" id="closeDrawer">Close</button>
+    <button class="btn danger small" id="del">Delete task</button>
+    <button class="iconbtn dclose" id="closeDrawer" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"></path></svg></button>
   </div>
-  <div class="dbody" id="dbody"></div>
+  <div class="dbody" id="dbody" data-slot="sheet-body"></div>
 </aside>
 <!-- A sub-task opens here, over the task drawer rather than in place of it, so
      the task it belongs to is still there, faded, when it closes. As wide as
      the drawer's left column. See openSubtaskDrawer() in 19-drawer.js. -->
 <div class="scrim subscrim" id="subscrim"></div>
-<aside id="subpanel" aria-label="Sub-task">
-  <div class="dhead">
-    <strong id="subTitle">Sub-task</strong>
+<aside id="subpanel" aria-label="Sub-task" data-slot="sheet-content" data-side="right">
+  <div class="dhead" data-slot="sheet-header">
+    <strong id="subTitle" data-slot="sheet-title">Sub-task</strong>
     <span class="help" id="subHelp">Changes save automatically</span>
     <span class="spacer"></span>
-    <button class="btn ghost" id="closeSub" type="button">Close</button>
+    <button class="iconbtn dclose" id="closeSub" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"></path></svg></button>
   </div>
-  <div class="dbody" id="sbody"></div>
+  <div class="dbody" id="sbody" data-slot="sheet-body"></div>
 </aside>
 
 <!-- The chat window itself is mounted by ai_chat_engine's ai-chat.js the first

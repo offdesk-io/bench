@@ -128,7 +128,9 @@ finished, whoever does the work.
   `data/<dataset>/tick-queue.json`; the board drains it on load, applying a tick
   only from the agent the sub-task is assigned to.
 - **Every column is one object**, `colHTML()` in `kanban/js/09-columns.js`. The
-  Figma `Column`/`Column header` components mirror it — change together.
+  Figma `Column`/`Column header` components no longer match what the board draws
+  (the board's columns are Binder's, `kanban/ui/components/board-column.tsx`); Figma
+  is left as it was.
 
 ## The React half (`kanban/ui/`)
 
@@ -142,6 +144,24 @@ Two rules for every view in `kanban/ui/`:
   out `#lists` wholesale, which would orphan a mounted root.
 - **Orchestration stays in `kanban/js/`.** Fetch, error branch, sort preference,
   anything reading `state.doc` — handed to the component as props.
+
+**The look** is Tenon 1's theme (`@tiagopedras/tenon-v1`, the one Binder
+uses) and shadcn parts written in Binder's class lists. A card marks its bucket
+with a dot beside the name; the stripe and `?cardmark=` went on 24 Dec 2026. Compiled with Tailwind from `kanban/ui/theme/index.css` and chosen by
+classes on `<html>` that the script at the top of `index.html` keeps in step
+with `data-theme`. `board.css` and Tenon 0 sit in the `legacy` cascade layer,
+`theme/bridge.css` points Tenon 0's variables at Tenon 1's, and
+`theme/legacy-looks.css` gives the string-built `.btn`, `.tag`, fields and
+menus the shadcn parts' class lists. The top bar, its account menu and the
+stat tile come from the package itself (`AppHeader`, `AccountMenu`, `Stat`,
+1.2.0-next.3), as do the bucket and theme segments (`SegmentedToggles`) and the
+bucket bar's layout (`FilterBar`, `SearchField` around the page's own `#q`), not
+from copies in `kanban/ui/components/`. Two leftovers go when old Tenon comes
+out: `data-slot="app-header-tab"` on each top-bar tab link (ViewTabs.tsx) and
+`data-slot="segment"` on each bucket segment (HeaderBars.tsx) only exist so
+Tenon 0's `.tenon-app-header__tab` and `.tenon-toggle-group__option` rules step
+aside. The sticky rows read `--tenon-app-header-height`, not a measured height. New rules in `board.css` go inside its
+`@layer legacy { }` block.
 
 `kanban/ui/test_primitives.mjs` and `test_board.mjs` hold markup parity: change
 what a card shows in `cardModel()` (`09-columns.js`), and how `TaskCard` (React)

@@ -17,7 +17,8 @@
  * finds the button by them.
  */
 import type { ReactNode } from 'react'
-import { Alert, Column, Spinner } from '@tiagopedras/tenon'
+import { Column } from '@tiagopedras/tenon'
+import { Alert, AlertDescription, AlertTitle, Spinner } from '@tiagopedras/tenon-v1/react'
 
 export interface BackupFile {
   name: string
@@ -92,14 +93,14 @@ function Group(props: { title: string; files: BackupFile[]; blank: string; child
 }
 
 const STALE_HELPER = (
-  <Alert tone="error" title="The board helper needs restarting.">
+  <Alert variant="destructive"><AlertTitle>The board helper needs restarting.</AlertTitle><AlertDescription>
     It is running, but it is an older copy that does not know about backups yet. Save anything
     unsaved on the board first, then run this in Terminal:<br />
     <code style={{ display: 'inline-block', marginTop: 7, fontSize: 12 }}>
       lsof -ti tcp:8765 | xargs kill
     </code><br /><br />
     Then open <strong>Bench.app</strong> again, or double-click <strong>run.command</strong>.
-  </Alert>
+  </AlertDescription></Alert>
 )
 
 export function BackupsView(props: BackupsViewProps) {
@@ -125,7 +126,7 @@ export function BackupsView(props: BackupsViewProps) {
   if (error) {
     body = error.kind === 'stale-helper'
       ? STALE_HELPER
-      : <Alert tone="error" title="Could not read the backup list.">{error.detail}</Alert>
+      : <Alert variant="destructive"><AlertTitle>Could not read the backup list.</AlertTitle><AlertDescription>{error.detail}</AlertDescription></Alert>
   } else if (weekly === null) {
     body = <div className="loading-state"><Spinner size="md" label="Loading" /></div>
   } else {

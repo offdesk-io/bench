@@ -708,6 +708,30 @@ function sectionsMountPoint(){
   return host;
 }
 
+/* The four figures over Overview's panels, counted on the open top-level tasks
+   of the buckets on show (a sub-step is part of its task, so it is not counted
+   twice). None of them is a count a panel already shows.
+   Late: due before today. Due in 7 days: today up to a week out, so Late and
+   this never share a task. Waiting: in Reviewing, or held by a blocker that is
+   still open, the two things the Matrix fades. Doing now: in the Doing column. */
+function overviewFigures(items){
+  const open = items.filter(i => !i.sub && !i.done);
+  /* A blocker in a bucket that is not on show still holds its task. */
+  const every = allItems();
+  const figures = { late: 0, soon: 0, waiting: 0, doing: 0 };
+  open.forEach(i => {
+    const d = parseDue(i.due);
+    if (d) {
+      const days = Math.round((d - today()) / 86400000);
+      if (days < 0) figures.late++;
+      else if (days <= 7) figures.soon++;
+    }
+    if (i.tier === WAIT_COL || !actionable(every, i)) figures.waiting++;
+    if (i.tier === DOING_TIER) figures.doing++;
+  });
+  return figures;
+}
+
 function renderSections(viewId){
   // The grid is rebuilt from scratch here, so any preview on screen is pointing
   // at a dot that no longer exists.
@@ -725,8 +749,9 @@ function renderSections(viewId){
   // painted .ref .msg boxes, which is not something a prop could carry — see
   // the note in kanban/ui/index.ts.
   if (viewId === 'overview') {
-    // One section per column, left to right, the same way the board reads.
+    // One section per panel, left to right, the same way the board reads.
     BoardUI.mountFlushed(host, BoardUI.OverviewView({
+      figures: overviewFigures(items),
       bigRocks: bigRocksSection(items),
       thisWeek: weekSection(items),
       quickWins: quickSection(items),
@@ -1045,35 +1070,38 @@ function renderBoard(){
     // to add the card to the bulk selection instead of opening it. See
     // toggleCardSelect() and the action bar it feeds, both in 19-drawer.js.
     onOpen: (id, multi) => { if (multi) toggleCardSelect(id); else openDrawer(id); },
-    onDragStart: (e, id) => {
-      e.dataTransfer.setData('text/plain', id);
-      e.dataTransfer.effectAllowed = 'move';
-      dragId = id;
-    },
-    onDragEnd: () => { dragId = null; },
+    onDragStart: id => { dragId = id; document.body.classList.add('card-dragging'); },
+    onDragEnd: () => { dragId = null; document.body.classList.remove('card-dragging'); },
     onHoldStart: (id, el) => { spotlight(el); onCardHoldStart(id, el); },
     onHoldEnd: (id, el) => { clearSpotlight(); onCardHoldEnd(id, el); },
-    /* Says where the drop line goes, and nothing else: a sub-step drag is not a
-       card, and a sorted column has no gap to drop into because its order is
-       worked out. Either way the column still lights up as a valid target. The
-       line reads the same cards dropTask() does — only same-bucket ones count,
-       since a card can only be reordered against its own bucket's list — so it
-       always marks the place the card actually goes. */
-    onZoneOver: (e, tier) => {
-      e.preventDefault();
-      if (subDrag !== null || sortMode(tier) === 'priority') return null;
-      const from = dragId ? locate(dragId) : null;
-      const dragBucket = from ? from.bucket : null;
-      const after = insertAfterEl(e.currentTarget, e.clientY, dragBucket, dragId);
-      if (after) return after.dataset.id;
-      const anchor = dragBucket ? dropLineAnchorEl(e.currentTarget, dragBucket, dragId) : null;
-      return anchor ? anchor.dataset.id : '';
+    /* Where the card will land, which is what the ghost shows and what a drop
+       does. The pointer's own answer comes in as `after`; this overrides it:
+       a sorted column has no gap to drop into because its order is worked out
+       (no ghost, the drop still counts), and a card dropped on Done is ticked
+       and put first however low it is held. */
+    place: ({ card, to, after }) => {
+      if (sortMode(to) === 'priority' && to !== DONE_COL) return null;
+      const me = locate(card);
+      if (!me) return after;
+      /* A card dropped on Done is ticked and put first in its own bucket's Done
+         group, and a card whose bucket has nothing in the column yet starts its
+         group there. Either way it lands under the last card of an earlier
+         bucket, or first when there is none, whatever the pointer is over. */
+      if (to === DONE_COL || !bucketHasIn(me.bucket, to, card)) return underEarlierBuckets(me, to);
+      return after;
     },
-    onZoneDrop: (e, tier) => {
-      e.preventDefault();
-      const id = e.dataTransfer.getData('text/plain') || dragId;
-      if (id) dropTask(id, tier, e.currentTarget, e.clientY);
+    /* A card is only reordered against its own bucket's cards (dropTask reads
+       the same ones), so the others are passed over when the place is worked
+       out. Two exceptions: a card dropped on Done, and a card whose bucket has
+       nothing in the column yet, have no cards of their own to be placed
+       against, so all of them count and place() turns the pointer's answer
+       into where the bucket order puts it. */
+    counts: (other, card) => {
+      const a = locate(other), b = locate(card);
+      if (!a || !b) return false;
+      return a.tier.name === DONE_COL || a.bucket === b.bucket || !bucketHasIn(b.bucket, a.tier.name, card);
     },
+    onDrop: ({ card, to, after }) => dropTask(card, to, after),
     onAdd: tier => addTask(tier),
     onEdit: tier => openTierEditor(tier),
     onSort: tier => {
@@ -1147,49 +1175,6 @@ function timelineStepIds(){
   return dated.concat(undated).filter(r => r.steps.length).map(r => r.id);
 }
 
-/* A line showing where the card will land. One element, moved around the board
-   rather than one per gap, so there is never more than one target on screen.
-   It reads the same cards dropTask does — only same-bucket ones count, since a
-   card can only be reordered against its own bucket's list — so the line always
-   marks the place the card actually goes. */
-let dropLine = null;
-function insertAfterEl(zone, clientY, dragBucket, skipId){
-  let after = null;
-  zone.querySelectorAll('.tenon-card').forEach(el => {
-    if (el.classList.contains('dragging') || el.dataset.id === skipId) return;
-    const other = locate(el.dataset.id);
-    if (!other || (dragBucket && other.bucket !== dragBucket)) return;
-    const r = el.getBoundingClientRect();
-    if (clientY > r.top + r.height / 2) after = el;
-  });
-  return after;
-}
-/* Where the drop line points when insertAfterEl finds no same-bucket card to
-   sit under — "top of my own bucket's cards", which is only the same as "top
-   of the column" when no other bucket's cards are drawn before it. Otherwise
-   the line has to sit right after the last other-bucket card so it doesn't
-   point above cards that are still visually there. Line-only: dropTask keeps
-   using insertAfterEl on its own, since a fallback here would return a card
-   from the wrong bucket's tier and misplace the drop itself. */
-function dropLineAnchorEl(zone, dragBucket, skipId){
-  let lastOther = null;
-  const cards = zone.querySelectorAll('.tenon-card');
-  for (let i = 0; i < cards.length; i++) {
-    const el = cards[i];
-    if (el.classList.contains('dragging') || el.dataset.id === skipId) continue;
-    const other = locate(el.dataset.id);
-    if (!other) continue;
-    // renderBoard() groups entries one bucket at a time, so the first card of
-    // the dragged bucket's own group is where its run of cards starts — any
-    // other-bucket card after that belongs to a later group, not one sitting
-    // above this one, so there is nothing more for the line to skip past.
-    if (dragBucket && other.bucket === dragBucket) break;
-    if (dragBucket && other.bucket !== dragBucket) lastOther = el;
-  }
-  return lastOther;
-}
-function hideDropLine(){ if (dropLine && dropLine.parentNode) dropLine.remove(); }
-
 /* Dropping a card on the bar makes it the one thing. Bound once, not per render,
    since the bar itself is never replaced — only its contents are. */
 (function wireHeadlineDrop(){
@@ -1210,7 +1195,27 @@ function hideDropLine(){ if (dropLine && dropLine.parentNode) dropLine.remove();
 
 /* Move a task to another tier, inserting near where it was dropped.
    Cards from other buckets are ignored when working out the position. */
-function dropTask(id, tierName, zone, clientY){
+/* The card a card of `me`'s bucket would land under in the column `tierName`, as the
+   board shows it: the last card of an earlier bucket, '' when there is none. */
+function underEarlierBuckets(me, tierName){
+  const mine = state.doc.buckets.indexOf(me.bucket);
+  let under = '';
+  document.querySelectorAll('#board [data-tier]').forEach(col => {
+    if (col.dataset.tier !== tierName) return;
+    col.querySelectorAll('.tenon-card').forEach(el => {
+      const o = locate(el.dataset.id);
+      if (o && el.dataset.id !== me.task.id && state.doc.buckets.indexOf(o.bucket) < mine) under = el.dataset.id;
+    });
+  });
+  return under;
+}
+
+/* Whether a bucket has a card other than `exceptId` under the heading `tierName`. */
+function bucketHasIn(bucket, tierName, exceptId){
+  return bucket.tiers.some(t => t.name === tierName && t.tasks.some(x => x.id !== exceptId));
+}
+
+function dropTask(id, tierName, afterId){
   if (state.locked) return;
   const loc = locate(id);
   if (!loc) return;
@@ -1234,8 +1239,8 @@ function dropTask(id, tierName, zone, clientY){
   // there is nothing to read off the drop point. Move the task into the column
   // and leave the owner's order alone — the sort will place it.
   const manual = sortMode(tierName) !== 'priority';
-  const afterEl = manual ? insertAfterEl(zone, clientY, loc.bucket, id) : null;
-  const after = afterEl ? (locate(afterEl.dataset.id) || {}).task : null;
+  // `afterId` is the card it lands under, '' for the top and null in a sorted column.
+  const after = manual && afterId ? (locate(afterId) || {}).task : null;
 
   loc.tier.tasks.splice(loc.index, 1);
   let at;
@@ -1249,18 +1254,122 @@ function dropTask(id, tierName, zone, clientY){
 }
 
 /* `title` is given when the owner has already written it (the first-task input
-   on an empty board, one call per line): the task is made and no drawer opens. */
+   on an empty board, one call per line): the task is made and no drawer opens.
+
+   Without one, which is a column's Add button, the drawer opens on a draft
+   (state.draft). The draft sits in the document so every field in the drawer
+   finds it with locate() as it would any task, and nothing that leaves the tab
+   carries it: docText() is the document without it, and every save, undo step
+   and comparison with the file reads that. Its card is left off the board
+   (matches()). Everything else goes on as usual while it is open: an edit to
+   another task is marked, saved and undoable, and the watcher still brings in
+   the file, carrying the draft across (reloadInPlace()). settleDraft() ends it
+   when the drawer closes or another task opens: with a title it becomes a
+   card, as one undo step; without one only the draft goes. */
 function addTask(tierName, title){
   if (state.locked) return;
+  if (!title && state.draft) settleDraft(true);
+  const tiersBefore = new Set();
+  state.doc.buckets.forEach(b => b.tiers.forEach(x => tiersBefore.add(x)));
   const tier = ensureTier(defaultAddBucket(), tierName);
-  const t = { id: uid(), done:false, title: title || 'New task', bold:true, impact:'', effort:'', due:'', to:'',
+  const t = { id: uid(), done:false, title: title || '', bold:true, impact:'', effort:'', due:'', to:'',
               urgent:false, week:false, slug:'', blockedBy:[], rank:null, extra:[], body:[], raw:'', dirty:true };
   tier.tasks.push(t);
-  markDirty(); refreshView();
-  if (title) return t;
+  if (title) { markDirty(); refreshView(); return t; }
+  state.draft = { id: t.id, tiersBefore, floor: null };
+  state.draft.floor = docText();
   state.newTaskId = t.id;
+  state.addOpener = { id: t.id, tier: tierName };   // closeDrawer() hands focus back to this column's Add button
   openDrawer(t.id, true);
   return t;
+}
+
+/* The open draft's task, or null. */
+function draftTask(){
+  const loc = state.draft && state.doc && locate(state.draft.id);
+  return loc ? loc.task : null;
+}
+/* A draft with a title: a card once settled, so leaving the page or the list
+   must not lose it unsaid. */
+function titledDraft(){
+  const t = draftTask();
+  return !!(t && t.title.trim());
+}
+
+/* A column the board made for the draft alone (ensureTier() gives it no raw
+   heading), which would be written as an empty heading without it. */
+function draftOnlyTier(tier, draft){
+  return !!state.draft && tier.raw == null && !state.draft.tiersBefore.has(tier) && tier.tasks.every(x => x === draft);
+}
+
+/* The document as it is saved: without the open draft, or the column made for
+   it. Everything that writes, snapshots or compares the list reads this rather
+   than serializeDoc(state.doc). */
+function docText(){
+  const draft = draftTask();
+  if (!draft) return serializeDoc(state.doc);
+  const doc = state.doc;
+  return serializeDoc(Object.assign({}, doc, { buckets: doc.buckets.map(b => Object.assign({}, b, {
+    tiers: b.tiers.filter(x => !draftOnlyTier(x, draft))
+      .map(x => x.tasks.indexOf(draft) > -1 ? Object.assign({}, x, { tasks: x.tasks.filter(y => y !== draft) }) : x)
+  })) }));
+}
+
+/* Ends the draft. keep: a draft with a title becomes a card, as one undo step
+   of its own back to the list without it. Otherwise, and always without a
+   title, the draft is taken out along with any column made for it, and
+   nothing else changes: an edit made meanwhile stays, saved or waiting to be.
+   Returns the kept task, or null. */
+function settleDraft(keep){
+  const d = state.draft;
+  if (!d) return null;
+  const loc = state.doc && locate(d.id);
+  const title = loc ? loc.task.title.trim() : '';
+  if (keep && title) {
+    const without = docText();
+    state.draft = null;
+    loc.task.title = title;
+    loc.task.dirty = true;
+    clearTimeout(undoTimer); undoTimer = null; undoBaseline = without;
+    markDirty(); refreshView();
+    return loc.task;
+  }
+  if (loc) {
+    const drop = loc.bucket.tiers.filter(x => draftOnlyTier(x, loc.task));
+    loc.tier.tasks.splice(loc.index, 1);
+    loc.bucket.tiers = loc.bucket.tiers.filter(x => drop.indexOf(x) < 0);
+  }
+  state.draft = null;
+  if (state.newTaskId === d.id) state.newTaskId = null;
+  refreshView();
+  return null;
+}
+
+/* The draft lifted out of the document before a redraw from the file, and put
+   back into the new one after it, so the watcher catching up does not close
+   it. Nothing is settled: it stays a draft, in the same bucket and column when
+   they are still there. */
+function takeDraft(){
+  const loc = state.draft && state.doc && locate(state.draft.id);
+  if (!loc) return null;
+  const carry = { task: loc.task, bucket: loc.bucket.name, tier: loc.tier.name, opener: state.addOpener };
+  loc.tier.tasks.splice(loc.index, 1);
+  loc.bucket.tiers = loc.bucket.tiers.filter(x => !draftOnlyTier(x, loc.task));
+  state.draft = null;
+  state.addOpener = null;                          // closeDrawer() leaves focus where it is
+  return carry;
+}
+function putDraftBack(carry){
+  if (!carry || !state.doc) return;
+  const tiersBefore = new Set();
+  state.doc.buckets.forEach(b => b.tiers.forEach(x => tiersBefore.add(x)));
+  const bucket = state.doc.buckets.find(b => b.name === carry.bucket) || defaultAddBucket();
+  ensureTier(bucket, carry.tier).tasks.push(carry.task);
+  state.draft = { id: carry.task.id, tiersBefore, floor: null };
+  state.draft.floor = docText();
+  state.newTaskId = carry.task.id;
+  state.addOpener = carry.opener;
+  openDrawer(carry.task.id);
 }
 
 /* Taking work back off Claude has to take the prompt with it.

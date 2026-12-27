@@ -19,7 +19,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-header-bars-test-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -105,7 +105,7 @@ try {
     if (els.some(e => !e)) return false;
     for (let i = 1; i < els.length; i++) if (!(els[i-1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
     const last = [...d.children].pop();
-    return last.querySelector('.tagchips') && !last.matches('details') && !d.querySelector('details:not([data-collapse=notes]), hr.dsep');
+    return last.querySelector('.tagchips') && !last.matches('details') && !d.querySelector('details:not([data-collapse=notes])');
   })()`))
   check('Bucket, Theme and Description are the first three things in Details', await evalJS(`(() => {
     const d = ${dsel}, kids = [...d.querySelectorAll(':scope > .field')];
@@ -121,20 +121,23 @@ try {
     return ['details', 'sugg:subtasks'].every(k => top(k) && same(top(k), out)) &&
       !!top('sugg:subtasks').querySelector('#f-subs-host');
   })()`))
-  check('Title is the one heading that does not fold: white, same type as Outputs, no caret, no <details>', await evalJS(`(() => {
+  // Binder's SheetSection that does not fold: the chevron keeps its room, unseen.
+  check('Title is the one heading that does not fold: same type as Outputs, no visible caret, no <details>', await evalJS(`(() => {
     const t = document.querySelector('.dcol-main > div.field.sugg.heading'), o = document.querySelector('.dcol-side > details[data-collapse="sugg:outputs"] > summary');
     if (!t || t.closest('details') || t.querySelector('summary') || !t.querySelector('#f-title')) return false;
-    const a = getComputedStyle(t.querySelector(':scope > span')), b = getComputedStyle(o);
+    const caret = t.querySelector('[data-slot=sheet-section-head] > svg');
+    if (!caret || getComputedStyle(caret).visibility !== 'hidden') return false;
+    const a = getComputedStyle(t.querySelector('[data-slot=sheet-section-title]')), b = getComputedStyle(o.querySelector('[data-slot=sheet-section-title]'));
     return a.fontSize === b.fontSize && a.fontWeight === b.fontWeight && a.color === b.color && a.textTransform === b.textTransform;
   })()`))
   check('an empty subsection (None yet.) has no caret and no fold, and stays open', await evalJS(`(() => {
     const e = document.querySelector('.dcol-side [data-collapse="sugg:Message suggestions"]');
     return !!e && e.tagName === 'DIV' && !e.querySelector('summary') && e.querySelector('.empty').textContent === 'None yet.' &&
-      e.querySelector(':scope > span').textContent === 'Message suggestions' && !e.closest('details:not([open])');
+      e.querySelector('[data-slot=sheet-subsection-title]').textContent === 'Message suggestions' && !e.closest('details:not([open])');
   })()`))
-  // The text's left edge, whatever the heading is: the summary's text node or the plain heading's.
+  // The text's left edge, whatever the heading is: the title in a section's head, folding or not.
   const textLeft = sel => evalJS(`(() => {
-    const h = document.querySelector('${sel}'); const n = [...(h.matches('summary') ? h : h.querySelector(':scope > span')).childNodes].find(c => c.nodeType === 3 && c.textContent.trim());
+    const h = document.querySelector('${sel}'); const n = [...h.querySelector('[data-slot$=section-title]').childNodes].find(c => c.nodeType === 3 && c.textContent.trim());
     const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().left * 10) / 10;
   })()`)
   /* The drawer slides in over a transition, and a first frame that comes late leaves it
@@ -144,7 +147,11 @@ try {
   const emptyLeft = await textLeft('.dcol-side [data-collapse="sugg:Message suggestions"]')
   const titleLeft = await textLeft('.dcol-main > div.field.sugg.heading')
   const detailsLeft = await textLeft('.dcol-main > details[data-collapse="details"] > summary')
-  check('Title starts where the folding top-level headings do', titleLeft === detailsLeft, titleLeft + ' vs ' + detailsLeft)
+  /* Changed 23 Dec 2026 (it was: starts where the folding headings do). Title does not fold, so it keeps no room for
+     an arrow, and its label is flush left like the field labels under Details. */
+  const bucketLeft = await evalJS(`(() => { const n = [...document.querySelector('.dcol-main details[data-collapse="details"] .field > span').childNodes].find(c => c.nodeType === 3);
+    const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().left * 10) / 10 })()`)
+  check('Title starts where the field labels do, with no room kept for an arrow', titleLeft === bucketLeft && titleLeft < detailsLeft, titleLeft + ' vs ' + bucketLeft + ' (Details ' + detailsLeft + ')')
   await evalJS(`__t().body.push('  - Suggested message: "Hello"'); openDrawer(__t().id)`)
   await wait(300)
   await settled()

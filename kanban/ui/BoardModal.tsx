@@ -5,12 +5,13 @@
  * callers that query the body straight after opening it. So the body and the
  * subtitle arrive as HTML strings, the way every caller has always built them,
  * and mountBoardModal() commits before it returns so those queries find the
- * nodes. It hands back the modal's outermost node, which is what `modalEl`
- * has always pointed at.
+ * nodes. It hands back the box (`[data-slot="dialog-content"].boardmodal`), which
+ * is what `modalEl` points at.
  */
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
-import { Modal, Button, type ButtonVariant } from '@tiagopedras/tenon'
+import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, Button } from '@tiagopedras/tenon-v1/react'
+import { cn } from '@/lib/utils'
 
 export interface BoardModalButton {
   label: string
@@ -40,34 +41,36 @@ export interface BoardModalProps {
   onClose: () => void
 }
 
-function variantOf(b: BoardModalButton): ButtonVariant {
-  if (b.primary) return 'primary'
-  if (b.agree) return 'confirm'
-  if (b.reject) return 'destructive'
-  if (b.danger) return 'danger'
-  return 'secondary'
+function variantOf(b: BoardModalButton): 'default' | 'destructive' | 'outline' {
+  if (b.primary || b.agree) return 'default'
+  if (b.reject || b.danger) return 'destructive'
+  return 'outline'
 }
 
 export function BoardModal(p: BoardModalProps) {
   const plan = !!(p.wide && p.cls && p.cls.split(/\s+/).includes('planmodal'))
   const primary = p.buttons.findIndex(b => b.primary)
   return (
-    <Modal
-      open
-      onClose={p.required ? () => {} : p.onClose}
-      closeButton={!p.required}
-      title={p.heading}
-      subtitle={p.subHTML ? <span dangerouslySetInnerHTML={{ __html: p.subHTML }} /> : undefined}
-      size={plan ? 'xl' : p.wide ? 'lg' : 'md'}
-      resizable={plan}
-      initialFocus="footer"
-      onSubmit={primary > -1 ? () => p.onPick(primary) : undefined}
-      className={['boardmodal', p.cls].filter(Boolean).join(' ')}
-      footer={p.buttons.map((b, i) => (
-        <Button key={i} variant={variantOf(b)} data-i={i} onClick={() => p.onPick(i)}>{b.label}</Button>
-      ))}
-    >
-      <div className="mid" dangerouslySetInnerHTML={{ __html: p.bodyHTML }} />
+    <Modal open onOpenChange={o => { if (!o && !p.required) p.onClose() }}>
+      <ModalContent
+        size={plan ? 'xl' : p.wide ? 'lg' : 'md'}
+        initialFocus="footer"
+        className={cn('boardmodal', plan && 'boardmodal--resizable', p.cls)}
+        style={plan ? { width: 'min(912px, calc(100% - 2rem))' } : undefined}
+        onSubmitKey={primary > -1 ? () => p.onPick(primary) : undefined}
+      >
+        <ModalHeader
+          title={p.heading}
+          closeButton={!p.required}
+          subtitle={p.subHTML ? <span dangerouslySetInnerHTML={{ __html: p.subHTML }} /> : undefined}
+        />
+        <ModalBody><div className="mid" dangerouslySetInnerHTML={{ __html: p.bodyHTML }} /></ModalBody>
+        <ModalFooter>
+          {p.buttons.map((b, i) => (
+            <Button key={i} variant={variantOf(b)} data-i={i} onClick={() => p.onPick(i)}>{b.label}</Button>
+          ))}
+        </ModalFooter>
+      </ModalContent>
     </Modal>
   )
 }
@@ -81,9 +84,8 @@ export function mountBoardModal(host: Element, props: BoardModalProps): HTMLElem
   if (!root) { root = createRoot(host); modalRoots.set(host, root) }
   const r = root
   flushSync(() => { r.render(<BoardModal {...props} />) })
-  const boxes = document.querySelectorAll('.tenon-modal__box.boardmodal')
-  const box = boxes[boxes.length - 1]
-  return box ? (box.closest('.tenon-modal') as HTMLElement) : null
+  const boxes = document.querySelectorAll('[data-slot="dialog-content"].boardmodal')
+  return (boxes[boxes.length - 1] as HTMLElement | undefined) ?? null
 }
 
 export function unmountBoardModal(host: Element): void {

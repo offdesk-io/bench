@@ -161,7 +161,7 @@ run_suite() {
   CDP="$(free_port)"
   start=$(date +%s)
   case "$s" in
-    *.mjs) BOARD_PORT="$PORT" BOARD_DATA_ROOT="$RESOLVED" CDP_PORT="$CDP" CHROME_PROFILE="$TMP/chrome-${name%.mjs}-" \
+    *.mjs) BOARD_TEST_RUNNER=1 BOARD_PORT="$PORT" BOARD_DATA_ROOT="$RESOLVED" CDP_PORT="$CDP" CHROME_PROFILE="$TMP/chrome-${name%.mjs}-" \
              node "$s" > "$log" 2>&1 & ;;
     # A Python suite here (kanban/test_bucket_brief.py) starts its own
     # in-process server over a temp folder, so it runs exactly as it would

@@ -23,7 +23,7 @@ const check = (name, pass, detail = '') => {
 }
 
 const chrome = spawn(CHROME_BIN, [
-  '--headless=new', `--remote-debugging-port=${PORT}`, '--no-first-run',
+  '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), `--remote-debugging-port=${PORT}`, '--no-first-run',
   `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-memory-test-profile'}`, '--window-size=1400,1000',
   `http://127.0.0.1:${BOARD}/kanban/index.html#settings/memory`
 ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -257,7 +257,7 @@ try {
   const modalPress = l => evalJS(`[...modalEl.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(l)}).click()`)
   check('unsaved typing raises the browser warning on close or reload', await evalJS(`(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })()`))
   await click('#viewToggle [data-view=board]'); await wait(400)
-  check('opening a board view with unsaved typing asks: Stay, Discard, Save', await evalJS(`!!modalEl && [...modalEl.querySelectorAll('button')].map(b => b.textContent.trim()).filter(t => t !== '×').join() === 'Stay,Discard,Save'`), await evalJS(`modalEl ? [...modalEl.querySelectorAll('button')].map(b => JSON.stringify(b.textContent)).join('|') : 'nomodal'`))
+  check('opening a board view with unsaved typing asks: Stay, Discard, Save', await evalJS(`!!modalEl && [...modalEl.querySelectorAll('[data-slot="dialog-footer"] button')].map(b => b.textContent.trim()).join() === 'Stay,Discard,Save'`), await evalJS(`modalEl ? [...modalEl.querySelectorAll('button')].map(b => JSON.stringify(b.textContent)).join('|') : 'nomodal'`))
   await modalPress('Stay'); await wait(300)
   check('Stay keeps the Memory page and the typing', await evalJS(`state.view === 'settings' && !modalEl && document.querySelector('[data-mem-about]').value === 'Half typed'`))
   await click('#bucketFilters [data-value=agents]'); await wait(400)

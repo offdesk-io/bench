@@ -21,9 +21,9 @@
  *   3. .sortbtn sits at 55% opacity until .tenon-column:hover, which on a phone means
  *      always, so the control reads as disabled.
  *
- *   4. Below 640px the header and bucket bar give way to a one-row top bar, one
- *      sticky filter row and a bottom tab bar, with sheets for the board, the
- *      account, the buckets and the filters (HeaderBars.tsx PhoneChrome). Added
+ *   4. Below 640px the bucket bar gives way to one sticky filter row and a bottom
+ *      tab bar, with sheets for the buckets and the filters (HeaderBars.tsx
+ *      PhoneChrome), under the shared top bar, which draws no tabs there. Added
  *      31 Oct 2026; it reverses the 15 Sep call that nothing is pinned on a
  *      phone, for the filter row only.
  *
@@ -55,7 +55,7 @@ const FIXTURE = [
 async function run (label, width, height) {
   const port = (Number(process.env.CDP_PORT) || 9480) + (width < 700 ? 0 : 1)
   const chrome = spawn(CHROME_BIN, [
-    '--headless=new', '--mute-audio', `--remote-debugging-port=${port}`, '--no-first-run',
+    '--headless=new', ...(process.env.BOARD_TEST_CHROME_FLAGS || '').split(' ').filter(Boolean), '--mute-audio', `--remote-debugging-port=${port}`, '--no-first-run',
     `--user-data-dir=${process.env.CHROME_PROFILE || '/tmp/todo-phone-test-'}${width}`, `--window-size=${width},${height}`,
     `http://127.0.0.1:${BOARD}/kanban/index.html`
   ], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -158,6 +158,11 @@ async function run (label, width, height) {
   await evalJS(`openDrawer(${JSON.stringify(firstId)})`)
   await new Promise(r => setTimeout(r, 200))
 
+  if (phone) check(at('the drawer\'s title and Close share its first row, the buttons wrap beneath'), await evalJS(`(() => {
+    const t = document.querySelector('#drawer .dhead [data-slot="sheet-title"]').getBoundingClientRect();
+    const c = document.querySelector('#closeDrawer').getBoundingClientRect();
+    return Math.abs(t.top - c.top) < 12 && t.width > 150 && c.right <= innerWidth;
+  })()`), await evalJS(`JSON.stringify(document.querySelector('#drawer .dhead [data-slot="sheet-title"]').getBoundingClientRect())`))
   check(at('the Column field carries both a slider and a select'),
     await evalJS(`!!document.querySelector('#f-tier .tenon-step-slider') && !!document.querySelector('#f-tier .tenon-step-slider__select')`))
   check(at('and the width picks which one shows'),
@@ -182,15 +187,23 @@ async function run (label, width, height) {
 
      The 15 Sep decision was that neither the header nor the bucket strip is
      pinned on a phone: stacked, they took half the screen. The phone now has
-     its own chrome, so that decision stands for the old bars and is reversed
-     for the filter row only: one row, 57px, sticky. Asserted at both widths,
+     its own chrome and the shared top bar, one 49px row, which is pinned like
+     the desktop's with the filter row (57px) pinned right under it. Asserted at both widths,
      since the breakpoint is what is under test. */
 
   const pinned = sel => evalJS(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).position`)
-  check(at('the old header is pinned only where it costs nothing'),
-    await pinned('header') === (phone ? 'static' : 'sticky'), await pinned('header'))
+  check(at('the shared top bar is pinned at both widths'),
+    await pinned('#hdr') === 'sticky' && await pinned('[data-slot=app-header]') === 'sticky', await pinned('#hdr'))
   if (phone) {
     check(at('the filter row stays pinned'), await pinned('#phFilters') === 'sticky')
+    check(at('scrolled, the bar keeps the Data menu in view and the filter row sits right under it'), await evalJS(`(async () => {
+      document.body.style.minHeight = '4000px'; window.scrollTo(0, 1500); await new Promise(r => setTimeout(r, 300))
+      const bar = document.querySelector('[data-slot=app-header]').getBoundingClientRect()
+      const btn = document.querySelector('#dataMenuBtn').getBoundingClientRect()
+      const row = document.querySelector('#phFilters').getBoundingClientRect()
+      window.scrollTo(0, 0); document.body.style.minHeight = ''
+      return Math.abs(bar.top) < 1 && btn.top >= 0 && btn.bottom <= bar.bottom && Math.abs(row.top - bar.bottom) < 1
+    })()`))
   } else {
     check(at('the bucket strip is pinned where it costs nothing'), await pinned('.bucketbar') === 'sticky')
   }
@@ -200,11 +213,13 @@ async function run (label, width, height) {
   const shown = sel => evalJS(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && getComputedStyle(e).display !== 'none'; })()`)
   if (!phone) {
     check(at('none of the phone chrome is drawn, and the header is'),
-      !(await shown('#phTop')) && !(await shown('#phTabs')) && !(await shown('#phFilters')) && await shown('#hdr'))
+      !(await shown('#phTabs')) && !(await shown('#phFilters')) && await shown('#hdr'))
   } else {
-    check(at('the header and bucket bar give way'), !(await shown('#hdr')) && !(await shown('#bucketBar')))
-    check(at('a one-row top bar names Bench'), await shown('#phTop') &&
-      await evalJS(`document.querySelector('#phTop').getBoundingClientRect().height < 80 && /Bench/.test(document.querySelector('#phTop').textContent)`))
+    check(at('the bucket bar gives way and the shared top bar stays'), !(await shown('#bucketBar')) && await shown('#hdr'))
+    check(at('the top bar is one 49px row with the wordmark and no tabs of its own'), await evalJS(`(() => {
+      const bar = document.querySelector('[data-slot=app-header]')
+      return !!bar && Math.abs(bar.getBoundingClientRect().height - 49) < 0.5 && !!bar.querySelector('svg.wordmark') && !bar.querySelector('nav')
+    })()`))
     const defs = await evalJS(`viewDefs().filter(d => !d.sep).map(d => d.id).join('|')`)
     check(at('the tab bar holds every view, with labels and icons, at the bottom'),
       await evalJS(`[...document.querySelectorAll('#phTabs .phtab')].map(b => b.dataset.view).join('|')`) === defs &&
@@ -220,12 +235,11 @@ async function run (label, width, height) {
     await new Promise(r => setTimeout(r, 300))
 
     check(at('every target is at least 44px tall'), await evalJS(`
-      [...document.querySelectorAll('#phTop button, #phFilters button, #phTabs button')].every(b => b.getBoundingClientRect().height >= 44)`))
+      [...document.querySelectorAll('#phFilters button, #phTabs button')].every(b => b.getBoundingClientRect().height >= 44)`))
     check(at('the bars pad for the notch and the home bar'), await evalJS(`
       (() => { const all = []; const walk = rs => { for (const r of rs) { all.push(r.cssText || ''); if (r.cssRules) walk(r.cssRules) } };
         [...document.styleSheets].forEach(s => { try { walk(s.cssRules) } catch {} });
-        return all.some(t => t.includes('phtabs') && t.includes('safe-area-inset-bottom')) &&
-               all.some(t => t.includes('phtop') && t.includes('safe-area-inset-top')); })()`))
+        return all.some(t => t.includes('phtabs') && t.includes('safe-area-inset-bottom')); })()`))
 
     const wait = ms => new Promise(r => setTimeout(r, ms))
     const sheetOpen = () => evalJS(`!!document.querySelector('[role="dialog"].phonesheet')`)
@@ -279,17 +293,77 @@ async function run (label, width, height) {
     await evalJS(`state.mineFilter = false; state.who = null; refreshView()`)
     await wait(200)
 
-    // The account sheet.
-    await evalJS(`document.querySelector('#phAvatar').click()`)
+    // A sheet's grip and Close, on the bucket sheet.
+    await evalJS(`document.querySelector('#phBucket').click()`)
     await wait(300)
-    check(at('the avatar opens a sheet of the header actions'), await evalJS(`
-      ['undo', 'download', 'settings'].every(id => !!document.querySelector('.phonesheet [data-action="' + id + '"]')) &&
-      !document.querySelector('.phonesheet [data-action="backups"], .phonesheet [data-action="spend"]')`))
-    check(at('with the status line underneath'), await evalJS(`
-      document.querySelector('.phonesheet .tenon-modal__subtitle')?.textContent === document.querySelector('#status').textContent`))
+    check(at('the sheet\'s grip is on its top edge, above the title'), await evalJS(`(() => {
+      const g = document.querySelector('.phonesheet__grip').getBoundingClientRect();
+      const t = document.querySelector('.phonesheet .tenon-modal__title').getBoundingClientRect();
+      const box = document.querySelector('.phonesheet').getBoundingClientRect();
+      return g.bottom <= t.top && g.top - box.top < 12;
+    })()`))
+    check(at('its Close is a 44px target on the title\'s row'), await evalJS(`(() => {
+      const c = document.querySelector('.phonesheet .tenon-modal__head > .tenon-button').getBoundingClientRect();
+      const t = document.querySelector('.phonesheet .tenon-modal__title').getBoundingClientRect();
+      return c.width >= 44 && c.height >= 44 && Math.abs((c.top + c.bottom) / 2 - (t.top + t.bottom) / 2) < 12;
+    })()`))
     await key('Escape')
     await wait(300)
     check(at('and Escape closes it'), !(await sheetOpen()))
+
+    // The Data menu, opened from its visible button in the pinned bar.
+    // The tab stays locked, so nothing can save; the menu is only unhidden, as an unlocked board has it.
+    await evalJS(`document.querySelector('#dataMenu').classList.remove('hidden'); document.querySelector('#datasetMenu').classList.remove('hidden')`)
+    await wait(200)
+    await evalJS(`document.querySelector('#dataMenuBtn').click()`)
+    await wait(300)
+    const inView = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const b = e.getBoundingClientRect();
+      return getComputedStyle(e).display !== 'none' && b.width > 0 && b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth })()`
+    check(at('the Data button is on screen and opens its menu'), await evalJS(inView('#dataMenuBtn')) &&
+      await evalJS(`document.querySelector('#dataMenuBtn').getAttribute('aria-expanded') === 'true' && !document.querySelector('#dataMenuPanel').classList.contains('hidden')`))
+    check(at('the menu\'s top shows, with its Lists section'), await evalJS(`(() => { const p = document.querySelector('#dataMenuPanel').getBoundingClientRect(); return p.top >= document.querySelector('[data-slot=app-header]').getBoundingClientRect().bottom - 8 })()`) &&
+      await evalJS(inView('#datasetList')))
+    check(at('it offers Undo, Download copy, Settings and Run the bucket agents now, in that order, all on screen'), await evalJS(`
+      [...document.querySelectorAll('#dataMenuPanel .dropdown-item:not([data-dataset])')].map(b => b.textContent.trim()).join('|') === 'Undo|Download copy|Settings|Run the bucket agents now'`) &&
+      (await Promise.all(['#undo', '#download', '#settingsBtn', '#runAgentBtn'].map(sel => evalJS(inView(sel))))).every(Boolean),
+      await evalJS(`[...document.querySelectorAll('#dataMenuPanel .dropdown-item')].map(b => b.textContent.trim() + ':' + Math.round(b.getBoundingClientRect().top) + '/' + innerHeight).join('|')`))
+    // Scrolled, with the menu open, nothing else may sit over its top: the filter row is pinned right under the bar.
+    check(at('nothing covers the menu: its corners, its middle and the Lists label are the topmost thing there'), await evalJS(`(async () => {
+      document.body.style.minHeight = '4000px'; window.scrollTo(0, 1500); await new Promise(r => setTimeout(r, 300))
+      const panel = document.querySelector('#dataMenuPanel'), p = panel.getBoundingClientRect()
+      const bar = document.querySelector('[data-slot=app-header]').getBoundingClientRect()
+      const y = Math.max(p.top, bar.bottom) + 4
+      const hit = (x, yy) => { const e = document.elementFromPoint(x, yy); return !!e && panel.contains(e) }
+      const label = document.querySelector('#datasetMenu .dropdown-label').getBoundingClientRect()
+      const lx = label.left + label.width / 2, ly = label.top + label.height / 2
+      const top = document.elementFromPoint(lx, ly)
+      const ok = hit(p.left + 4, y) && hit(p.left + p.width / 2, y) && hit(p.right - 4, y) && !!top && top.closest('.dropdown-label') === document.querySelector('#datasetMenu .dropdown-label')
+      window.scrollTo(0, 0); document.body.style.minHeight = ''
+      return ok
+    })()`))
+    await evalJS(`document.querySelector('#dataMenuBtn').click()`)
+    await wait(200)
+    check(at('pressing the button again closes it'), await evalJS(`document.querySelector('#dataMenuPanel').classList.contains('hidden')`))
+    await evalJS(`document.querySelector('#dataMenu').classList.add('hidden')`)
+
+    // Appearance, from the account menu in the bar.
+    const accountTrigger = `document.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]')`
+    await evalJS(`${accountTrigger}.click()`)
+    await wait(300)
+    check(at('the account menu lists the six Appearance values'), await evalJS(`
+      [...document.querySelectorAll('[data-slot=dropdown-menu-content] [role=menuitemradio]')].map(e => e.textContent.trim()).join('|') === 'System|OFFDESK light|OFFDESK dark|Light|Dark|1984'`))
+    for (const [name, attr] of [['Dark', 'dark'], ['1984', '1984'], ['OFFDESK dark', 'offdesk-dark'], ['Light', 'light']]) {
+      await evalJS(`[...document.querySelectorAll('[data-slot=dropdown-menu-content] [role=menuitemradio]')].find(e => e.textContent.trim() === ${JSON.stringify(name)}).click()`)
+      await wait(300)
+      check(at(`picking ${name} sets data-theme and is remembered`), await evalJS(`document.documentElement.getAttribute('data-theme') === ${JSON.stringify(attr)} && localStorage.getItem('bench-appearance') === ${JSON.stringify(attr)}`))
+      await evalJS(`${accountTrigger}.click()`)
+      await wait(300)
+      check(at(`and ${name} is the one marked in the menu`), await evalJS(`
+        [...document.querySelectorAll('[data-slot=dropdown-menu-content] [role=menuitemradio]')].filter(e => e.getAttribute('aria-checked') === 'true').map(e => e.textContent.trim()).join() === ${JSON.stringify(name)}`))
+    }
+    await evalJS(`[...document.querySelectorAll('[data-slot=dropdown-menu-content] [role=menuitemradio]')].find(e => e.textContent.trim() === 'System').click()`)
+    await wait(300)
+    check(at('System takes the attribute off again'), await evalJS(`!document.documentElement.hasAttribute('data-theme')`))
 
     // Search.
     await evalJS(`document.querySelector('#phSearchBtn').click()`)

@@ -290,7 +290,7 @@ function refModel(it, opts){
      what the board would otherwise say just by where the card sits — has to
      be spelled out here instead. Same "bucket · tier" order the matrix hover
      preview already uses, so the two read as the same fact. */
-  const where = [it.bucket, it.parent, columnOf(it, it.tier)].filter(Boolean).join(' · ');
+  const where = [it.parent, columnOf(it, it.tier)].filter(Boolean).join(' · ');
   let body = '';
   if (opts.message && it.message) {
     body += messageHTML(it.message, { draft: it.draft });
@@ -308,6 +308,7 @@ function refModel(it, opts){
     color: it.color,
     done: !!it.done,
     title: it.title,
+    bucket: it.bucket,
     where,
     chips: refChips(it),
     bodyHTML: body,
@@ -580,13 +581,13 @@ function chainSection(items){
 
   const ticket = it => ({
     id: it.id, color: it.color, title: it.title, done: !!it.done,
-    where: [it.bucket, columnOf(it, it.tier)].filter(Boolean).join(' \u00b7 ')
+    bucket: it.bucket, where: columnOf(it, it.tier) || ''
   });
   const entries = order.map(i => ({
     target: ticket(i),
     blockers: i.blockedBy.map(slug => {
       const src = itemBySlug(items, slug);
-      return src ? ticket(src) : { slug, color: '', title: '', where: '', done: false };
+      return src ? ticket(src) : { slug, color: '', title: '', bucket: '', where: '', done: false };
     }),
     holdsHigher: weight.get(i) > itemImpact(i)
   }));
@@ -1647,7 +1648,7 @@ function applyPaChanges(reply){
   const later = [];
   let edited = false;
   const edits = parsed.items.filter(r => !(r && PA_ACTION_KINDS.includes(String(r.kind || ''))));
-  if (edits.length && !state.locked && undoTimer !== null) { clearTimeout(undoTimer); undoTimer = null; undoBaseline = serializeDoc(state.doc); }
+  if (edits.length && !state.locked && undoTimer !== null) { clearTimeout(undoTimer); undoTimer = null; undoBaseline = docText(); }
   for (const req of parsed.items) {
     const isAction = req && PA_ACTION_KINDS.includes(String(req.kind || ''));
     if (!isAction && state.locked) { if (!out.refused.includes('the board is locked')) out.refused.push('the board is locked'); continue; }
@@ -1659,7 +1660,7 @@ function applyPaChanges(reply){
   }
   if (edited) {
     markDirty();
-    clearTimeout(undoTimer); undoTimer = null; undoBaseline = serializeDoc(state.doc);
+    clearTimeout(undoTimer); undoTimer = null; undoBaseline = docText();
     refreshView();
     if (state.openTask && locate(state.openTask)) openDrawer(state.openTask);
   }
