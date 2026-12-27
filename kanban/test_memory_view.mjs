@@ -257,7 +257,7 @@ try {
   const modalPress = l => evalJS(`[...modalEl.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(l)}).click()`)
   check('unsaved typing raises the browser warning on close or reload', await evalJS(`(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })()`))
   await click('#viewToggle [data-view=board]'); await wait(400)
-  check('opening a board view with unsaved typing asks: Stay, Discard, Save', await evalJS(`!!modalEl && [...modalEl.querySelectorAll('button')].map(b => b.textContent.trim()).filter(t => t !== '×').join() === 'Stay,Discard,Save'`), await evalJS(`modalEl ? [...modalEl.querySelectorAll('button')].map(b => JSON.stringify(b.textContent)).join('|') : 'nomodal'`))
+  check('opening a board view with unsaved typing asks: Stay, Discard, Save', await evalJS(`!!modalEl && [...modalEl.querySelectorAll('[data-slot="dialog-footer"] button')].map(b => b.textContent.trim()).join() === 'Stay,Discard,Save'`), await evalJS(`modalEl ? [...modalEl.querySelectorAll('button')].map(b => JSON.stringify(b.textContent)).join('|') : 'nomodal'`))
   await modalPress('Stay'); await wait(300)
   check('Stay keeps the Memory page and the typing', await evalJS(`state.view === 'settings' && !modalEl && document.querySelector('[data-mem-about]').value === 'Half typed'`))
   await click('#bucketFilters [data-value=agents]'); await wait(400)

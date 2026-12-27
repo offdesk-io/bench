@@ -213,14 +213,14 @@ check('the note says what is kept and what is deleted', await evalJS(`
 await evalJS(`window.__backupStatus = 404; renderBackupsView()`)
 await new Promise(r => setTimeout(r, 400))
 check('an older helper is named as the cause, with the command to fix it', await evalJS(`
-  /board helper needs restarting/.test(document.querySelector('#backupsOut .tenon-alert')?.textContent || '') &&
-  /lsof -ti tcp:8765/.test(document.querySelector('#backupsOut .tenon-alert')?.textContent || '')
+  /board helper needs restarting/.test(document.querySelector('#backupsOut [data-slot="alert"]')?.textContent || '') &&
+  /lsof -ti tcp:8765/.test(document.querySelector('#backupsOut [data-slot="alert"]')?.textContent || '')
 `))
 
 await evalJS(`window.__backupStatus = 500; renderBackupsView()`)
 await new Promise(r => setTimeout(r, 400))
 check('any other failure says so plainly instead', await evalJS(`
-  /Could not read the backup list/.test(document.querySelector('#backupsOut .tenon-alert')?.textContent || '')
+  /Could not read the backup list/.test(document.querySelector('#backupsOut [data-slot="alert"]')?.textContent || '')
 `))
 
 await evalJS(`window.__backupStatus = 0; renderBackupsView()`)

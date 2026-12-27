@@ -15,7 +15,8 @@
  * unchanged; its comments moved with it.
  */
 import type { ReactNode } from 'react'
-import { Alert, Column, ColumnEmpty, Spinner } from '@tiagopedras/tenon'
+import { Column, ColumnEmpty } from '@tiagopedras/tenon'
+import { Alert, AlertDescription, AlertTitle, Spinner } from '@tiagopedras/tenon-v1/react'
 
 export interface UsageWindow {
   start: string
@@ -240,7 +241,7 @@ function UsageRow({ w, peak }: { w: UsageWindow, peak: number }) {
 function UsageBody({ usage, days, ranges, onDays }: Pick<RefCardsProps, 'usage' | 'days' | 'ranges' | 'onDays'>) {
   if (usage.kind === 'loading') return <Spinner size="sm" label="Loading" />
   if (usage.kind === 'error') {
-    return <Alert tone="error">Could not read the usage windows. {usage.message}</Alert>
+    return <Alert variant="destructive"><AlertDescription>Could not read the usage windows. {usage.message}</AlertDescription></Alert>
   }
   const u = usage.usage
   if (!u.available) {
@@ -315,13 +316,13 @@ function ScheduleBody({ schedule }: { schedule: ScheduleState }) {
   if (schedule.kind === 'loading') return <Spinner size="sm" label="Loading" />
   if (schedule.kind === 'stale') {
     return (
-      <Alert tone="error" title="The board helper needs restarting.">
+      <Alert variant="destructive"><AlertTitle>The board helper needs restarting.</AlertTitle><AlertDescription>
         It is running, but it is an older copy that does not know about the schedule yet.
-      </Alert>
+      </AlertDescription></Alert>
     )
   }
   if (schedule.kind === 'error') {
-    return <Alert tone="error">Could not read the schedule. {schedule.message}</Alert>
+    return <Alert variant="destructive"><AlertDescription>Could not read the schedule. {schedule.message}</AlertDescription></Alert>
   }
   if (!schedule.jobs.length) return <ColumnEmpty>Nothing scheduled.</ColumnEmpty>
   return <>{schedule.jobs.map((j, i) => <JobRow key={i} j={j} />)}</>

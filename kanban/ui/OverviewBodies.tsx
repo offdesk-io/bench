@@ -24,7 +24,8 @@
  */
 import { Fragment } from 'react'
 import type { CSSProperties } from 'react'
-import { Alert, Card, Pill, Tag } from '@tiagopedras/tenon'
+import { Card, Pill, Tag } from '@tiagopedras/tenon'
+import { Alert, AlertDescription } from '@tiagopedras/tenon-v1/react'
 import { cn } from '@/lib/utils'
 import { BoardEmpty } from '@/components/board-column'
 import { ChipSpan as TaskChip, type Chip } from './TaskCard'
@@ -161,7 +162,7 @@ export function RefSection({ blocks, on }: { blocks: RefBlock[], on: RefActions 
               </Fragment>
             )
           case 'warn':
-            return <Alert key={i} tone="warning" className="refwarn">{b.text}</Alert>
+            return <Alert variant="warning" key={i} className="refwarn"><AlertDescription>{b.text}</AlertDescription></Alert>
           case 'held':
             return (
               <p key={i} className="refheld">

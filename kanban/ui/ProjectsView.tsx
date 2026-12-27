@@ -29,7 +29,7 @@
  * (theme/overview-looks.css). The column's hooks and the row's classes stay.
  */
 import type { ReactNode } from 'react'
-import { Alert, Spinner } from '@tiagopedras/tenon'
+import { Alert, AlertDescription, AlertTitle, Spinner } from '@tiagopedras/tenon-v1/react'
 import { SheetPanel } from '@/components/sheet-panel'
 import { BoardEmpty } from '@/components/board-column'
 import { InlineMd } from './InlineMd'
@@ -128,7 +128,7 @@ export function ProjectsView(props: ProjectsViewProps) {
   let body: ReactNode
   if (error) {
     body = (
-      <Alert tone="error" title={error.title}>{error.detail}</Alert>
+      <Alert variant="destructive"><AlertTitle>{error.title}</AlertTitle><AlertDescription>{error.detail}</AlertDescription></Alert>
     )
   } else if (projects === null) {
     body = <div className="loading-state"><Spinner size="md" label="Loading" /></div>

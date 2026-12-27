@@ -38,7 +38,7 @@
  * counted body went up into Overview's row of figures, where it leads.
  */
 import type { ReactNode } from 'react'
-import { Alert, Spinner } from '@tiagopedras/tenon'
+import { Alert, AlertDescription, AlertTitle, Spinner } from '@tiagopedras/tenon-v1/react'
 import { cn } from '@/lib/utils'
 import { SheetPanel } from '@/components/sheet-panel'
 import { InlineMd } from './InlineMd'
@@ -155,11 +155,11 @@ export function WrittenReportsPanel(props: ReportsColumnsProps) {
   if (writtenError) {
     body = writtenError.kind === 'stale-helper'
       ? (
-        <Alert tone="error" title="The board helper needs restarting.">
+        <Alert variant="destructive"><AlertTitle>The board helper needs restarting.</AlertTitle><AlertDescription>
           It is running, but it is an older copy that does not know about reports yet.
-        </Alert>
+        </AlertDescription></Alert>
       )
-      : <Alert tone="error">Could not read the report list. {writtenError.detail}</Alert>
+      : <Alert variant="destructive"><AlertDescription>Could not read the report list. {writtenError.detail}</AlertDescription></Alert>
   } else if (written === null) {
     body = <div className="loading-state"><Spinner size="md" label="Loading" /></div>
   } else if (!written.length) {
