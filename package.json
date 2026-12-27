@@ -14,7 +14,7 @@
     "@base-ui/react": "1.9.0",
     "@remixicon/react": "4.9.0",
     "@tiagopedras/tenon": "github:tiagopedras/tenon#v0.26.0",
-    "@tiagopedras/tenon-v1": "file:../../../PACKAGES/tenon/.worktrees/tenon-v1-parts/tiagopedras-tenon-1.2.0-next.9.tgz",
+    "@tiagopedras/tenon-v1": "github:offdesk-io/tenon#v1.2.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "react": "19.3.1",
