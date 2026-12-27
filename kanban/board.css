@@ -2751,6 +2751,8 @@
     .focus-prompt{bottom:calc(120px + env(safe-area-inset-bottom))}
     /* The floating Ask Julia button clears the 56px tab bar. */
     :root{--assistant-fab-inset:56px}
+    /* and the end of the board has room below the Add task row for it to sit clear. */
+    main{padding-bottom:104px}
     body.focus-prompting .toasts{bottom:calc(284px + env(safe-area-inset-bottom))}
   }
   @media (prefers-reduced-motion: reduce){

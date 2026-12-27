@@ -210,6 +210,19 @@ check('on a phone it floats above the tab bar, 16px in from the right, and the t
   return !!r && r.width > 0 && Math.abs(innerWidth - r.right - 16) < 1.5 && r.bottom <= tabs.top - 8 && Math.abs(bar.height - 49) < 0.5 &&
     !document.querySelector('#focusPrompt .focus-prompt');
 })()`), await evalJS(`JSON.stringify([${C} && ${C}.getBoundingClientRect(), document.querySelector('.phtabs').getBoundingClientRect()])`))
+check('  at the end of the scroll it covers no card and no Add task row', await evalJS(`(() => {
+  const m = document.querySelector('main'), r = ${C}.getBoundingClientRect();
+  let ok = true;
+  document.querySelectorAll('#board [data-tier]').forEach(col => {
+    col.scrollIntoView({ inline: 'center', block: 'nearest' }); window.scrollTo(0, document.documentElement.scrollHeight);
+    ok = ok && ![...document.querySelectorAll('#board .tenon-card, #board [data-slot=column-add]')].some(e => {
+      const b = e.getBoundingClientRect();
+      return b.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
+    });
+  });
+  window.scrollTo(0, 0); m.scrollLeft = 0;
+  return ok;
+})()`))
 await evalJS(`${C}.click()`)
 check('  pressing it opens the prompt above the tab bar', await until(`(() => {
   const p = ${P}; if (!p) return false;
