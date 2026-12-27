@@ -161,13 +161,11 @@ check('the tab is locked', await evalJS(`state.locked === true`))
 await evalJS(`state.view = 'overview'; renderView()`)
 await new Promise(r => setTimeout(r, 700))
 
-/* ---- Tasks finished leads Overview's row ---- */
+/* ---- Tasks finished leads Overview ---- */
 
-/* Since 24 Dec 2026 it ends the row: This week, Quick wins, Big rocks, Tasks finished. */
-check('Tasks finished ends the Overview row', await evalJS(`(() => {
-  const t = [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent);
-  return t[t.length - 1];
-})()`) === 'Tasks finished', await evalJS(`
+check('Tasks finished comes first on Overview', await evalJS(`
+  document.querySelector('.tenon-board .tenon-column .tenon-column__head h3').textContent
+`) === 'Tasks finished', await evalJS(`
   [...document.querySelectorAll('.tenon-board .tenon-column .tenon-column__head h3')].map(h => h.textContent).join('|')`))
 
 check('the counted head says how many the window holds', await evalJS(`(() => {
