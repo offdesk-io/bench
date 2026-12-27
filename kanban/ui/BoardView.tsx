@@ -9,27 +9,25 @@
  *
  * What stays in 18-timeline.js is everything that reads or writes the
  * document: `dropTask()`, `setSortMode()`, `openDrawer()`, `addTask()`. This
- * component only says when to call them. `onZoneOver` is the one that has to
- * answer, because the drop line's place depends on where the other cards
- * are on screen, which only the board can measure: it returns the id of the
- * card the line sits under, an empty string for the top of the column, or null
- * when there is nowhere to point (a sorted column, where the order is worked
- * out, and a sub-step drag, which is not a card).
+ * component only says when to call them. The dragging itself is Tenon's
+ * `useCardDrag`: it reads the column and the place from the pointer, keeps a
+ * ghost as tall as the card where it will land, and says where it was dropped.
+ * `place` is how the board overrides the pointer's own answer: no ghost in a
+ * sorted column (the order is worked out) and the top of Done, where a dropped
+ * card is ticked and goes first. `counts` leaves out the cards of other
+ * buckets, which a card is not ordered against.
  *
- * The drop target is the whole column rather than its body, as it was on
- * Tenon's `Column`. That makes the head a valid place to drop, and puts the
- * card at the top when it is.
+ * The drop target is the whole column rather than its body, so the head is a
+ * valid place to drop and puts the card at the top.
  *
  * Since 23 Dec 2026 the columns are Binder's (components/board-column.tsx)
- * and the head's controls are its ghost buttons with Remix icons. The drop
- * line is still Tenon's DropLine, which the suites find by its bare class.
+ * and the head's controls are its ghost buttons with Remix icons. The ghost
+ * carries the class `tenon-dropline`, which the suites find it by.
  */
-import { useRef, useState } from 'react'
-import type { DragEvent } from 'react'
+import { useState } from 'react'
 import { RiArrowUpDownLine, RiPencilLine } from '@remixicon/react'
-import { DropLine } from '@tiagopedras/tenon'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@tiagopedras/tenon-v1/react'
+import { Textarea, useCardDrag } from '@tiagopedras/tenon-v1/react'
 import { BoardColumn, BoardEmpty, ColumnAdd } from '@/components/board-column'
 import { TaskCard, type TaskCardModel } from './TaskCard'
 
@@ -69,12 +67,16 @@ export interface BoardViewProps {
   /** A backup preview, or the demo: nothing can be dragged, added or renamed. */
   locked: boolean
   onOpen: (id: string) => void
-  onDragStart: (e: DragEvent<HTMLElement>, id: string) => void
-  onDragEnd: (e: DragEvent<HTMLElement>, id: string) => void
+  onDragStart: (id: string) => void
+  onDragEnd: (id: string) => void
   onHoldStart?: (id: string, el: HTMLElement) => void
   onHoldEnd?: (id: string, el: HTMLElement) => void
-  onZoneOver: (e: DragEvent<HTMLElement>, tier: string) => string | null
-  onZoneDrop: (e: DragEvent<HTMLElement>, tier: string) => void
+  /** A card landed: in `to`, under the card `after` ('' for the top, null in a sorted column). */
+  onDrop: (drop: { card: string, to: string, after: string | null }) => void
+  /** Where the card will really land, given the pointer's own answer: a card id, '' for the top, null for no ghost. */
+  place: (at: { card: string, to: string, after: string }) => string | null
+  /** Whether `other` is a card `card` is ordered against. */
+  counts: (other: string, card: string) => boolean
   onAdd: (tier: string) => void
   onEdit: (tier: string) => void
   onSort: (tier: string) => void
@@ -100,24 +102,8 @@ function Intake({ placeholder, onSubmit }: { placeholder: string; onSubmit: (lin
 }
 
 export function BoardView(props: BoardViewProps) {
-  const { columns, locked, onOpen, onDragStart, onDragEnd, onHoldStart, onHoldEnd, onZoneOver, onZoneDrop, onAdd, onEdit, onSort } = props
-  /* Which column the pointer is over, where its drop line sits, and which card
-     is being carried. All three are gone the moment the drag ends. */
-  const [over, setOver] = useState<string | null>(null)
-  const [line, setLine] = useState<{ tier: string, after: string } | null>(null)
-  const [dragging, setDragging] = useState<string | null>(null)
-
-  const clear = () => { setOver(null); setLine(null) }
-  /* The drop is the real end of the drag, not dragend — dropTask() re-renders
-     the board (refreshView()), and if that re-render lands before the browser
-     fires dragend on the original element, the card has already moved to a
-     different column's DOM subtree and dragend never reaches it, leaving
-     dragging stuck on an id that no longer needs it. */
-  const clearAll = () => { cancelFade(); clear(); setDragging(null) }
-  /* The fade waits a frame (below). A drag that ends inside that frame must
-     not have it land afterwards and leave the card faded for good. */
-  const fade = useRef(0)
-  const cancelFade = () => { cancelAnimationFrame(fade.current); fade.current = 0 }
+  const { columns, locked, onOpen, onDragStart, onDragEnd, onHoldStart, onHoldEnd, onDrop, place, counts, onAdd, onEdit, onSort } = props
+  const drag = useCardDrag({ cardAttribute: 'data-id', onDrop, onStart: onDragStart, onEnd: onDragEnd, place, counts })
 
   return (
     <>
@@ -126,48 +112,21 @@ export function BoardView(props: BoardViewProps) {
         const cards = col.cards.map(c => (
           <TaskCard
             key={c.model.id}
+            {...(locked ? {} : drag.cardProps(c.model.id, col.tier))}
             model={c.model}
             stripe={c.stripe}
             bucketLabel={c.bucketLabel}
-            draggable={c.draggable}
-            dragging={dragging === c.model.id}
+            draggable={c.draggable && !locked}
+            dragging={drag.dragging === c.model.id}
             onOpen={onOpen}
             onHoldStart={onHoldStart}
             onHoldEnd={onHoldEnd}
-            onDragStart={(e, id) => {
-              onDragStart(e, id)
-              /* After the browser has taken its drag image: fading the card in
-                 the handler would fade the picture of it too. */
-              cancelFade()
-              fade.current = requestAnimationFrame(() => { fade.current = 0; setDragging(id) })
-            }}
-            onDragEnd={(e, id) => { cancelFade(); setDragging(null); clear(); onDragEnd(e, id) }}
           />
         ))
-        if (line && line.tier === col.tier) {
-          const at = line.after ? cards.findIndex(c => c.key === line.after) + 1 : 0
-          cards.splice(at, 0, <DropLine key="dropline" />)
-        }
-
-        const drop = locked ? {} : {
-          /* The browser accepts a drop on whatever element is under the pointer when the button goes up, and an
-             element only counts once its dragenter was cancelled. The line going in moves the card under the pointer,
-             so a quick drop lands on an element that has had no dragover yet: without this it is refused and the card
-             snaps back. */
-          onDragEnter: (e: DragEvent<HTMLElement>) => { e.preventDefault() },
-          onDragOver: (e: DragEvent<HTMLElement>) => {
-            const after = onZoneOver(e, col.tier)
-            setOver(col.tier)
-            setLine(after === null ? null : { tier: col.tier, after })
-          },
-          /* Moving onto a card inside the column counts as leaving it in most
-             browsers, so look at where the pointer actually went. */
-          onDragLeave: (e: DragEvent<HTMLElement>) => {
-            if (e.currentTarget.contains(e.relatedTarget as Node)) return
-            clear()
-          },
-          onDrop: (e: DragEvent<HTMLElement>) => { clearAll(); onZoneDrop(e, col.tier) },
-        }
+        /* The ghost takes an empty column's words' place while a card is over it. */
+        const shown = locked ? cards : drag.withGhost(col.tier, cards, 'tenon-dropline')
+        const drop = locked ? {} : drag.columnProps(col.tier)
+        const over = drag.over?.to === col.tier && !drag.over.refused
 
         const muted = /\b(donecol|waitcol)\b/.test(col.className)
         const colour = TIER_COLOUR[col.tier]
@@ -179,7 +138,7 @@ export function BoardView(props: BoardViewProps) {
             data-tier={col.tier}
             muted={muted}
             colour={colour}
-            drop={over === col.tier ? 'accept' : undefined}
+            drop={over ? 'accept' : undefined}
             extra={col.sort ? (
               <Button
                 variant="ghost"
@@ -209,13 +168,13 @@ export function BoardView(props: BoardViewProps) {
                 <RiPencilLine aria-hidden="true" />
               </Button>
             ) : undefined}
-            bodyClassName={'drop' + (over === col.tier ? ' over' : '')}
+            bodyClassName={'drop' + (over ? ' over' : '')}
             footer={col.canAdd ? (
               <ColumnAdd className="addbtn" data-add={col.tier} aria-label={'Add task to ' + col.title} onClick={() => onAdd(col.tier)}>Add task</ColumnAdd>
             ) : undefined}
             {...drop}
           >
-            {col.intake ? <Intake {...col.intake} /> : col.cards.length ? cards : <BoardEmpty>Nothing here</BoardEmpty>}
+            {col.intake ? <Intake {...col.intake} /> : shown.length ? shown : <BoardEmpty>Nothing here</BoardEmpty>}
           </BoardColumn>
         )
       })}

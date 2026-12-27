@@ -98,8 +98,8 @@ export interface TaskCardProps {
    *  the onOpen wiring in 18-timeline.js's renderBoard()). Plain Enter/Space
    *  never sets it: a bulk pick is a mouse gesture, not a keyboard one. */
   onOpen?: (id: string, multi?: boolean) => void
-  onDragStart?: (e: DragEvent<HTMLElement>, id: string) => void
-  onDragEnd?: (e: DragEvent<HTMLElement>, id: string) => void
+  onDragStart?: (e: DragEvent<HTMLElement>) => void
+  onDragEnd?: () => void
   /** The card has been pressed and held for HOLD_MS without moving, and when
    *  that press ends. onCardHoldStart()/onCardHoldEnd() in 09-columns.js. */
   onHoldStart?: (id: string, el: HTMLElement) => void
@@ -235,9 +235,9 @@ export function TaskCard(props: TaskCardProps) {
         // A drag out of a focused card ends the focus first: the page is shut
         // to the pointer while it lasts, and a drop zone could not be reached.
         if (heldRef.current) endFocus()
-        onDragStart(e, m.id)
+        onDragStart(e)
       }}
-      onDragEnd={still || !onDragEnd ? undefined : e => onDragEnd(e, m.id)}
+      onDragEnd={still || !onDragEnd ? undefined : () => onDragEnd()}
     >
       {eyebrow}
       <div data-slot="item-card-head" className="tenon-card__head flex min-w-0 items-baseline gap-2">

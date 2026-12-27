@@ -1070,38 +1070,28 @@ function renderBoard(){
     // to add the card to the bulk selection instead of opening it. See
     // toggleCardSelect() and the action bar it feeds, both in 19-drawer.js.
     onOpen: (id, multi) => { if (multi) toggleCardSelect(id); else openDrawer(id); },
-    onDragStart: (e, id) => {
-      e.dataTransfer.setData('text/plain', id);
-      e.dataTransfer.effectAllowed = 'move';
-      dragId = id;
-    },
+    onDragStart: id => { dragId = id; },
     onDragEnd: () => { dragId = null; },
     onHoldStart: (id, el) => { spotlight(el); onCardHoldStart(id, el); },
     onHoldEnd: (id, el) => { clearSpotlight(); onCardHoldEnd(id, el); },
-    /* Says where the drop line goes, and nothing else: a sub-step drag is not a
-       card, and a sorted column has no gap to drop into because its order is
-       worked out. Either way the column still lights up as a valid target. The
-       line reads the same cards dropTask() does — only same-bucket ones count,
-       since a card can only be reordered against its own bucket's list — so it
-       always marks the place the card actually goes. */
-    onZoneOver: (e, tier) => {
-      e.preventDefault();
-      if (subDrag !== null || sortMode(tier) === 'priority') return null;
-      /* A card dropped on Done is ticked and put at the top (finishTask()), however low it is held, so the line is
-         shown there: it says where the card will land, not where the pointer is. */
-      if (tier === DONE_COL) return '';
-      const from = dragId ? locate(dragId) : null;
-      const dragBucket = from ? from.bucket : null;
-      const after = insertAfterEl(e.currentTarget, e.clientY, dragBucket, dragId);
-      if (after) return after.dataset.id;
-      const anchor = dragBucket ? dropLineAnchorEl(e.currentTarget, dragBucket, dragId) : null;
-      return anchor ? anchor.dataset.id : '';
+    /* Where the card will land, which is what the ghost shows and what a drop
+       does. The pointer's own answer comes in as `after`; this overrides it:
+       a sorted column has no gap to drop into because its order is worked out
+       (no ghost, the drop still counts), and a card dropped on Done is ticked
+       and put first however low it is held. */
+    place: ({ to, after }) => {
+      if (to === DONE_COL) return '';
+      return sortMode(to) === 'priority' ? null : after;
     },
-    onZoneDrop: (e, tier) => {
-      e.preventDefault();
-      const id = e.dataTransfer.getData('text/plain') || dragId;
-      if (id) dropTask(id, tier, e.currentTarget, e.clientY);
+    /* A card is only reordered against its own bucket's cards (dropTask reads
+       the same ones), so the others are passed over when the place is worked
+       out. Done is the exception: a card dropped there goes first whatever its
+       bucket, so every card in it counts and the ghost is at the top. */
+    counts: (other, card) => {
+      const a = locate(other), b = locate(card);
+      return !!a && !!b && (a.tier.name === DONE_COL || a.bucket === b.bucket);
     },
+    onDrop: ({ card, to, after }) => dropTask(card, to, after),
     onAdd: tier => addTask(tier),
     onEdit: tier => openTierEditor(tier),
     onSort: tier => {
@@ -1175,49 +1165,6 @@ function timelineStepIds(){
   return dated.concat(undated).filter(r => r.steps.length).map(r => r.id);
 }
 
-/* A line showing where the card will land. One element, moved around the board
-   rather than one per gap, so there is never more than one target on screen.
-   It reads the same cards dropTask does — only same-bucket ones count, since a
-   card can only be reordered against its own bucket's list — so the line always
-   marks the place the card actually goes. */
-let dropLine = null;
-function insertAfterEl(zone, clientY, dragBucket, skipId){
-  let after = null;
-  zone.querySelectorAll('.tenon-card').forEach(el => {
-    if (el.classList.contains('dragging') || el.dataset.id === skipId) return;
-    const other = locate(el.dataset.id);
-    if (!other || (dragBucket && other.bucket !== dragBucket)) return;
-    const r = el.getBoundingClientRect();
-    if (clientY > r.top + r.height / 2) after = el;
-  });
-  return after;
-}
-/* Where the drop line points when insertAfterEl finds no same-bucket card to
-   sit under — "top of my own bucket's cards", which is only the same as "top
-   of the column" when no other bucket's cards are drawn before it. Otherwise
-   the line has to sit right after the last other-bucket card so it doesn't
-   point above cards that are still visually there. Line-only: dropTask keeps
-   using insertAfterEl on its own, since a fallback here would return a card
-   from the wrong bucket's tier and misplace the drop itself. */
-function dropLineAnchorEl(zone, dragBucket, skipId){
-  let lastOther = null;
-  const cards = zone.querySelectorAll('.tenon-card');
-  for (let i = 0; i < cards.length; i++) {
-    const el = cards[i];
-    if (el.classList.contains('dragging') || el.dataset.id === skipId) continue;
-    const other = locate(el.dataset.id);
-    if (!other) continue;
-    // renderBoard() groups entries one bucket at a time, so the first card of
-    // the dragged bucket's own group is where its run of cards starts — any
-    // other-bucket card after that belongs to a later group, not one sitting
-    // above this one, so there is nothing more for the line to skip past.
-    if (dragBucket && other.bucket === dragBucket) break;
-    if (dragBucket && other.bucket !== dragBucket) lastOther = el;
-  }
-  return lastOther;
-}
-function hideDropLine(){ if (dropLine && dropLine.parentNode) dropLine.remove(); }
-
 /* Dropping a card on the bar makes it the one thing. Bound once, not per render,
    since the bar itself is never replaced — only its contents are. */
 (function wireHeadlineDrop(){
@@ -1238,7 +1185,7 @@ function hideDropLine(){ if (dropLine && dropLine.parentNode) dropLine.remove();
 
 /* Move a task to another tier, inserting near where it was dropped.
    Cards from other buckets are ignored when working out the position. */
-function dropTask(id, tierName, zone, clientY){
+function dropTask(id, tierName, afterId){
   if (state.locked) return;
   const loc = locate(id);
   if (!loc) return;
@@ -1262,8 +1209,8 @@ function dropTask(id, tierName, zone, clientY){
   // there is nothing to read off the drop point. Move the task into the column
   // and leave the owner's order alone — the sort will place it.
   const manual = sortMode(tierName) !== 'priority';
-  const afterEl = manual ? insertAfterEl(zone, clientY, loc.bucket, id) : null;
-  const after = afterEl ? (locate(afterEl.dataset.id) || {}).task : null;
+  // `afterId` is the card it lands under, '' for the top and null in a sorted column.
+  const after = manual && afterId ? (locate(afterId) || {}).task : null;
 
   loc.tier.tasks.splice(loc.index, 1);
   let at;

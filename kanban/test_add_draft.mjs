@@ -254,13 +254,12 @@ try {
   /* (1c) QA's case: a card dragged to Done while a draft is open, then the
      draft closed empty, or another card opened over it */
   const deckId = `state.doc.buckets[0].tiers.find(x => x.name === 'Doing').tasks[0].id`
-  const doneZone = `document.querySelector('#board .tenon-column[data-tier="Done"] .tenon-column__body')`
   const isDone = title => evalJS(`state.doc.buckets.flatMap(b => b.tiers.flatMap(x => x.tasks)).some(t => t.title === ${JSON.stringify(title)} && t.done)`)
   await until(() => evalJS(`!state.dirty`), 9000)
   await freshTab(FIXTURE)
   await evalJS(`${addBtn('To do')}.click()`)
   await wait(200)
-  await evalJS(`dropTask(${deckId}, DONE_COL, ${doneZone}, 0)`)
+  await evalJS(`dropTask(${deckId}, DONE_COL)`)
   await wait(100)
   await press('Escape')
   await wait(200)
@@ -270,7 +269,7 @@ try {
   await freshTab(FIXTURE)
   await evalJS(`${addBtn('To do')}.click()`)
   await wait(200)
-  await evalJS(`dropTask(${deckId}, DONE_COL, ${doneZone}, 0)`)
+  await evalJS(`dropTask(${deckId}, DONE_COL)`)
   await wait(100)
   await evalJS(`openDrawer(state.doc.buckets[0].tiers[0].tasks[0].id)`)
   await wait(200)
@@ -280,7 +279,7 @@ try {
   await freshTab(FIXTURE)
   await evalJS(`${addBtn('To do')}.click()`)
   await wait(200)
-  await evalJS(`dropTask(${deckId}, DONE_COL, ${doneZone}, 0)`)
+  await evalJS(`dropTask(${deckId}, DONE_COL)`)
   await type('Typed after the drag')
   await press('Escape')
   await wait(200)

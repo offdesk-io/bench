@@ -248,6 +248,29 @@ check('both counts follow', await evalJS(`
     document.querySelector('#board .tenon-column[data-tier="' + n + '"] .tenon-column__count').textContent).join('/')
 `) === '4/0')
 
+/* A card in the air shows a ghost as tall as itself where it will land, and in an
+   empty column the ghost takes the place of "Nothing here". */
+await evalJS(`(() => {
+  __drag('dragstart', document.querySelector('#board .tenon-card[data-id="bd0001"]'), 0);
+  const body = document.querySelector('#board .tenon-column[data-tier="Doing"] .tenon-column__body');
+  __drag('dragover', body, body.getBoundingClientRect().top + 10);
+})()`)
+await wait(150)
+check('over an empty column the ghost is there and the words are not', await evalJS(`(() => {
+  const body = document.querySelector('#board .tenon-column[data-tier="Doing"] .tenon-column__body');
+  return body.querySelectorAll('.tenon-dropline').length === 1 && !body.querySelector('[data-slot="board-empty"]');
+})()`))
+check('and the ghost is as tall as the card in the air', await evalJS(`(() => {
+  const g = document.querySelector('#board .tenon-column[data-tier="Doing"] .tenon-dropline').getBoundingClientRect().height;
+  const c = document.querySelector('#board .tenon-card[data-id="bd0001"]').getBoundingClientRect().height;
+  return Math.abs(g - c) < 1.5;
+})()`), await evalJS(`document.querySelector('#board .tenon-dropline').getBoundingClientRect().height + ' vs ' + document.querySelector('#board .tenon-card[data-id="bd0001"]').getBoundingClientRect().height`))
+await evalJS(`__drag('dragend', document.querySelector('#board .tenon-card[data-id="bd0001"]'), 0)`)
+await wait(100)
+check('letting go elsewhere leaves the words back and no ghost', await evalJS(`
+  !document.querySelector('#board .tenon-dropline') && !!document.querySelector('#board .tenon-column[data-tier="Doing"] [data-slot="board-empty"]')
+`))
+
 /* Done is the tick, not a section. */
 await evalJS(`(() => {
   __drag('dragstart', document.querySelector('#board .tenon-card[data-id="bd0002"]'), 0);
