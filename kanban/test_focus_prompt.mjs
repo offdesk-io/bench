@@ -354,6 +354,15 @@ await evalJS(`(() => {
 })()`)
 check('Done shows the done: line', await until(`${P}.querySelector('.focus-prompt__status--done .focus-prompt__line') &&
   ${P}.querySelector('.focus-prompt__line').textContent === 'Moved Beta to Doing'`), await evalJS(`${P} && ${P}.querySelector('.focus-prompt__line').textContent`))
+const doneAt = Date.now()
+/* The outline is on for 4s from the moment the reply settles, so it is read straight after Done shows, not after the checks that follow, which on a slow machine can take longer than that. */
+check('  and the card it changed has a green outline', await until(`${card('bd0002')} && ${card('bd0002')}.getAttribute('data-pa-changed') !== null &&
+  getComputedStyle(${card('bd0002')}).outlineColor === 'rgb(83, 169, 112)'`), await evalJS(`(() => {
+  const els = [...document.querySelectorAll('[data-id="bd0002"]')];
+  return JSON.stringify({ sinceDoneMs: Date.now() - ${doneAt}, marked: [...document.querySelectorAll('[data-pa-changed],[data-pa-fading]')].map(e => [e.tagName, e.className.toString().slice(0, 50), e.getAttribute('data-pa-changed'), e.hasAttribute('data-pa-fading')]),
+    found: els.map(e => [e.tagName, e.className.toString().slice(0, 70), e.id, e.getAttribute('data-pa-changed'), e.isConnected, getComputedStyle(e).outlineColor, getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth]),
+    cardEl: (${card('bd0002')}) ? ${card('bd0002')}.className.toString().slice(0, 120) : null,
+    prompt: ${P} ? ${P}.className : null, fpPhase: typeof fp !== 'undefined' && fp ? [fp.phase, fp.fading, fp.id] : null, theme: document.documentElement.getAttribute('data-theme'), cls: document.documentElement.className }) })()`))
 check('the first send asked for notification permission', await evalJS(`Notification.permission === 'granted'`))
 check('a list-level reply raises "Bench: reply finished" with the words it started from', await evalJS(
   `__notes.length === 2 && __notes[0].title === 'Bench: reply finished' && __notes[0].body === 'What is due this week?'`), await evalJS(`JSON.stringify(__notes.map(n => [n.title, n.body]))`))
@@ -361,9 +370,6 @@ check('a finished card reply raises "Bench: reply finished" naming the card', aw
   `__notes[1].title === 'Bench: reply finished' && __notes[1].body === 'Beta'`))
 await evalJS(`window.focus = () => { window.__focused = true }; __notes[1].onclick()`)
 check('  clicking it opens that card and closes the notification', await evalJS(`__opened.length === 1 && __opened[0] === 'bd0002' && __notes[1].closed === true && window.__focused === true`), await evalJS(`JSON.stringify(__opened)`))
-/* The outline is on for 4s from the moment the reply settles, so it is read straight after Done shows, not after the checks that follow, which on a slow machine can take longer than that. */
-check('  and the card it changed has a green outline', await until(`${card('bd0002')} && ${card('bd0002')}.getAttribute('data-pa-changed') !== null &&
-  getComputedStyle(${card('bd0002')}).outlineColor === 'rgb(83, 169, 112)'`))
 check('  green, with a check in the avatar', await evalJS(`(() => {
   const s = ${P}.querySelector('.focus-prompt__status');
   return getComputedStyle(s).backgroundColor === 'rgb(4, 41, 19)' &&
