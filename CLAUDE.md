@@ -152,7 +152,9 @@ classes on `<html>` that the script at the top of `index.html` keeps in step
 with `data-theme`. `board.css` and Tenon 0 sit in the `legacy` cascade layer,
 `theme/bridge.css` points Tenon 0's variables at Tenon 1's, and
 `theme/legacy-looks.css` gives the string-built `.btn`, `.tag`, fields and
-menus the shadcn parts' class lists. New rules in `board.css` go inside its
+menus the shadcn parts' class lists. The top bar, its account menu and the
+stat tile come from the package itself (`AppHeader`, `AccountMenu`, `Stat`,
+1.2.0-next.1), not from copies in `kanban/ui/components/`. New rules in `board.css` go inside its
 `@layer legacy { }` block.
 
 `kanban/ui/test_primitives.mjs` and `test_board.mjs` hold markup parity: change

@@ -96,7 +96,7 @@ try {
   check('with a Sign out posting to nginx', await evalJS(
     `(() => { const f = $('#whoami form'); return !$('#whoami').classList.contains('hidden') && f.method === 'post' && f.getAttribute('action') === '/auth/logout' })()`))
   check('the account menu is named for them and ends with Sign out', await evalJS(`(async () => {
-    const t = document.querySelector('.tenon-app-header__actions [data-slot=dropdown-menu-trigger]')
+    const t = document.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]')
     if (t.getAttribute('aria-label') !== 'Account, Joël') return false
     t.click(); await new Promise(r => setTimeout(r, 300))
     const items = [...document.querySelectorAll('[data-slot=dropdown-menu-content] [role^=menuitem]')].map(e => e.textContent.trim())

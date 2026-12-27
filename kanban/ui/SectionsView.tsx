@@ -19,7 +19,7 @@
 import type { ReactNode } from 'react'
 import { Column } from '@tiagopedras/tenon'
 import { cn } from '@/lib/utils'
-import { Stat } from '@/components/ui/stat'
+import { Stat } from '@tiagopedras/tenon-v1/react'
 import { SheetPanel } from '@/components/sheet-panel'
 import {
   TasksFinishedPanel, WrittenReportsPanel, type ReportsColumnsProps,

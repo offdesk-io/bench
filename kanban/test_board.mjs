@@ -515,8 +515,8 @@ check('defaultAddBucket() guesses the bucket from the filter', addBucketCheck.le
 await evalJS(`state.view = 'board'; renderView()`)
 await new Promise(r => setTimeout(r, 150))
 check('the bar and its tab pill are Tenon\'s, with the board current', await evalJS(`(() => {
-  const bar = document.querySelector('#hdr > #viewToggle > header.tenon-app-header')
-  const links = bar ? [...bar.querySelectorAll('nav a.tenon-app-header__tab, .tenon-app-header__tabs a')] : []
+  const bar = document.querySelector('#hdr > #viewToggle > header[data-slot=app-header]')
+  const links = bar ? [...bar.querySelectorAll('nav a.tenon-app-header__tab')] : []
   const on = links.filter(a => a.getAttribute('aria-current') === 'page')
   return !!bar && links.map(a => a.dataset.view).join() === 'overview,board,timeline,matrix' &&
     links[0].textContent === 'Overview' && links.map(a => a.getAttribute('href')).join() === '#overview,#board,#timeline,#matrix' &&
@@ -524,13 +524,13 @@ check('the bar and its tab pill are Tenon\'s, with the board current', await eva
     document.body.classList.contains('tenon-app-page') && !document.querySelector('.sepbefore')
 })()`))
 check('the old controls moved into the bar with their ids', await evalJS(`(() => {
-  const bar = document.querySelector('.tenon-app-header')
-  const inActions = id => !!document.querySelector('.tenon-app-header__actions #' + id)
-  return !!bar.querySelector('.tenon-app-header__brand h1 svg.wordmark') &&
+  const bar = document.querySelector('[data-slot=app-header]')
+  const inActions = id => !!document.querySelector('#hdrActionsSlot #' + id)
+  return !!bar.querySelector('#hdrBrandSlot h1 svg.wordmark') &&
     ['status', 'archiveBtn', 'whoami', 'whoName', 'dataMenu', 'dataMenuBtn', 'undo', 'settingsBtn'].every(inActions) &&
     !document.querySelector('#hdrStash > *')
 })()`))
-const menuTrigger = `document.querySelector('.tenon-app-header__actions [data-slot=dropdown-menu-trigger]')`
+const menuTrigger = `document.querySelector('[data-slot=app-header] [data-slot=dropdown-menu-trigger]')`
 const menuTexts = async () => {
   await evalJS(`${menuTrigger}.click()`); await new Promise(r => setTimeout(r, 300))
   const t = await evalJS(`[...document.querySelectorAll('[data-slot=dropdown-menu-content] [data-slot$=label], [data-slot=dropdown-menu-content] [role^=menuitem]')].map(e => e.textContent.trim()).join('|')`)
@@ -538,7 +538,7 @@ const menuTexts = async () => {
   return t
 }
 const APPEAR = 'Appearance|System|OFFDESK light|OFFDESK dark|Light|Dark|1984'
-check('the Mac board has the account menu with Appearance only, named Appearance', await evalJS(`${menuTrigger}.getAttribute('aria-label') === 'Appearance' && !document.querySelector('.tenon-app-header__sign-out')`) &&
+check('the Mac board has the account menu with Appearance only, named Appearance', await evalJS(`${menuTrigger}.getAttribute('aria-label') === 'Appearance' && !document.querySelector('[data-slot=app-header] form[action="/auth/logout"]:not(#whoami form)')`) &&
   await menuTexts() === APPEAR)
 await evalJS(`$('#whoName').textContent = 'Joel'; $('#whoami').classList.remove('hidden'); renderView()`)
 await new Promise(r => setTimeout(r, 200))
@@ -555,8 +555,8 @@ check('picking a tab switches the view and the URL', await evalJS(`
 `))
 /* Binder's bar since 24 Dec 2026: 49px with its line (8px above and below a 32px row), not Tenon's 53px floor. */
 check('the bar is 49px with its line, as Binder\'s, and the logo 1.05rem tall', await evalJS(`(() => {
-  const h = document.querySelector('.tenon-app-header').getBoundingClientRect().height
-  const l = document.querySelector('.tenon-app-header svg.wordmark').getBoundingClientRect().height
+  const h = document.querySelector('[data-slot=app-header]').getBoundingClientRect().height
+  const l = document.querySelector('[data-slot=app-header] svg.wordmark').getBoundingClientRect().height
   return Math.abs(h - 49) < 0.5 && Math.abs(l - 16.8) < 0.2
 })()`))
 check('Projects has no tab, but a #projects link still draws its list', await evalJS(`(() => {

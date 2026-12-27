@@ -73,7 +73,7 @@
      syncHeaderHeight() measures it, and the page's body background is Tenon's
      `tenon-app-page`. */
   header#hdr{position:sticky; top:0; z-index:20}
-  .tenon-app-header__brand h1{margin:0; font-size:inherit; font-weight:inherit}
+  #hdrBrandSlot h1{margin:0; font-size:inherit; font-weight:inherit}
   /* The "bench." wordmark (offdesk/brand/bench), inline so its fill can follow
      the theme. Brand colours, not Tenon tokens: ink on light, paper on dark.
      The orange dot keeps its own fill. Binder's
