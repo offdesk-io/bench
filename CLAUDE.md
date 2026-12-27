@@ -154,7 +154,13 @@ with `data-theme`. `board.css` and Tenon 0 sit in the `legacy` cascade layer,
 `theme/legacy-looks.css` gives the string-built `.btn`, `.tag`, fields and
 menus the shadcn parts' class lists. The top bar, its account menu and the
 stat tile come from the package itself (`AppHeader`, `AccountMenu`, `Stat`,
-1.2.0-next.1), not from copies in `kanban/ui/components/`. New rules in `board.css` go inside its
+1.2.0-next.3), as do the bucket and theme segments (`SegmentedToggles`) and the
+bucket bar's layout (`FilterBar`, `SearchField` around the page's own `#q`), not
+from copies in `kanban/ui/components/`. Two leftovers go when old Tenon comes
+out: `data-slot="app-header-tab"` on each top-bar tab link (ViewTabs.tsx) and
+`data-slot="segment"` on each bucket segment (HeaderBars.tsx) only exist so
+Tenon 0's `.tenon-app-header__tab` and `.tenon-toggle-group__option` rules step
+aside. The sticky rows read `--tenon-app-header-height`, not a measured height. New rules in `board.css` go inside its
 `@layer legacy { }` block.
 
 `kanban/ui/test_primitives.mjs` and `test_board.mjs` hold markup parity: change

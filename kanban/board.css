@@ -70,7 +70,7 @@
   /* The bar itself (height, fill, border, padding, the tab pill, Sign out) is
      Tenon's AppHeader, drawn by kanban/ui/ViewTabs.tsx into #viewToggle. What is
      left is the outer <header>, which only has to hold the bar where it sticks:
-     syncHeaderHeight() measures it, and the page's body background is Tenon's
+     the sticky rows under it read its height from --tenon-app-header-height, and the page's body background is Tenon's
      `tenon-app-page`. */
   header#hdr{position:sticky; top:0; z-index:20}
   #hdrBrandSlot h1{margin:0; font-size:inherit; font-weight:inherit}
@@ -158,13 +158,12 @@
      filters and sitting above the one thing. Sticky like the header rather than
      scrolling away with the page: which bucket you are in is the answer to
      "what am I looking at", and that question is still live three screens down
-     a long column. The offset is --header-h, the header's real measured bottom
-     (syncHeaderHeight), because the header wraps to two rows on a narrow window
-     and grows by the lock bar's height in a backup preview — no single number
-     is right for all three. Opaque, so cards pass underneath it rather than
-     through it. */
+     a long column. The offset is the shared bar's height, Tenon's
+     --tenon-app-header-height, plus the lock bar's in a backup preview
+     (--lockbar-h, measured, 0px otherwise). Opaque, so cards pass underneath it
+     rather than through it. */
   .bucketbar{
-    position:sticky; top:var(--header-h, 68px); z-index:15;
+    position:sticky; top:calc(var(--lockbar-h, 0px) + var(--tenon-app-header-height)); z-index:15;
     padding:12px 16px 2px; background:var(--tenon-background-default);
   }
   /* One pill holding N tabs, and one tab. The view tabs in the header and the
@@ -175,7 +174,7 @@
   /* The second row, under the bucket strip — see renderThemeTabs() in
      07-render-board.js. Shares .bucketbar's layout but not its stickiness:
      two sticky bars stacking would need their own offset maths against
-     --header-h, and a sub-filter scrolling away with the page costs less
+     the bar above, and a sub-filter scrolling away with the page costs less
      than getting that wrong. */
   .themebar{position:static; top:auto; z-index:auto; padding-top:0}
   .tabs{display:inline-flex; gap:3px; background:var(--tenon-background-neutral); padding:3px; border-radius:var(--tenon-radius-md)}
@@ -707,7 +706,7 @@
      own sticky header and sticky label column behave exactly as normal. */
   .tlscroll{
     overflow:auto; border:1px solid var(--tenon-stroke-default); border-radius:var(--tenon-radius-md);
-    max-height:calc(100vh - var(--header-h,68px) - 210px); min-height:240px;
+    max-height:calc(100vh - var(--lockbar-h, 0px) - var(--tenon-app-header-height) - 210px); min-height:240px;
   }
   .tlbody{position:relative; min-width:max-content}
   .tlrow{display:flex; align-items:stretch; border-bottom:1px solid var(--tenon-stroke-subtle)}

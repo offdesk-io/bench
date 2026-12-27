@@ -105,8 +105,7 @@
      parts below are what the classic scripts bind by id as they load, before
      that bundle exists, so they start in #hdrStash and ViewTabs moves them into
      the bar's brand and actions slots (same elements, same ids). The outer
-     <header> stays because syncHeaderHeight() (16-backup-preview.js) observes
-     it, and it needs to exist before the bundle does. -->
+     <header> stays because it is the sticky holder of the bar and needs to exist before the bundle does. -->
 <header id="hdr" class="hidden">
   <div id="viewToggle"></div>
   <div id="hdrStash" hidden>
