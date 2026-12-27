@@ -815,6 +815,49 @@ check('ticking a recurring one into Done keeps it the one thing', await evalJS(`
   return t.headline === '2026-08-17';
 })()`))
 
+/* ---- several buckets in one column ---- */
+
+/* A card whose bucket has nothing in the column yet lands where its bucket comes
+   in the bucket order, whatever the pointer is over, and the ghost says so. */
+await evalJS(`load([
+  '# To-do', '', '## 1. Clients', '', '### To do', '', '- [ ] Cx \`id:mb0001\`', '',
+  '## 2. Home', '', '### Doing', '', '- [ ] Hy \`id:mb0005\`', '',
+  '## 3. Learning', '', '### To do', '', '- [ ] Lx \`id:mb0004\`', '', '### Doing', '', '- [ ] Ly \`id:mb0006\`', ''
+].join('\\n'), 'demo.md', {}); renderView()`)
+await evalJS(`window.__card = t => [...document.querySelectorAll('#board .tenon-card')].find(c => c.querySelector('.tenon-card__title').textContent.trim() === t)`)
+await wait(300)
+const ghostAt = col => evalJS(`(() => {
+  const g = document.querySelector('#board .tenon-column[data-tier="${col}"] .tenon-dropline');
+  if (!g) return 'none';
+  return [...g.parentElement.children].indexOf(g);
+})()`)
+/* Hy (Home) into To do, which holds Clients' card and Learning's: it comes between them, though held over the top. */
+await evalJS(`(() => {
+  __drag('dragstart', __card('Hy'), 0);
+  const first = __card('Cx');
+  __drag('dragover', first, first.getBoundingClientRect().top + 2);
+})()`)
+await wait(150)
+check('a bucket with nothing in the column: the ghost is where its bucket comes, though held over the top', (await ghostAt('To do')) === 1, String(await ghostAt('To do')))
+await evalJS(`__drag('dragend', __card('Hy'), 0)`)
+await wait(100)
+/* Cx (Clients) into Doing, held over the bottom of its last card: the first bucket, so it is first. */
+await evalJS(`(() => {
+  __drag('dragstart', __card('Cx'), 0);
+  const last = __card('Ly');
+  __drag('dragover', last, last.getBoundingClientRect().bottom - 2);
+})()`)
+await wait(150)
+check('  the first bucket: the ghost is first, though held over the last card', (await ghostAt('Doing')) === 0, String(await ghostAt('Doing')))
+await evalJS(`(() => {
+  const last = __card('Ly');
+  const y = last.getBoundingClientRect().bottom - 2;
+  __drag('drop', last, y);
+  __drag('dragend', __card('Cx'), 0);
+})()`)
+await wait(200)
+check('  and the card lands there', await evalJS(`__titles('Doing')`) === 'Cx,Hy,Ly', await evalJS(`__titles('Doing')`))
+
 /* ---- the point of the guard ---- */
 
 /* The tab is unlocked here, so the board tries to save after every move. The
