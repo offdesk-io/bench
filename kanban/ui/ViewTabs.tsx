@@ -23,10 +23,11 @@
  * stays on each link because the phone's tab bar clicks
  * `#viewToggle [data-view=...]`.
  */
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { AccountMenu, AppHeader } from '@tiagopedras/tenon-v1/react'
 import { APPEARANCES, setAppearance, useAppearance } from './appearance'
 import { cn } from '@/lib/utils'
+import { usePhone } from './phone'
 
 export interface ViewTabDef {
   id: string
@@ -56,14 +57,6 @@ function Slot({ from, id }: { from: string; id: string }) {
 
 /* Below 641px the bottom tab bar (.phtabs) carries the views, so the bar draws
    none of its own. Same edge as the phone chrome in board.css. */
-const PHONE = '(max-width: 640px)'
-function usePhone() {
-  return useSyncExternalStore(
-    cb => { const m = window.matchMedia(PHONE); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) },
-    () => window.matchMedia(PHONE).matches,
-  )
-}
-
 export function ViewTabs({ defs, value }: ViewTabsProps) {
   const tabs = defs.filter(d => !d.sep)
   const phone = usePhone()

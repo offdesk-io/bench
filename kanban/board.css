@@ -2746,14 +2746,10 @@
   [data-pa-changed][data-pa-fading]{outline-color:transparent !important; transition:outline-color .3s ease}
   /* The toasts sit at the bottom centre as well: lifted clear while the prompt is there. */
   body.focus-prompting .toasts{bottom:200px}
-  /* On a phone it sits above the tab bar and the Ask Julia button (60px and 52px, plus the home bar). */
+  /* On a phone it sits above the tab bar (60px, plus the home bar). */
   @media (max-width:640px){
-    .focus-prompt{bottom:calc(120px + env(safe-area-inset-bottom))}
-    /* The floating Ask Julia button clears the 56px tab bar. */
-    :root{--assistant-fab-inset:56px}
-    /* and the end of the board has room below the Add task row for it to sit clear. */
-    main{padding-bottom:104px}
-    body.focus-prompting .toasts{bottom:calc(284px + env(safe-area-inset-bottom))}
+    .focus-prompt{bottom:calc(72px + env(safe-area-inset-bottom))}
+    body.focus-prompting .toasts{bottom:calc(236px + env(safe-area-inset-bottom))}
   }
   @media (prefers-reduced-motion: reduce){
     .focus-prompt, .focus-prompt__status, [data-pa-changed]{transition:none}

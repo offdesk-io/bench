@@ -20,6 +20,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal, type TagTone } from '@tiagopedras/tenon'
 import { FilterBar, SearchField, SegmentedToggles, Tabs, TabsList, TabsTrigger, ToggleChip, ToneBadge, type ToneBadgeVariant } from '@tiagopedras/tenon-v1/react'
 import { cn } from '@/lib/utils'
+import { usePhone } from './phone'
 import { Button } from '@/components/ui/button'
 import { InlineMd } from './InlineMd'
 
@@ -213,6 +214,8 @@ export interface PhoneChromeProps {
   /** The mine toggle, then the buckets editor. */
   toggles: () => PhoneToggle[]
   onEditBuckets: (() => void) | null
+  /** Julia as a tab in the bottom bar: given when she can be asked. */
+  ask?: { open: boolean, onOpen: () => void }
 }
 
 const VIEW_ICONS: Record<string, ReactNode> = {
@@ -256,6 +259,7 @@ function Sheet({ title, subtitle, onClose, children }: {
 type SheetName = 'bucket' | 'filters' | null
 
 export function PhoneChrome(p: PhoneChromeProps) {
+  const phone = usePhone()
   const [sheet, setSheet] = useState<SheetName>(null)
   const [searching, setSearching] = useState(false)
   if (p.hidden) return null
@@ -314,6 +318,13 @@ export function PhoneChrome(p: PhoneChromeProps) {
             <span>{v.label}</span>
           </button>
         ))}
+        {/* The one Ask Julia control at this width; AskJulia draws none then, and this is drawn only here. */}
+        {phone && p.ask && (
+          <button type="button" id="askJulia" className="phtab" aria-expanded={p.ask.open} title="Ask Julia about the whole list" onClick={p.ask.onOpen}>
+            <Icon><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z" /></Icon>
+            <span>Ask Julia</span>
+          </button>
+        )}
       </nav>
 
       {sheet === 'bucket' && (

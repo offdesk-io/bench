@@ -62,6 +62,7 @@ function renderPhoneChrome(){
     buckets: phoneBuckets,
     onBucket: key => phoneClick('#bucketFilters [data-value="' + key + '"]'),
     toggles: phoneToggles,
+    ask: state.doc && typeof claudeOn === 'function' && claudeOn() ? { open: !!fp && fp.kind === 'list', onOpen: fpOpenList } : undefined,
     onEditBuckets: document.querySelector('#editBuckets') && !$('#editBuckets').classList.contains('hidden')
       ? () => phoneClick('#editBuckets') : null
   }));

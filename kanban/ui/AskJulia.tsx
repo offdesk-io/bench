@@ -1,8 +1,9 @@
-/* Bench's way into Julia: the shared floating assistant button, with Bench's
- * words and icon. What a press does (open the prompt on the whole list) and
+/* Bench's way into Julia on a wide screen: the shared floating assistant button,
+ * with Bench's words and icon. What a press does (open the prompt on the whole list) and
  * whether it is open come from 10a-focus-prompt.js. The id is what the suites
  * and the focus code look for. */
 import { FloatingAssistantButton } from '@/components/FloatingAssistantButton'
+import { usePhone } from './phone'
 
 function Hexagon() {
   return (
@@ -13,6 +14,9 @@ function Hexagon() {
 }
 
 export function AskJulia({ open, onOpen }: { open: boolean, onOpen: () => void }) {
+  /* Where the bottom tab bar shows, Julia is a tab in it (PhoneChrome), so there is no floating button: not drawn at all,
+     rather than hidden, so it is not in the tab order or the accessibility tree. */
+  if (usePhone()) return null
   return (
     <FloatingAssistantButton
       id="askJulia"

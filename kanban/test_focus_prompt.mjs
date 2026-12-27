@@ -203,36 +203,37 @@ check('  it shows on every view', (await onView('overview')) && (await onView('t
 await onView('board')
 
 /* ---- the phone ---- */
-await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
-await until(`innerWidth === 390 && getComputedStyle(document.querySelector('.phtabs')).display !== 'none'`)
-check('on a phone it floats above the tab bar, 16px in from the right, and the top bar is one 49px row', await until(`(() => {
-  const r = ${C} && ${C}.getBoundingClientRect(), bar = document.querySelector('[data-slot=app-header]').getBoundingClientRect(), tabs = document.querySelector('.phtabs').getBoundingClientRect();
-  return !!r && r.width > 0 && Math.abs(innerWidth - r.right - 16) < 1.5 && r.bottom <= tabs.top - 8 && Math.abs(bar.height - 49) < 0.5 &&
-    !document.querySelector('#focusPrompt .focus-prompt');
-})()`), await evalJS(`JSON.stringify([${C} && ${C}.getBoundingClientRect(), document.querySelector('.phtabs').getBoundingClientRect()])`))
-check('  at the end of the scroll it covers no card and no Add task row', await evalJS(`(() => {
-  const m = document.querySelector('main'), r = ${C}.getBoundingClientRect();
-  let ok = true;
-  document.querySelectorAll('#board [data-tier]').forEach(col => {
-    col.scrollIntoView({ inline: 'center', block: 'nearest' }); window.scrollTo(0, document.documentElement.scrollHeight);
-    ok = ok && ![...document.querySelectorAll('#board .tenon-card, #board [data-slot=column-add]')].some(e => {
-      const b = e.getBoundingClientRect();
-      return b.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
-    });
-  });
-  window.scrollTo(0, 0); m.scrollLeft = 0;
-  return ok;
-})()`))
-await evalJS(`${C}.click()`)
-check('  pressing it opens the prompt above the tab bar', await until(`(() => {
-  const p = ${P}; if (!p) return false;
-  const r = p.getBoundingClientRect(), bar = document.querySelector('.phtabs').getBoundingClientRect();
-  return r.bottom <= bar.top - 8;
-})()`))
-await key('Escape')
-await until(`!${P}`)
+
+/* Where the bottom tab bar shows, Ask Julia is its last tab and nothing floats; wider, the floating button is the only one. */
+for (const w of [360, 390]) {
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: 844, deviceScaleFactor: 2, mobile: true })
+  await until(`innerWidth === ${w} && getComputedStyle(document.querySelector('.phtabs')).display !== 'none'`)
+  check(`at ${w} Ask Julia is the one control, a tab in the bottom bar, with its whole label`, await until(`(() => {
+    const tabs = document.querySelector('.phtabs'), all = document.querySelectorAll('#askJulia, [data-slot=assistant-fab]');
+    const spans = [...tabs.querySelectorAll('.phtab span')];
+    return all.length === 1 && all[0].id === 'askJulia' && tabs.contains(all[0]) && getComputedStyle(all[0]).position !== 'fixed' &&
+      all[0].textContent.trim() === 'Ask Julia' && spans.every(sp => sp.scrollWidth <= sp.clientWidth) && all[0].getBoundingClientRect().right <= innerWidth + 0.5;
+  })()`), await evalJS(`JSON.stringify([...document.querySelectorAll('.phtab span')].map(s => [s.textContent, s.scrollWidth, s.clientWidth]))`))
+  check(`  and the top bar is still one 49px row`, await evalJS(`Math.abs(document.querySelector('[data-slot=app-header]').getBoundingClientRect().height - 49) < 0.5`))
+  await evalJS(`${C}.focus(); ${C}.click()`)
+  check(`  pressing it opens the prompt above the tab bar, and the tab reads as pressed`, await until(`(() => {
+    const p = ${P}; if (!p) return false;
+    const r = p.getBoundingClientRect(), bar = document.querySelector('.phtabs').getBoundingClientRect();
+    return r.bottom <= bar.top - 8 && ${C}.getAttribute('aria-expanded') === 'true';
+  })()`))
+  await key('Escape')
+  check(`  Esc closes it and focus goes back to the tab`, await until(`!${P} && document.activeElement === ${C}`), await evalJS(`document.activeElement.id || document.activeElement.tagName`))
+}
 await send('Emulation.clearDeviceMetricsOverride', {})
 await until(`innerWidth === 1500`)
+check('wider, only the floating button exists, and the tab bar has no Ask Julia', await until(`(() => {
+  const all = document.querySelectorAll('#askJulia, [data-slot=assistant-fab]');
+  return all.length === 1 && all[0].getAttribute('data-slot') === 'assistant-fab' && !document.querySelector('.phtabs #askJulia');
+})()`))
+await evalJS(`${C}.focus(); ${C}.click()`)
+await until(`!!${P}`)
+await key('Escape')
+check('  and focus goes back to it after the prompt closes', await until(`!${P} && document.activeElement === ${C}`), await evalJS(`document.activeElement.id || document.activeElement.tagName`))
 await wait(200)
 
 /* ---- the whole list ---- */

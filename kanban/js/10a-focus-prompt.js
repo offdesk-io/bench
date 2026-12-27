@@ -160,6 +160,7 @@ function fpRender(){
     askNode.setAttribute('data-focus-keep', '');
     document.body.appendChild(askNode);
   }
+  if (typeof renderPhoneChrome === 'function') renderPhoneChrome();
   BoardUI.mount(askNode, state.doc && claudeOn() ? BoardUI.h(BoardUI.AskJulia, { open: !!c && c.kind === 'list', onOpen: fpOpenList }) : null);
   fpShown = fpShowing();
   document.body.classList.toggle('focus-prompting', !!c);
@@ -217,7 +218,16 @@ function fpHide(c){
   if (fp !== c || c.leaving) return;
   c.leaving = true;
   fpRender();
-  setTimeout(() => { if (fp === c) { fp = null; fpRender(); } }, fpFadeMs());
+  setTimeout(() => {
+    if (fp !== c) return;
+    fp = null; fpRender();
+    /* Focus goes back to whichever Ask Julia control opened the whole-list prompt, there is only one at a time. */
+    if (c.kind !== 'list') return;
+    setTimeout(() => {   // once React has taken the prompt out
+      const a = $('#askJulia'), at = document.activeElement;
+      if (a && !fp && (!at || at === document.body)) a.focus();
+    }, 60);
+  }, fpFadeMs());
 }
 
 function fpSend(text){
