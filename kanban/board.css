@@ -1464,7 +1464,7 @@
   /* No shadow and no bottom margin on them in there: a column is drawn to sit
      on the page background, and the sheet it is in is already a panel with a
      border of its own. */
-  .tenon-modal__box .pvcol .tenon-column{margin:0; box-shadow:none}
+  .boardmodal .pvcol .tenon-column{margin:0; box-shadow:none}
   /* A column with nothing in it, in the two styles there are and no third:
      plain grey text on the board, and a dashed box on Plans and Execution,
      where a column of prose with one line of grey text in it read as a column
@@ -2644,12 +2644,15 @@
   .err{background:var(--tenon-background-error-subtle); color:var(--tenon-text-error); padding:9px 11px; border-radius:var(--tenon-radius-md); font-size: var(--tenon-typography-size-sm); margin-top:12px}
 
   /* ---------- modals ----------
-     showModal() draws Tenon's Modal since 25 Sep 2026 (kanban/ui/BoardModal.tsx),
+     showModal() draws the package's Modal (kanban/ui/BoardModal.tsx),
      so the scrim, the box, its head and its footer are Tenon's rules. What is
      left here is the plan reader's body shape: History down the left, then
      the plan, each column scrolling on its own, so the body drops its padding
-     and .mid is the row. `wide` + `planmodal` is Tenon's xl, resizable box. */
-  .boardmodal.planmodal .tenon-modal__body{padding:0; display:flex; overflow:hidden}
+     and .mid is the row. `wide` + `planmodal` is Tenon's xl box, which Bench makes resizable. */
+  .boardmodal--resizable{resize:both; overflow:hidden; min-width:420px; min-height:320px; max-width:96vw !important; max-height:92vh}
+  .boardmodal--resizable [data-slot="dialog-footer"]{padding-right:2.5rem}
+  .briefdesc{font-size:var(--tenon-typography-size-sm); color:var(--tenon-text-subtle)}
+  .boardmodal.planmodal [data-slot="dialog-body"]{padding:0; display:flex; overflow:hidden}
   .planmodal .mid{flex:1 1 auto; display:flex; min-height:0; min-width:0}
   .planmain{flex:1 1 auto; min-width:0; overflow:auto; padding:16px 20px; display:flex; flex-direction:column; gap:14px}
   @media (max-width:700px){

@@ -363,7 +363,7 @@ function openBucketEditor(){
     // Anywhere else in the sheet closes whichever palette is open — the same
     // click-away a native <select> gets for free. The scrim beside the box
     // already closes the whole modal, so this listens on the box.
-    modalEl.querySelector('.tenon-modal__box').addEventListener('click', () => {
+    modalEl.addEventListener('click', () => {
       modalEl.querySelectorAll('.bkpalette').forEach(p => p.classList.add('hidden'));
     });
     const add = () => {
@@ -580,7 +580,7 @@ async function openBucketBrief(bucketName, back){
   const sectionFields = BRIEF_ALL.map((name, i) =>
     '<label class="field briefsection">' +
       '<span>' + esc(name) + '</span>' +
-      '<div class="tenon-modal__subtitle"><span>' + esc(BRIEF_DESCRIPTIONS[name]) + '</span></div>' +
+      '<div class="briefdesc"><span>' + esc(BRIEF_DESCRIPTIONS[name]) + '</span></div>' +
       '<textarea data-brief-section="' + i + '" spellcheck="false" ' +
         'aria-label="' + esc(name) + '">' + esc(briefParts.sections[name] || '') + '</textarea>' +
     '</label>'

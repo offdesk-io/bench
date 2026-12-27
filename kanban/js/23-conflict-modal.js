@@ -4,7 +4,7 @@
    Conflict modal
    ========================================================================= */
 
-/* The open modal's outermost node (Tenon's .tenon-modal), or null. Callers
+/* The open modal's outermost node (the box, [data-slot="dialog-content"]), or null. Callers
    query their own body through it straight after showModal() returns. */
 let modalEl = null;
 /* The node the React root lives on. The Modal portals to body beside it. */

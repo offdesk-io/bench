@@ -18,48 +18,14 @@
  * chunk 7's and is left out by `:not(.phonesheet)`.
  */
 @layer components {
-  /* ---- Dialog: Binder's Modal on Tenon 0's box ---- */
-  .tenon-modal__scrim { background: rgb(0 0 0 / 0.3); backdrop-filter: blur(4px); }
-  .tenon-modal__box:not(.phonesheet) {
-    @apply gap-0 rounded-[min(var(--radius-4xl),24px)] border-0 bg-popover text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/5 dark:ring-foreground/10;
-  }
-  .tenon-modal__box:not(.phonesheet) .tenon-modal__head { @apply items-start gap-2 border-0 px-6 pt-6 pb-4; }
-  .tenon-modal__box:not(.phonesheet) .tenon-modal__titles { @apply flex flex-1 flex-col gap-1.5 self-center; }
-  .tenon-modal__box:not(.phonesheet) .tenon-modal__title { @apply text-base leading-none font-medium text-foreground; }
-  .tenon-modal__box:not(.phonesheet) .tenon-modal__subtitle { @apply mt-0 text-sm text-muted-foreground; font-family: inherit; }
-  .tenon-modal__box:not(.phonesheet) .tenon-modal__body { @apply px-6 pb-6; }
-  .tenon-modal__box:not(.phonesheet) .tenon-modal__body--bare,
-  .tenon-modal__box:not(.phonesheet) .tenon-modal__body--split { @apply p-0; }
-  .tenon-modal__box:not(.phonesheet) .tenon-modal__footer { @apply items-end gap-2 border-t border-border bg-muted/50 px-6 py-4; }
-  .tenon-modal__box--resizable:not(.phonesheet) .tenon-modal__footer { padding-right: 2.5rem; }
-  /* The close button: ghost, icon-sm, on the secondary fill. */
-  .tenon-modal__box:not(.phonesheet) .tenon-modal__head > .tenon-button {
-    @apply -mt-1 -mr-2 size-7 rounded-2xl border border-transparent bg-secondary p-0 text-base text-foreground hover:bg-muted;
-  }
-  /* The footer's buttons are Binder's: primary, outline and the soft red one. */
-  .tenon-modal__box:not(.phonesheet) .tenon-button {
-    @apply h-8 gap-1.5 rounded-2xl border px-3 text-sm font-medium transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30;
-    font-family: inherit; letter-spacing: normal;
-  }
-  .tenon-modal__box:not(.phonesheet) .tenon-button:focus-visible { outline: none; }
-  .tenon-modal__box:not(.phonesheet) :is(.tenon-button--primary, .tenon-button--confirm) {
-    @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/80;
-  }
-  .tenon-modal__box:not(.phonesheet) .tenon-button--secondary { @apply border-border bg-background text-foreground hover:bg-muted dark:bg-transparent dark:hover:bg-input/30; }
-  .tenon-modal__box:not(.phonesheet) .tenon-button--ghost { @apply border-transparent bg-transparent text-foreground hover:bg-muted; }
-  .tenon-modal__box:not(.phonesheet) :is(.tenon-button--danger, .tenon-button--destructive) {
-    @apply border-transparent bg-destructive/10 text-destructive hover:bg-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30;
-  }
-  .tenon-modal__box:not(.phonesheet) .tenon-button:disabled { @apply pointer-events-none opacity-50; }
-
   /* ---- Field: Binder's FormField, wherever the Settings page or a dialog draws one ---- */
-  :is(.spage, .tenon-modal__box) .tenon-field { @apply flex flex-col gap-2; }
-  :is(.spage, .tenon-modal__box) .tenon-field__label {
+  :is(.spage, .boardmodal) .tenon-field { @apply flex flex-col gap-2; }
+  :is(.spage, .boardmodal) .tenon-field__label {
     @apply flex w-fit items-center gap-1 text-sm leading-snug font-medium text-foreground normal-case select-none;
     font-family: inherit; letter-spacing: normal;
   }
-  :is(.spage, .tenon-modal__box) .tenon-field__note { @apply text-sm leading-normal text-muted-foreground; }
-  :is(.spage, .tenon-modal__box) .tenon-field__note--error { @apply text-destructive; }
+  :is(.spage, .boardmodal) .tenon-field__note { @apply text-sm leading-normal text-muted-foreground; }
+  :is(.spage, .boardmodal) .tenon-field__note--error { @apply text-destructive; }
   /* A block of fields with no gap of its own (the Agents tab's models) gets Binder's. */
   .spage .tenon-field + .tenon-field { margin-top: 14px; }
   .spage__fields > .tenon-field + .tenon-field { margin-top: 0; }
