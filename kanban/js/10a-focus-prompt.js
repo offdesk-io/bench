@@ -3,9 +3,8 @@
 /* =========================================================================
    The focus prompt
 
-   The PA's one way in, at the bottom centre of every view. With nothing in
-   focus it sits collapsed as "Ask the PA", and opening it asks about the whole
-   list, with no chip. A hold puts one thing in focus instead (hold.ts: a board
+   The PA's one way in. With nothing in focus the way in is the Ask Julia
+   button in the top bar, and opening it asks about the whole list, with no chip. A hold puts one thing in focus instead (hold.ts: a board
    or timeline card, a drawer sub-task or a drawer section), and while it lasts
    the prompt is open on that, its chip naming it. FocusPrompt.tsx draws it;
    this is everything around it: when it shows, what its chip says, the message
@@ -37,7 +36,7 @@ const FOCUS_FADE_MS = 300;
 
 let fpNode = null;
 let fpSeq = 0;
-/* The conversation on screen, or null, which is the prompt collapsed. */
+/* The conversation on screen, or null, which is no prompt. */
 let fp = null;
 let fpShown = '';
 
@@ -152,21 +151,12 @@ function fpRender(){
     document.body.appendChild(fpNode);
   }
   const c = fp;
-  // Collapsed whenever the PA could be asked and nothing is open: a locked
-  // tab, or a board with no chat engine, has no PA to ask.
-  const collapsed = !c && !!state.doc && claudeOn();
+    // The way in is the Ask Julia button in the top bar (#askJulia), shown whenever the PA could be asked.
+  const ask = $('#askJulia');
+  if (ask) { ask.classList.toggle('hidden', !(state.doc && claudeOn())); ask.onclick = fpOpenList; }
   fpShown = fpShowing();
   document.body.classList.toggle('focus-prompting', !!c);
-  document.body.classList.toggle('focus-prompt-collapsed', collapsed);
-  if (!c && !collapsed) { BoardUI.mount(fpNode, null); return; }
-  if (collapsed) {
-    BoardUI.mount(fpNode, BoardUI.h(BoardUI.FocusPrompt, {
-      collapsed: true, onOpen: fpOpenList,
-      focusId: 0, chip: null, placeholder: '', phase: 'idle', line: '', time: '', fading: false, leaving: false,
-      onSend: fpSend,
-    }));
-    return;
-  }
+  if (!c) { BoardUI.mount(fpNode, null); return; }
   const list = c.kind === 'list';
   BoardUI.mount(fpNode, BoardUI.h(BoardUI.FocusPrompt, {
     focusId: c.id, chip: c.chip, placeholder: list ? fpListPlaceholder() : c.placeholder,

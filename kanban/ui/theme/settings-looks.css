@@ -93,10 +93,4 @@
   /* The status card keeps its own colors (orange line, green when done, muted red on an error): the suite pins them. */
   .focus-prompt__status { @apply rounded-2xl shadow-xl; }
   .focus-prompt__avatar { @apply rounded-xl; }
-  .focus-prompt__open {
-    @apply h-8 rounded-2xl border border-border bg-popover text-sm font-medium text-popover-foreground shadow-md hover:bg-muted;
-    background-image: none;
-  }
-  .focus-prompt__open:hover { box-shadow: var(--tw-shadow, 0 4px 6px -1px rgb(0 0 0 / 0.1)); }
-  .focus-prompt__open:focus-visible { @apply outline-2 -outline-offset-2 outline-primary; }
 }
