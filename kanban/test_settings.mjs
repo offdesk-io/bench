@@ -179,7 +179,7 @@ check('onboarding has no Skip button', !(await evalJS(`settingsRoot().textConten
   const tabNames = `[...document.querySelectorAll('#bucketFilters .tenon-toggle-group__option')].map(b => b.dataset.value).join()`
   check('Settings is a page on the Settings tab, not a pop-up', await evalJS(`state.view === 'settings' && settingsTab === 'settings' && !modalEl && !!document.querySelector('#settingsPage')`))
   check('the four tabs replace the bucket tabs', await evalJS(tabNames) === 'settings,memory,agents,backups', await evalJS(tabNames))
-  check('and the Settings tab is the one pressed', await evalJS(`document.querySelector('#bucketFilters [data-value=settings]').getAttribute('aria-pressed') === 'true'`))
+  check('and the Settings tab is the one selected', await evalJS(`document.querySelector('#bucketFilters [data-value=settings]').getAttribute('aria-selected') === 'true'`))
   check('the hash names the page and its tab', await evalJS(`location.hash.startsWith('#settings/settings')`))
   check('the Data menu has no Backups or Spend and schedules', await evalJS(`!$('#backupsBtn') && !$('#refCardsBtn') && !!$('#settingsBtn') && !!$('#runAgentBtn')`))
   check('Memory is not in the top bar', await evalJS(`![...document.querySelectorAll('#viewToggle [data-view]')].some(b => b.dataset.view === 'memory')`))

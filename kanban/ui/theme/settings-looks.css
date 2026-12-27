@@ -70,20 +70,6 @@
   .spage__label { @apply text-xs font-medium text-muted-foreground; }
   .spage__desc { @apply text-sm text-muted-foreground; }
 
-  /* Its tab strip is Tabs' line variant: no pill, the current one underlined. */
-  .bucketbar--page [data-slot="filter-chips"] { @apply gap-1; }
-  .bucketbar--page [data-slot="toggle-chip"] {
-    @apply relative h-8 rounded-none px-3 text-foreground/60 dark:text-muted-foreground;
-    /* ToggleChip's own utilities draw an edge and a fill; Tabs' line variant has neither. */
-    border-color: transparent !important; background-color: transparent !important;
-  }
-  .bucketbar--page [data-slot="toggle-chip"]:hover { @apply text-foreground; }
-  .bucketbar--page [data-slot="toggle-chip"]::after {
-    content: ''; @apply absolute inset-x-0 -bottom-1.5 h-0.5 bg-foreground opacity-0 transition-opacity;
-  }
-  .bucketbar--page [data-slot="toggle-chip"][aria-pressed="true"] { @apply text-foreground; }
-  .bucketbar--page [data-slot="toggle-chip"][aria-pressed="true"]::after { @apply opacity-100; }
-
   /* ---- The focus prompt: Binder's popover, with the theme's orange where it takes focus ---- */
   .focus-prompt__box { @apply rounded-2xl bg-popover shadow-xl ring-1 ring-foreground/10; background-image: none; padding: 0; }
   .focus-prompt__box:focus-within { @apply ring-2 ring-primary; }

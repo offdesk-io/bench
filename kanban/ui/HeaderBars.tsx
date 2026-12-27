@@ -16,9 +16,9 @@
  * class names and attributes as hooks. The phone's chrome below is chunk 7's
  * and still Tenon's.
  */
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal, type TagTone } from '@tiagopedras/tenon'
-import { FilterBar, SearchField, SegmentedToggles, ToggleChip, ToneBadge, type ToneBadgeVariant } from '@tiagopedras/tenon-v1/react'
+import { FilterBar, SearchField, SegmentedToggles, Tabs, TabsList, TabsTrigger, ToggleChip, ToneBadge, type ToneBadgeVariant } from '@tiagopedras/tenon-v1/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { InlineMd } from './InlineMd'
@@ -87,34 +87,21 @@ export interface FilterTab {
   className?: string
 }
 
-/** One strip of toggle chips, which only the Settings page's section tabs use
- *  now (its line look is in settings-looks.css). Each carries Tenon's ToggleGroup
- *  names and `data-value`. */
+/** The Settings page's section tabs: Tenon's Tabs, line variant. Each trigger carries
+ *  `data-value` (the suites and the page find them by it). */
 export function FilterTabs({ tabs, label, onToggle }: {
   tabs: FilterTab[]
   label: string
   onToggle: (key: string) => void
 }) {
   return (
-    <div role="group" aria-label={label} data-slot="filter-chips" className="tenon-toggle-group flex flex-wrap items-center gap-1">
-      {tabs.map(t => (
-        <ToggleChip
-          key={t.key}
-          pressed={t.on}
-          data-value={t.key}
-          title={t.title}
-          className={cn('tenon-toggle-group__option gap-2', t.on && 'tenon-toggle-group__option--on', t.className)}
-          style={t.color ? ({ '--tenon-toggle-colour': t.color } as CSSProperties) : undefined}
-          onClick={() => onToggle(t.key)}
-        >
-          {t.color && <i data-slot="filter-chip-dot" className="tenon-toggle-group__dot size-2 flex-none rounded-full bg-[var(--tenon-toggle-colour)]" aria-hidden="true" />}
-          {t.label}
-          {t.count !== undefined && (
-            <span data-slot="filter-chip-count" className="tenon-toggle-group__count min-w-[1.4em] bg-muted px-1 text-center text-xs font-medium text-muted-foreground tabular-nums">{t.count}</span>
-          )}
-        </ToggleChip>
-      ))}
-    </div>
+    <Tabs value={tabs.find(t => t.on)?.key} onValueChange={key => onToggle(key as string)}>
+      <TabsList variant="line" aria-label={label}>
+        {tabs.map(t => (
+          <TabsTrigger key={t.key} value={t.key} data-value={t.key} title={t.title} className={cn('tenon-toggle-group__option px-3', t.className)}>{t.label}</TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   )
 }
 
