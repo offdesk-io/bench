@@ -12,6 +12,7 @@ import {
   StepSlider, TagChip, TagChipAdd, Calendar, DateButton, Dropdown, DragHandle, useReorder,
   type Step, type DropdownOption,
 } from '@tiagopedras/tenon'
+import { FormField, FormFieldGroup, FormFieldLabel, FormFieldNote } from '@tiagopedras/tenon-v1/react'
 import { RiArrowRightSLine, RiCloseLine } from '@remixicon/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -129,8 +130,8 @@ export function DateFields({ idPrefix, fields, disabled, today, onPick, time }: 
     <>
       <div className="grid2">
         {fields.map(f => (
-          <div key={f.key} className={'field' + (f.inherited ? ' inherited' : '')}>
-            <span>{f.label}</span>
+          <FormFieldGroup key={f.key} className={'field' + (f.inherited ? ' inherited' : '')}>
+            <FormFieldLabel htmlFor={idPrefix + '-' + f.key}>{f.label}</FormFieldLabel>
             <DateButton
               id={idPrefix + '-' + f.key}
               empty={f.empty}
@@ -138,21 +139,18 @@ export function DateFields({ idPrefix, fields, disabled, today, onPick, time }: 
               disabled={disabled}
               onClick={() => setOpen(open === f.key ? null : f.key)}
             >{f.text}</DateButton>
-            {f.inherited && <span className="help">{f.hint ? f.hint : 'From the task. Pick one here to give this its own.'}</span>}
-          </div>
+            {f.inherited && <FormFieldNote>{f.hint ? f.hint : 'From the task. Pick one here to give this its own.'}</FormFieldNote>}
+          </FormFieldGroup>
         ))}
         {time && (
-          <div className="field">
-            <span>Due time</span>
-            <input
-              type="time"
-              id={idPrefix + '-time'}
-              aria-label="Due time"
-              value={at}
-              disabled={disabled || time.disabled}
-              onChange={e => { setAt(e.target.value); time.onChange(e.target.value) }}
-            />
-          </div>
+          <FormField
+            id={idPrefix + '-time'}
+            label="Due time"
+            type="time"
+            value={at}
+            disabled={disabled || time.disabled}
+            onChange={e => { setAt(e.target.value); time.onChange(e.target.value) }}
+          />
         )}
       </div>
       {active && !disabled && (
