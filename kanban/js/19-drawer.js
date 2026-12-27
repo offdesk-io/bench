@@ -1296,6 +1296,7 @@ function openDrawer(id, focusTitle){
     return;
   }
   state.openTask = id;
+  revealCard(id);
   if (state.newTaskId !== id) state.newTaskId = null;
   if (state.addOpener && state.addOpener.id !== id) state.addOpener = null;
   state.openSubParent = null;

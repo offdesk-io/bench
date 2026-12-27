@@ -981,6 +981,72 @@ function hasAnyTask(){
   return state.doc.buckets.some(b => b.tiers.some(t => t.tasks.length));
 }
 
+/* A column draws its first ten cards, with a Load more under them that adds
+   ten. How far each was opened lives here, so it holds through redraws and view
+   switches and starts at ten again on a reload.
+
+   A card the owner has just added, dropped, moved, opened or selected has to be
+   on screen, so a column grows to reach it. "Just moved" is read off the
+   document: a card is new where it is when the last draw had no card of that
+   title or id under that bucket and heading. That covers a drop, an add, a bulk
+   move and an undo alike, without each of them saying so. */
+const COL_PAGE = 10;
+const colLimits = new Map();   // list + heading -> cards shown
+const colWanted = new Set();   // ids opened since the last draw
+let colSeen = null;            // where every card was at the last draw
+
+function cardPlace(bucket, tierName, t){
+  return bucket.name + '\0' + tierName + '\0' + (t.stableId || titleKey(t.title));
+}
+
+/* The places that have more cards in them than at the last draw. None on the
+   first draw of a list, or when most of the board is different, which is another
+   document rather than a move. A new bucket or column is not counted either. */
+function newPlaces(columns){
+  const now = new Map(), buckets = new Set(state.doc.buckets.map(b => b.name));
+  let total = 0;
+  state.doc.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t => {
+    if (state.draft && t.id === state.draft.id) return;
+    const place = cardPlace(b, tier.name, t);
+    now.set(place, (now.get(place) || 0) + 1);
+    total++;
+  })));
+  const was = colSeen;
+  colSeen = { list: state.dataset, places: now, buckets, columns: new Set(columns) };
+  const fresh = new Set();
+  if (!was || was.list !== state.dataset) return fresh;
+  let kept = 0;
+  now.forEach((n, place) => {
+    const before = was.places.get(place) || 0;
+    kept += Math.min(n, before);
+    const [bucket, column] = place.split('\0');
+    if (n > before && was.buckets.has(bucket) && was.columns.has(column)) fresh.add(place);
+  });
+  return kept * 2 < total ? new Set() : fresh;
+}
+
+/* How many of a column's cards to draw. */
+function columnLimit(tierName, entries, fresh){
+  const key = state.dataset + '\0' + tierName;
+  let limit = colLimits.get(key) || COL_PAGE;
+  entries.forEach((e, i) => {
+    if (i < limit) return;
+    if (colWanted.has(e.t.id) || state.openTask === e.t.id ||
+        (state.selectedIds && state.selectedIds.has(e.t.id)) ||
+        fresh.has(cardPlace(e.bucket, tierName, e.t))) limit = i + 1;
+  });
+  colLimits.set(key, limit);
+  return limit;
+}
+
+/* A task opened by a link or a search result may be past its column's last
+   drawn card, so draw far enough to show it behind the drawer. */
+function revealCard(id){
+  if (!state.doc || (state.draft && state.draft.id === id)) return;
+  colWanted.add(id);
+  if (state.view === 'board' && !document.querySelector('#board .tenon-card[data-id="' + CSS.escape(String(id)) + '"]')) renderBoard();
+}
+
 function renderBoard(){
   if (state.view !== 'board') return;
   renderFilterBar();
@@ -991,6 +1057,7 @@ function renderBoard(){
 
   const columns = boardColumns();
   board.style.setProperty('--cols', columns.length);
+  const fresh = newPlaces(columns);
   const data = columns.map((name, i) => {
     const isDone = isTickedCol(name);
     const mode = sortMode(name);
@@ -1005,12 +1072,12 @@ function renderBoard(){
            read the same way. */
         const tier = bucket.tiers.find(t => t.name === name);
         if (tier) tier.tasks.forEach(t => {
-          if (matches(t, name)) entries.push({ t, color, label });
+          if (matches(t, name)) entries.push({ t, color, label, bucket });
         });
       } else {
         const tier = bucket.tiers.find(t => t.name === name);
         if (tier) tier.tasks.forEach(t => {
-          if (!t.done && matches(t, name)) entries.push({ t, color, label });
+          if (!t.done && matches(t, name)) entries.push({ t, color, label, bucket });
         });
       }
     });
@@ -1052,6 +1119,7 @@ function renderBoard(){
       canEdit: !(isDone || state.locked),
       canAdd: !(isDone || state.locked),
       cards,
+      limit: columnLimit(name, entries, fresh),
       /* Nothing on the list yet: the first column asks what is on the plate
          and makes a task of every line. Gone with the first task. */
       intake: i === 0 && !state.locked && !hasAnyTask()
@@ -1059,6 +1127,8 @@ function renderBoard(){
         : undefined
     };
   });
+
+  colWanted.clear();
 
   /* Flushed, because what follows reads the columns this just drew: the phone's
      tab strip measures their offsets, and every caller that opens a card or
@@ -1102,6 +1172,11 @@ function renderBoard(){
       return a.tier.name === DONE_COL || a.bucket === b.bucket || !bucketHasIn(b.bucket, a.tier.name, card);
     },
     onDrop: ({ card, to, after }) => dropTask(card, to, after),
+    onMore: tier => {
+      const key = state.dataset + '\0' + tier;
+      colLimits.set(key, (colLimits.get(key) || COL_PAGE) + COL_PAGE);
+      renderBoard();
+    },
     onAdd: tier => addTask(tier),
     onEdit: tier => openTierEditor(tier),
     onSort: tier => {
