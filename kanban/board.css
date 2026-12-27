@@ -72,7 +72,9 @@
      left is the outer <header>, which only has to hold the bar where it sticks:
      the sticky rows under it read its height from --tenon-app-header-height, and the page's body background is Tenon's
      `tenon-app-page`. */
-  header#hdr{position:sticky; top:0; z-index:20}
+  /* Above the phone's filter row and tab bar (z-index 25): the Data menu hangs off a button in this header and
+     its panel can only stack inside the header's own layer. */
+  header#hdr{position:sticky; top:0; z-index:26}
   #hdrBrandSlot h1{margin:0; font-size:inherit; font-weight:inherit}
   /* The "bench." wordmark (offdesk/brand/bench), inline so its fill can follow
      the theme. Brand colours, not Tenon tokens: ink on light, paper on dark.

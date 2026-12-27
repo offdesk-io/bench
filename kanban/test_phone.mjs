@@ -327,6 +327,20 @@ async function run (label, width, height) {
       [...document.querySelectorAll('#dataMenuPanel .dropdown-item:not([data-dataset])')].map(b => b.textContent.trim()).join('|') === 'Undo|Download copy|Settings|Run the bucket agents now'`) &&
       (await Promise.all(['#undo', '#download', '#settingsBtn', '#runAgentBtn'].map(sel => evalJS(inView(sel))))).every(Boolean),
       await evalJS(`[...document.querySelectorAll('#dataMenuPanel .dropdown-item')].map(b => b.textContent.trim() + ':' + Math.round(b.getBoundingClientRect().top) + '/' + innerHeight).join('|')`))
+    // Scrolled, with the menu open, nothing else may sit over its top: the filter row is pinned right under the bar.
+    check(at('nothing covers the menu: its corners, its middle and the Lists label are the topmost thing there'), await evalJS(`(async () => {
+      document.body.style.minHeight = '4000px'; window.scrollTo(0, 1500); await new Promise(r => setTimeout(r, 300))
+      const panel = document.querySelector('#dataMenuPanel'), p = panel.getBoundingClientRect()
+      const bar = document.querySelector('[data-slot=app-header]').getBoundingClientRect()
+      const y = Math.max(p.top, bar.bottom) + 4
+      const hit = (x, yy) => { const e = document.elementFromPoint(x, yy); return !!e && panel.contains(e) }
+      const label = document.querySelector('#datasetMenu .dropdown-label').getBoundingClientRect()
+      const lx = label.left + label.width / 2, ly = label.top + label.height / 2
+      const top = document.elementFromPoint(lx, ly)
+      const ok = hit(p.left + 4, y) && hit(p.left + p.width / 2, y) && hit(p.right - 4, y) && !!top && top.closest('.dropdown-label') === document.querySelector('#datasetMenu .dropdown-label')
+      window.scrollTo(0, 0); document.body.style.minHeight = ''
+      return ok
+    })()`))
     await evalJS(`document.querySelector('#dataMenuBtn').click()`)
     await wait(200)
     check(at('pressing the button again closes it'), await evalJS(`document.querySelector('#dataMenuPanel').classList.contains('hidden')`))
