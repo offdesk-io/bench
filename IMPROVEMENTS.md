@@ -18,6 +18,54 @@ needs a decision, a new tag, or a new piece of the board before it can be built.
 
 ## Small
 
+- **The top bar scrolls away after about one screen on a phone, so the Data menu and the account menu go with it.** `html,body{height:100%}` at `kanban/board.css:34` makes the body exactly one screen tall, and the sticky `header#hdr` can only stick inside its parent, so it unsticks once the page scrolls past that. At 390 wide on `#board`, `window.scrollTo(0,1e6)` leaves the header at top -99 on the Board, -1052 on Overview and -322 on Settings; at 1280 it stays at 0, and Timeline and Matrix, which are short, stay pinned. `origin/main` carries the same rule, so this is not new, but the release notes called the phone bar pinned. `min-height:100%` in place of `height:100%` is the likely fix, and the suites that measure the header's position (`test_phone.mjs`, `test_header_bars.mjs`) need a check at the end of scroll.
+  Build: Sonnet. Id `top-bar-pins-on-phone`.
+  Files: `kanban/board.css`, `kanban/test_phone.mjs`.
+  Tests: `scripts/test-board.sh test_phone.mjs test_header_bars.mjs`.
+  Open: none.
+
+- **The Settings and Memory pages show the board's search and All/Filters row on a phone.** `renderPhoneChrome()` at `kanban/js/30-phone-chrome.js:48` sets `filterable` whenever `#bucketFilters` is not hidden (line 51), and the Settings page un-hides that element to hold its own tabs, so the phone draws a filter row that filters nothing on those pages. Steps: 390 wide, open `#settings/settings`. `origin/main` does the same. The row should follow the view, not the element's visibility.
+  Build: Sonnet. Id `phone-filter-row-only-on-board-views`.
+  Files: `kanban/js/30-phone-chrome.js`, `kanban/test_phone.mjs`.
+  Tests: `scripts/test-board.sh test_phone.mjs test_settings.mjs`.
+  Open: none.
+
+- **The drawer of a read-only backup preview shows a Delete task button.** `#drawer.readonly #del{display:none}` at `kanban/board.css:1794` loses to the button's own display class, the same clash that showed Delete on a draft until `#drawer.drafting #del { display: none; }` at `kanban/ui/theme/overview-looks.css:144` was added. QA loaded a backup through `loadBackupPreview()` (`kanban/js/16-backup-preview.js:16`) and `#del` computed to `display:flex` with a box. The same fix, a rule next to the drafting one, covers it, with a check in `test_backups.mjs`.
+  Build: Sonnet. Id `backup-preview-no-delete`.
+  Files: `kanban/ui/theme/overview-looks.css`, `kanban/test_backups.mjs`.
+  Tests: `scripts/test-board.sh test_backups.mjs test_add_draft.mjs`.
+  Open: none.
+
+- **Overview's checkboxes draw as solid dark squares in the Light theme on a Mac in dark mode.** QA saw it at `#overview` with Bench's Light theme and macOS in dark mode, where `color-scheme` resolves to `light dark` and the browser paints its own dark control; OFFDESK light is fine. The cause was not traced and the rule that styles these boxes was not located, so the entry names no file yet. A `color-scheme: light` on the Light theme's root, or a styled checkbox from Tenon's `Checkbox`, are the two likely fixes.
+  Build: Sonnet. Id `overview-checkbox-light-on-dark-mac`.
+  Files: `kanban/board.css`.
+  Tests: `scripts/test-board.sh test_overview.mjs`.
+  Open: set `color-scheme` on the theme, or use Tenon's Checkbox? Default: `color-scheme`, since it is one line and fixes every native control.
+
+- **A drop can leave the card where it was, and a drop with a single `dragover` is the case that showed it.** In QA's real-mouse runs on the All view, a Learning card dropped on Done with one `dragover` did not move twice in about 40 runs (once the ghost sat at the end of Done, once no ghost showed) and was never saved anywhere else; the same drop passed 9 of 9 on its own. Both failures came right after a page reload and a data restore, with the `dragover` sent 80 ms before the drop, so the test's own timing is the likelier cause. It is unproven, so it needs a run of the same drop with a longer settle before it counts as a Bench or Tenon fault. The drag code is `useCardDrag` in `kanban/ui/BoardView.tsx` and `dropTask()` in `kanban/js/18-timeline.js`.
+  Build: Opus. Id `single-dragover-drop-no-move`.
+  Files: `kanban/ui/BoardView.tsx`, `kanban/js/18-timeline.js`, `kanban/test_board.mjs`.
+  Tests: `scripts/test-board.sh test_board.mjs`.
+  Open: none.
+
+- **The Tenon gaps Bench worked around, to hand to Tenon.** The plan reader keeps a CSS `resize: both` (`.boardmodal--resizable` in `kanban/board.css`) because Tenon's `Modal` has no resizable option, and the box is centered by a translate, so the handle moves at half speed. The drawer's `FormFieldLabel` is larger than Bench's small labels (Impact, Column) and "Due time" is bolder than "Can start" and "Due". Unchosen segments in the bucket strip have no hover change in the OFFDESK themes. Bench patches none of these; each is a Tenon change.
+  Build: Sonnet. Id `tenon-gaps-modal-labels-hover`.
+  Files: `kanban/board.css`, `kanban/ui/BoardModal.tsx`, `kanban/ui/DrawerFields.tsx`.
+  Tests: `scripts/test-board.sh test_drawer_fields.mjs test_settings.mjs`.
+  Open: none.
+
+- **The board's browser tests check exact colors, pixel sizes and effect timing, and fail on details nobody would notice.** Release PR 38 (27 Dec 2026) failed three GitHub runs on one check in `kanban/test_focus_prompt.mjs:359`, which compared a card's outline with an exact green: the worker's dark-mode Mac and GitHub's light theme resolve it to different shades. That one check cost an afternoon. Calls to `getComputedStyle`, `offsetWidth`, `offsetHeight` and `getBoundingClientRect` run 39 deep in `kanban/test_board.mjs`, 30 in `test_overview.mjs`, 28 in `test_focus_prompt.mjs` and 25 in `test_phone.mjs`, and seven checks compare against a literal `rgb(...)`. Tiago, 27 Dec: "We need to loosen up these tests deeply!" Each such check should test behavior and presence (marked, shown, saved, in the right place) and drop exact colors, pixel widths, shadows and animation timing, keeping only the size checks that guard a layout that broke before (the 390px phone width).
+  Build: Opus. Id `loosen-visual-tests`.
+  Files: `kanban/test_board.mjs`, `kanban/test_overview.mjs`, `kanban/test_focus_prompt.mjs`, `kanban/test_phone.mjs`, `kanban/test_timeline.mjs`, `kanban/test_drawer_fields.mjs`.
+  Tests: the board suites in Chrome, as GitHub's workflow runs them.
+  Open: delete the loosened checks or rewrite them? Default: rewrite each to a presence check, delete only where presence is already checked elsewhere.
+
+- **A meeting card can show a "last time" agenda that is weeks old.** The roll in `kanban/js/04-tier-two-the-one-thing.js:236` only replaces `Previous agenda` when the card was ticked and has an agenda, so on 21 Dec the weekly still showed 23 Nov. On every roll, any `Previous agenda` older than the occurrence just passed is cut from the card and filed to `agenda-history.md`. A ticked week then shows last week's agenda, and an unticked week shows only the current one, carried topics included, with no "last time" card. The wording about `Previous agenda` in `CONVENTIONS.md` and `README.md` changes with it.
+  Build: Sonnet. Id `stale-previous-agenda`.
+  Files: `kanban/js/04-tier-two-the-one-thing.js`, `kanban/test_recurring_roll.mjs`, `CONVENTIONS.md`, `README.md`.
+  Tests: `scripts/test-board.sh test_recurring_roll.mjs`.
+  Open: none.
+
 - **On a phone "The one thing" card squeezes its title into a few characters and the board scrolls sideways under it.** `.headline` (`kanban/board.css:418`) is one flex row: `.hllabel` is `flex:none`, `.hlmain` takes what is left, and `.hlright` (the "set today" age and the Remove button, drawn by `HeadlineBar` in `kanban/ui/HeaderBars.tsx:30`) sits beside it, so at a phone's width the title gets about a third of the row and wraps every two words (seen in `/Users/tiagopedras/Code/TEMP/Bench.png`: "Book / January / dates with…"). On a phone the card should stack: the label on its own line, the title across the full width, then the meta chips and the right-hand group on one line below. The sideways scroll in the same screenshot has no cause found yet. The next column shows at the right edge, which means the page or the card's parent scrolls horizontally, and the headline should stay put while the columns swipe. The build reproduces it at phone width, finds which element overflows, and fixes that along with the stacking.
   Build: Sonnet. With `remove-phone-coltabs`. Id `headline-phone-layout`.
   Files: `kanban/board.css`, `kanban/ui/HeaderBars.tsx`, `kanban/test_phone.mjs`.
@@ -976,6 +1024,18 @@ they settled is written up in the README rather than left here:
   frozen table, so the JavaScript third copy cannot drift either.
 
 ## Big
+
+- **Touch dragging does nothing on a phone or tablet.** Bench's board drag is HTML5 drag and drop through Tenon's `useCardDrag` (`kanban/ui/BoardView.tsx:30`), and a touch press gives `touchstart`, `pointercancel` and `touchend` with no drag; the page does not scroll either. Chrome's touch emulation cannot start an HTML5 drag, so this is unproven without a real phone or tablet, but nothing in Bench handles touch drags itself. It needs a pointer-based drag in the shared hook, which is Tenon's to build for both apps, and a long-press to start so scrolling still works.
+  Build: Opus. Id `touch-card-drag`.
+  Files: `kanban/ui/BoardView.tsx`, `kanban/test_board.mjs`.
+  Tests: `scripts/test-board.sh test_board.mjs test_phone.mjs`.
+  Open: long-press or a drag handle on phones? Default: long-press on the card, a handle only if long-press clashes with scrolling.
+
+- **Old Tenon (0.26.0) is still loaded beside Tenon 1, for the parts Tenon 1 does not have.** `@tiagopedras/tenon` stays in `package.json` and `vite.config.ts` copies its `tenon.css` and `tenon-react.css` into `kanban/dist`, because Markdown (`kanban/ui/InlineMd.tsx`), Calendar, DateButton, Dropdown, StepSlider, TagChip and TagChipAdd, DragHandle and `useReorder` (`kanban/ui/DrawerFields.tsx`), `bindReorder` (`kanban/ui/TimelineBody.tsx`), Card, Pill and Tag on Overview (`kanban/ui/OverviewBodies.tsx`), Column and ColumnEmpty on Backups, RefCards, Sections and Timeline, ToggleChip in the drawer and the phone sheet's `Modal` in `kanban/ui/HeaderBars.tsx` still come from it. About 46 `tenon-` class names sit inside HTML strings in `kanban/js` and 827 `tenon-` selectors in `kanban/board.css`. The `data-slot="app-header-tab"` and `data-slot="segment"` hooks (`CLAUDE.md:160`) exist only to make old Tenon's rules step aside and go with it. It comes out once Tenon 1 has the missing parts or Bench keeps its own.
+  Build: Opus. Id `old-tenon-out`.
+  Files: `package.json`, `vite.config.ts`, `kanban/board.css`, `kanban/ui/index.ts`, `kanban/ui/DrawerFields.tsx`, `kanban/ui/OverviewBodies.tsx`, `CLAUDE.md`.
+  Tests: `scripts/test-board.sh --all`.
+  Open: wait for Tenon 1 to grow the parts, or copy them into Bench? Default: wait, since Binder needs the same parts.
 
 - **There is no Cancelled column, so a task decided against sits in Done wearing an amber chip, and the `cancelled:` tag is the only thing that says so.** The plan is to drop the tag and let the heading carry the meaning: a new `Cancelled` heading, last in the file's order so the board draws it to the right of Done (a bucket's headings are drawn in reverse). Today a cancelled task is a ticked task with `cancelled:` (`core/todo.js:160`, `core/todo.py:202`), `gatherDone()` at `core/todo.js:413` and `gather_done()` at `core/todo.py:323` sweep every ticked task into Done, and the chip is drawn at `kanban/js/09-columns.js:373`. After the change both gatherers leave ticked tasks under `Cancelled` alone, `countsAsFinished()` (`core/todo.js:229`) and `counts_as_finished()` (`core/todo.py:156`) need to know a task's heading instead of reading the tag, and `Cancelled` joins `RESERVED_TIERS` (`kanban/js/02-state.js:425`). The migration runs on read, the way `TIER_RENAMED` does at `core/todo.js:45`: any task carrying `cancelled:` is moved under `Cancelled` and the tag is not written back, so the next save rewrites the file. The archive file holds cancelled entries too, read by `parseArchiveEntries()` (`kanban/js/12-reports.js:126`) and `core/aggregate.py:353`, so it needs the same read-side migration or its counts quietly include them again. `check_cancelled()` in `check_todo.py` and the "Cancelling a task" section of `CONVENTIONS.md:391` describe the tag and change with it. `archived:` is untouched.
   Build: Opus. Id `cancelled-column`.
