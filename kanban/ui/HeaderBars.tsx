@@ -19,6 +19,7 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Modal, type TagTone } from '@tiagopedras/tenon'
 import { RiArrowDownSLine } from '@remixicon/react'
+import { SegmentedToggles } from '@tiagopedras/tenon-v1/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ToggleChip } from '@/components/ui/toggle-chip'
@@ -90,9 +91,9 @@ export interface FilterTab {
   className?: string
 }
 
-/** One strip of toggle chips: the bucket tabs and the theme tabs. Several can
- *  be on at once. Each carries Tenon's ToggleGroup names and `data-value`, which
- *  07-render-board.js and the suites find them by. */
+/** One strip of toggle chips, which only the Settings page's section tabs use
+ *  now (its line look is in settings-looks.css). Each carries Tenon's ToggleGroup
+ *  names and `data-value`. */
 export function FilterTabs({ tabs, label, onToggle }: {
   tabs: FilterTab[]
   label: string
@@ -118,6 +119,29 @@ export function FilterTabs({ tabs, label, onToggle }: {
         </ToggleChip>
       ))}
     </div>
+  )
+}
+
+/** The bucket tabs and the theme tabs: Tenon's SegmentedToggles, several on at once.
+ *  Each segment's button carries `data-value` (07-render-board.js and the suites
+ *  find them by it) and `data-color`, which phoneBuckets() reads. The dot and the
+ *  count are the package's `segment-dot` and `segment-count`. */
+export function BucketToggles({ tabs, label, onToggle }: {
+  tabs: FilterTab[]
+  label: string
+  onToggle: (key: string) => void
+}) {
+  return (
+    <SegmentedToggles
+      aria-label={label}
+      className="tenon-toggle-group"
+      values={tabs.filter(t => t.on).map(t => t.key)}
+      onToggle={onToggle}
+      options={tabs.map(t => ({
+        value: t.key, label: t.label, color: t.color, count: t.count, title: t.title, 'data-color': t.color, 'data-slot': 'segment',
+        className: cn('tenon-toggle-group__option', t.on && 'tenon-toggle-group__option--on', t.className),
+      }))}
+    />
   )
 }
 

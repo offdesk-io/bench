@@ -121,8 +121,8 @@ try {
 
   check('the tab strip draws All plus one tab per bucket, with counts', await evalJS(`(() => {
     const t = [...document.querySelectorAll('#bucketFilters .tenon-toggle-group__option')];
-    return t.length === 3 && t[0].classList.contains('taball') && t[0].querySelector('.tenon-toggle-group__count').textContent === '4' &&
-      t[1].dataset.value === 'Work' && t[1].querySelector('.tenon-toggle-group__count').textContent === '3' && !!t[1].querySelector('.tenon-toggle-group__dot');
+    return t.length === 3 && t[0].classList.contains('taball') && t[0].querySelector('[data-slot=segment-count]').textContent === '4' &&
+      t[1].dataset.value === 'Work' && t[1].querySelector('[data-slot=segment-count]').textContent === '3' && !!t[1].querySelector('[data-slot=segment-dot]');
   })()`))
   await evalJS(`document.querySelector('#bucketFilters [data-value="Work"]').click()`)
   await wait(200)

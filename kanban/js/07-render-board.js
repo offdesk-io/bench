@@ -141,7 +141,7 @@ function renderTabs(){
     color: bucketColor(b.name, i),
     title: 'open tasks — click to toggle, several can be on at once'
   })));
-  BoardUI.mountFlushed(wrap, BoardUI.h(BoardUI.FilterTabs, {
+  BoardUI.mountFlushed(wrap, BoardUI.h(BoardUI.BucketToggles, {
     tabs, label: 'Buckets',
     onToggle: name => {
       if (name === ALL_BUCKETS) state.bucketFilter.clear();
@@ -182,7 +182,7 @@ function renderThemeTabs(){
     return;
   }
   bar.classList.remove('hidden');
-  BoardUI.mountFlushed(wrap, BoardUI.h(BoardUI.FilterTabs, {
+  BoardUI.mountFlushed(wrap, BoardUI.h(BoardUI.BucketToggles, {
     tabs: themes.map((name, i) => ({
       key: name, label: name, on: state.themeFilter.has(name),
       color: BUCKET_COLOR[i % BUCKET_COLOR.length],

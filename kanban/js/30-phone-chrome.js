@@ -21,9 +21,9 @@ function phoneClick(sel){
 /* The bucket strip as the desktop drew it, so the counts and colours are the
    ones already worked out rather than a second tally. */
 function phoneBuckets(){
-  return [...document.querySelectorAll('#bucketFilters .tenon-toggle-group__option')].map(b => {
-    const countEl = b.querySelector('.tenon-toggle-group__count');
-    const colour = b.style.getPropertyValue('--tenon-toggle-colour');
+  return [...document.querySelectorAll('#bucketFilters [data-slot=segmented-control] button')].map(b => {
+    const countEl = b.querySelector('[data-slot=segment-count]');
+    const colour = b.dataset.color;
     return {
       key: b.dataset.value,
       label: [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(),
