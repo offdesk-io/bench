@@ -68,7 +68,7 @@ export function FloatingAssistantButton({
       data-state={open ? 'open' : 'closed'}
       aria-expanded={open}
       aria-label={ariaLabel}
-      className={['h-9 gap-2 rounded-full bg-popover px-4 text-sm font-medium text-popover-foreground shadow-lg hover:bg-muted', className].filter(Boolean).join(' ')}
+      className={['h-9 gap-2 rounded-full bg-popover px-4 text-sm font-medium text-popover-foreground shadow-lg hover:bg-muted dark:bg-popover dark:hover:bg-muted', className].filter(Boolean).join(' ')}
       style={style}
       onClick={onClick}
       {...rest}

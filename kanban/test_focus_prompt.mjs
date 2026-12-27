@@ -178,6 +178,17 @@ check('  at the end of the scroll it covers no card and no Add task button', awa
   window.scrollTo(0, 0); m.scrollLeft = 0;
   return !hit;
 })()`))
+check('  with a solid fill in every theme, so the cards under it never show through', await evalJS(`(() => {
+  const root = document.documentElement, was = root.getAttribute('data-theme'), c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const bad = ['light', 'dark', 'offdesk', 'offdesk-dark', '1984'].filter(t => {
+    root.setAttribute('data-theme', t);
+    const col = getComputedStyle(${C}).backgroundColor;
+    c.clearRect(0, 0, 1, 1); c.fillStyle = col; c.fillRect(0, 0, 1, 1);
+    return c.getImageData(0, 0, 1, 1).data[3] !== 255;
+  });
+  if (was === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', was);
+  return bad.join() === '';
+})()`))
 check('  and it sits under the menus, the drawer and the dialogs', await evalJS(`(() => {
   const z = +getComputedStyle(${C}).zIndex, hdr = +getComputedStyle(document.querySelector('header#hdr')).zIndex;
   return z > 0 && z < hdr && z < 50;
