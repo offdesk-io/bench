@@ -92,7 +92,7 @@ export type { ViewTabsProps, ViewTabDef } from './ViewTabs'
 export { HeadlineBar, FilterTabs, BucketToggles, BucketBarFrame, FilterChips, PhoneChrome } from './HeaderBars'
 export type {
   HeadlineModel, HeadlineChip, FilterTab, FilterChip,
-  PhoneChromeProps, PhoneAction, PhoneBoard, PhoneView, PhoneBucket, PhoneToggle,
+  PhoneChromeProps, PhoneView, PhoneBucket, PhoneToggle,
 } from './HeaderBars'
 /* The task panel's Impact, Effort and Column sliders and its tag chips, on
    Tenon's StepSlider and TagChip. */

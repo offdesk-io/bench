@@ -21,9 +21,9 @@
  *   3. .sortbtn sits at 55% opacity until .tenon-column:hover, which on a phone means
  *      always, so the control reads as disabled.
  *
- *   4. Below 640px the header and bucket bar give way to a one-row top bar, one
- *      sticky filter row and a bottom tab bar, with sheets for the board, the
- *      account, the buckets and the filters (HeaderBars.tsx PhoneChrome). Added
+ *   4. Below 640px the bucket bar gives way to one sticky filter row and a bottom
+ *      tab bar, with sheets for the buckets and the filters (HeaderBars.tsx
+ *      PhoneChrome), under the shared top bar, which draws no tabs there. Added
  *      31 Oct 2026; it reverses the 15 Sep call that nothing is pinned on a
  *      phone, for the filter row only.
  *
@@ -205,11 +205,13 @@ async function run (label, width, height) {
   const shown = sel => evalJS(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && getComputedStyle(e).display !== 'none'; })()`)
   if (!phone) {
     check(at('none of the phone chrome is drawn, and the header is'),
-      !(await shown('#phTop')) && !(await shown('#phTabs')) && !(await shown('#phFilters')) && await shown('#hdr'))
+      !(await shown('#phTabs')) && !(await shown('#phFilters')) && await shown('#hdr'))
   } else {
-    check(at('the header and bucket bar give way'), !(await shown('#hdr')) && !(await shown('#bucketBar')))
-    check(at('a one-row top bar names Bench'), await shown('#phTop') &&
-      await evalJS(`document.querySelector('#phTop').getBoundingClientRect().height < 80 && /Bench/.test(document.querySelector('#phTop').textContent)`))
+    check(at('the bucket bar gives way and the shared top bar stays'), !(await shown('#bucketBar')) && await shown('#hdr'))
+    check(at('the top bar is one 49px row with the wordmark and no tabs of its own'), await evalJS(`(() => {
+      const bar = document.querySelector('[data-slot=app-header]')
+      return !!bar && Math.abs(bar.getBoundingClientRect().height - 49) < 0.5 && !!bar.querySelector('svg.wordmark') && !bar.querySelector('nav')
+    })()`))
     const defs = await evalJS(`viewDefs().filter(d => !d.sep).map(d => d.id).join('|')`)
     check(at('the tab bar holds every view, with labels and icons, at the bottom'),
       await evalJS(`[...document.querySelectorAll('#phTabs .phtab')].map(b => b.dataset.view).join('|')`) === defs &&
@@ -225,12 +227,11 @@ async function run (label, width, height) {
     await new Promise(r => setTimeout(r, 300))
 
     check(at('every target is at least 44px tall'), await evalJS(`
-      [...document.querySelectorAll('#phTop button, #phFilters button, #phTabs button')].every(b => b.getBoundingClientRect().height >= 44)`))
+      [...document.querySelectorAll('#phFilters button, #phTabs button')].every(b => b.getBoundingClientRect().height >= 44)`))
     check(at('the bars pad for the notch and the home bar'), await evalJS(`
       (() => { const all = []; const walk = rs => { for (const r of rs) { all.push(r.cssText || ''); if (r.cssRules) walk(r.cssRules) } };
         [...document.styleSheets].forEach(s => { try { walk(s.cssRules) } catch {} });
-        return all.some(t => t.includes('phtabs') && t.includes('safe-area-inset-bottom')) &&
-               all.some(t => t.includes('phtop') && t.includes('safe-area-inset-top')); })()`))
+        return all.some(t => t.includes('phtabs') && t.includes('safe-area-inset-bottom')); })()`))
 
     const wait = ms => new Promise(r => setTimeout(r, ms))
     const sheetOpen = () => evalJS(`!!document.querySelector('[role="dialog"].phonesheet')`)
@@ -284,17 +285,9 @@ async function run (label, width, height) {
     await evalJS(`state.mineFilter = false; state.who = null; refreshView()`)
     await wait(200)
 
-    // The account sheet.
-    await evalJS(`document.querySelector('#phAvatar').click()`)
+    // A sheet's grip and Close, on the bucket sheet.
+    await evalJS(`document.querySelector('#phBucket').click()`)
     await wait(300)
-    check(at('the avatar opens a sheet of the header actions'), await evalJS(`
-      ['undo', 'download', 'settings'].every(id => !!document.querySelector('.phonesheet [data-action="' + id + '"]')) &&
-      !document.querySelector('.phonesheet [data-action="backups"], .phonesheet [data-action="spend"]')`))
-    check(at('Appearance comes first in it, with the six values'), await evalJS(`
-      [...document.querySelectorAll('.phonesheet [data-appearance]')].map(b => b.dataset.appearance).join() === 'system,offdesk,offdesk-dark,light,dark,1984' &&
-      document.querySelector('.phonesheet .phsection')?.textContent === 'Appearance' &&
-      document.querySelector('.phonesheet .phrows').dataset.phoneAppearance !== undefined &&
-      !document.querySelector('.phonesheet [data-action="sign-out"]')`))
     check(at('the sheet\'s grip is on its top edge, above the title'), await evalJS(`(() => {
       const g = document.querySelector('.phonesheet__grip').getBoundingClientRect();
       const t = document.querySelector('.phonesheet .tenon-modal__title').getBoundingClientRect();
@@ -306,8 +299,6 @@ async function run (label, width, height) {
       const t = document.querySelector('.phonesheet .tenon-modal__title').getBoundingClientRect();
       return c.width >= 44 && c.height >= 44 && Math.abs((c.top + c.bottom) / 2 - (t.top + t.bottom) / 2) < 12;
     })()`))
-    check(at('with the status line underneath'), await evalJS(`
-      document.querySelector('.phonesheet .tenon-modal__subtitle')?.textContent === document.querySelector('#status').textContent`))
     await key('Escape')
     await wait(300)
     check(at('and Escape closes it'), !(await sheetOpen()))

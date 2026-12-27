@@ -1,13 +1,13 @@
 /* =========================================================================
    The phone's top bar, filter row and tab bar
    =========================================================================
-   Below 640px the header and the bucket bar are put away by board.css and
-   these take their place (BoardUI.PhoneChrome, kanban/ui/HeaderBars.tsx).
+   Below 640px the bucket bar is put away by board.css and these take its
+   place (BoardUI.PhoneChrome, kanban/ui/HeaderBars.tsx). The top bar is the
+   shared one, still there, with no tabs of its own.
    This file only reads the board and answers back, and it answers by clicking
    the control the desktop bars already own, so a handler there changes both:
-   the views through the strip's own buttons, the buckets through the bucket
-   toggles, the account sheet through Undo, Download, Backups and the rest of
-   the Data menu. Those controls stay in the page, hidden, for exactly that.
+   the views through the strip's own buttons and the buckets through the bucket
+   toggles. Those controls stay in the page, hidden, for exactly that.
 
    Drawn at every width and hidden by CSS above 640px, like the column strip,
    so there is no width check here to keep in step with the stylesheet. */
@@ -45,52 +45,17 @@ function phoneToggles(){
   return out;
 }
 
-function phoneActions(){
-  const actions = [];
-  const add = (id, label, sel) => {
-    const el = document.querySelector(sel);
-    if (!el || el.classList.contains('hidden')) return;
-    actions.push({ id, label, disabled: !!el.disabled, run: () => phoneClick(sel) });
-  };
-  add('undo', 'Undo', '#undo');
-  add('download', 'Download copy', '#download');
-  add('settings', 'Settings', '#settingsBtn');
-  add('run-agent', 'Run the bucket agents now', '#runAgentBtn');
-  add('archive', 'Archive old done tasks', '#archiveBtn');
-  // Inside the OFFDESK OS the OS owns signing out.
-  if (state.who && window.parent === window) {
-    actions.push({ id: 'sign-out', label: 'Sign out', danger: true,
-                   run: () => { const f = document.querySelector('#whoami form'); if (f) f.submit(); } });
-  }
-  return actions;
-}
-
-function phoneBoards(){
-  return [...document.querySelectorAll('#datasetList [data-dataset]')].map(b => ({
-    id: b.dataset.dataset,
-    label: b.dataset.dataset === '__new__' ? 'New list…' : prettyDataset(b.dataset.dataset),
-    current: b.classList.contains('current')
-  }));
-}
-
 function renderPhoneChrome(){
   const host = $('#phoneChrome');
   if (!host || typeof BoardUI === 'undefined' || !BoardUI.PhoneChrome) return;
-  const who = state.who;
-  const board = state.dataset ? prettyDataset(state.dataset) : (listFolder ? listFolder.name : '');
   const filterable = !!state.doc && !$('#bucketFilters').classList.contains('hidden');
   BoardUI.mount(host, BoardUI.h(BoardUI.PhoneChrome, {
     hidden: !state.doc,
-    board,
-    boards: phoneBoards,
-    onBoard: id => phoneClick('#datasetList [data-dataset="' + id + '"]'),
-    avatarHTML: who ? personAvatarHTML(who.email, personFullName(who.email), 28) : undefined,
-    accountName: who ? personName(who.email) : '',
-    actions: phoneActions,
-    status: () => $('#status').textContent,
     views: viewDefs().filter(d => !d.sep),
     view: state.view,
-    onView: id => phoneClick('#viewToggle [data-view="' + id + '"]'),
+    /* The shared bar draws no tabs on a phone, so a view is picked the way a tab
+       link does it: by the hash, which 25-archiving.js already listens to. */
+    onView: id => { location.hash = '#' + id; renderPhoneChrome(); },
     showFilters: filterable,
     query: state.query || '',
     onSearch: q => { const el = $('#q'); el.value = q; el.dispatchEvent(new Event('input', { bubbles: true })); renderPhoneChrome(); },

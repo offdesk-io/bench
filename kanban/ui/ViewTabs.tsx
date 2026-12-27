@@ -23,7 +23,7 @@
  * stays on each link because the phone's tab bar clicks
  * `#viewToggle [data-view=...]`.
  */
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { AccountMenu, AppHeader } from '@tiagopedras/tenon-v1/react'
 import { APPEARANCES, setAppearance, useAppearance } from './appearance'
 import { cn } from '@/lib/utils'
@@ -54,8 +54,19 @@ function Slot({ from, id }: { from: string; id: string }) {
   return <div id={id} ref={ref} style={{ display: 'contents' }} />
 }
 
+/* Below 641px the bottom tab bar (.phtabs) carries the views, so the bar draws
+   none of its own. Same edge as the phone chrome in board.css. */
+const PHONE = '(max-width: 640px)'
+function usePhone() {
+  return useSyncExternalStore(
+    cb => { const m = window.matchMedia(PHONE); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) },
+    () => window.matchMedia(PHONE).matches,
+  )
+}
+
 export function ViewTabs({ defs, value }: ViewTabsProps) {
   const tabs = defs.filter(d => !d.sep)
+  const phone = usePhone()
   /* The menu's name and Sign out show when the board has heard who is signed
      in (loadWhoami(), 21-datasets.js, un-hides #whoami and then redraws the
      view), so the Mac board, which has no /auth/ route, offers Appearance only
@@ -69,7 +80,7 @@ export function ViewTabs({ defs, value }: ViewTabsProps) {
   return (
     <AppHeader
       brand={<Slot from="#hdrBrand" id="hdrBrandSlot" />}
-      tabs={tabs.map(d => ({ to: '#' + d.id, label: d.label ?? d.id, current: d.id === value }))}
+      tabs={phone ? undefined : tabs.map(d => ({ to: '#' + d.id, label: d.label ?? d.id, current: d.id === value }))}
       renderLink={({ tab, className, current, children }) => (
         <a href={tab.to} data-slot="app-header-tab" data-view={tab.to.slice(1)} className={cn('tenon-app-header__tab', className)} aria-current={current ? 'page' : undefined}>{children}</a>
       )}

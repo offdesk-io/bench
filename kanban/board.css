@@ -219,33 +219,18 @@
 
   /* ---- The phone's chrome (HeaderBars.tsx PhoneChrome, js/30-phone-chrome.js) ----
      Below 640px the header and the bucket bar are put away and these stand in:
-     a one-row top bar, one sticky filter row, a bottom tab bar, and the sheets
+     the shared top bar, one sticky filter row, a bottom tab bar, and the sheets
      they open. The put-away controls stay in the page, because the phone's
      buttons answer by clicking them. Above 640px none of it is drawn. Every
      target is at least 44px, nothing waits on hover, and the bars pad for the
      notch and the home bar (viewport-fit=cover in index.html). */
-  .phtop, .phfilters, .phtabs{display:none}
+  .phfilters, .phtabs{display:none}
   @media (max-width:640px){
-    #hdr, #bucketBar{display:none !important}
+    #bucketBar{display:none !important}
     body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
-    .phtop{
-      display:flex; align-items:center; justify-content:space-between; gap:8px;
-      padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left));
-      background:var(--tenon-background-default);
-    }
-    .phbrand{font-weight:700; display:flex; align-items:center}
-    .phboard, .phavatar, .phiconbtn, .phbucket, .phfilterbtn, .phcancel, .phrow, .phdone, .phtab{
+    .phiconbtn, .phbucket, .phfilterbtn, .phcancel, .phrow, .phdone, .phtab{
       font:inherit; color:var(--tenon-text-default); cursor:pointer; min-height:44px;
       border:1px solid transparent; background:none;
-    }
-    .phboard{
-      display:flex; align-items:center; gap:6px; min-width:0; padding:0 8px 0 0; border-left-width:0; border-radius:var(--tenon-radius-md);
-    }
-    .phboard .phname{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600}
-    .phdot{color:var(--tenon-text-faint)}
-    .phavatar{
-      min-width:44px; border-radius:var(--tenon-radius-full); display:flex; align-items:center; justify-content:center;
-      border-color:var(--tenon-stroke-default); background:var(--tenon-background-raised);
     }
     .phicon{width:22px; height:22px; fill:currentColor; flex:none}
     .phfilters{

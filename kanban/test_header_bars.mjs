@@ -175,7 +175,6 @@ try {
   check('the phone chrome is in the bundle but not drawn at desktop width, and no control id is doubled', await evalJS(`
     typeof BoardUI.PhoneChrome === 'function' && !!document.querySelector('#phTabs') &&
     getComputedStyle(document.querySelector('#phTabs')).display === 'none' &&
-    getComputedStyle(document.querySelector('#phTop')).display === 'none' &&
     document.querySelectorAll('#agentFilterChip').length === 1 && document.querySelectorAll('#bucketFilters').length === 1`))
 
   /* ---- the Settings page swaps the strip for its tabs ---- */

@@ -18,14 +18,12 @@
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Modal, type TagTone } from '@tiagopedras/tenon'
-import { RiArrowDownSLine } from '@remixicon/react'
 import { FilterBar, SearchField, SegmentedToggles } from '@tiagopedras/tenon-v1/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ToggleChip } from '@/components/ui/toggle-chip'
 import { ToneBadge, type ToneBadgeVariant } from '@/components/ui/tone-badge'
 import { InlineMd } from './InlineMd'
-import { APPEARANCES, setAppearance, useAppearance } from './appearance'
 
 export interface HeadlineChip { tone?: TagTone, text: string, title?: string, className?: string }
 
@@ -199,8 +197,9 @@ export function FilterChips({ chips }: { chips: FilterChip[] }) {
 }
 
 /* ---------------------------------------------------------------------------
- * The phone's chrome, below 640px: a one-row top bar, a sticky filter row and
- * a bottom tab bar, with the sheets they open. Drawn at every width and hidden
+ * The phone's chrome, below 640px: a sticky filter row and a bottom tab bar,
+ * with the sheets they open. The top bar is the shared AppHeader (ViewTabs.tsx),
+ * which draws no tabs of its own there. Drawn at every width and hidden
  * by board.css above 640px, so there is no second breakpoint in here.
  *
  * Nothing in this half owns a behaviour. Every action comes back as a callback,
@@ -211,26 +210,12 @@ export function FilterChips({ chips }: { chips: FilterChip[] }) {
  * it, and the swipe down is added here.
  * ------------------------------------------------------------------------- */
 
-export interface PhoneAction { id: string, label: string, disabled?: boolean, danger?: boolean, run: () => void }
-export interface PhoneBoard { id: string, label: string, current: boolean }
 export interface PhoneView { id: string, label: string }
 export interface PhoneBucket { key: string, label: string, on: boolean, count?: number, colour?: string }
 export interface PhoneToggle { id: string, label: string, on: boolean, disabled?: boolean, onClick: () => void }
 
 export interface PhoneChromeProps {
   hidden: boolean
-  /** The list's name in "Bench · <name>". Empty leaves the bare title. */
-  board: string
-  /** Read when the board sheet opens. Fewer than two means there is nothing to switch to. */
-  boards: () => PhoneBoard[]
-  onBoard: (id: string) => void
-  /** The signed-in person's face, markup from core/avatar.js. Absent draws a plain one. */
-  avatarHTML?: string
-  accountName: string
-  /** The account sheet's actions, read when it opens. */
-  actions: () => PhoneAction[]
-  /** The status line, "edited 2h ago", read when the account sheet opens. */
-  status: () => string
   views: PhoneView[]
   view: string
   onView: (id: string) => void
@@ -283,25 +268,15 @@ function Sheet({ title, subtitle, onClose, children }: {
   )
 }
 
-/* The "bench." wordmark of the desktop bar, drawn again at the same size: the phone's top bar is the same brand,
-   not the word in a bold face. Falls back to the word where the mark is not in the page. */
-function PhoneBrand() {
-  const mark = document.querySelector('svg.wordmark')?.outerHTML
-  return mark
-    ? <span className="phbrand"><span dangerouslySetInnerHTML={{ __html: mark }} aria-hidden="true" /><span className="sr-only">Bench</span></span>
-    : <span className="phbrand">Bench</span>
-}
-
-type SheetName = 'board' | 'account' | 'bucket' | 'filters' | null
+type SheetName = 'bucket' | 'filters' | null
 
 export function PhoneChrome(p: PhoneChromeProps) {
   const [sheet, setSheet] = useState<SheetName>(null)
   const [searching, setSearching] = useState(false)
-const appearance = useAppearance()
   if (p.hidden) return null
   const close = () => setSheet(null)
-  /* Sheets close before the action runs, so the modal an action opens (Settings,
-     Backups) is not fought over by this one handing focus back to its opener. */
+  /* The sheet closes before the action runs, so the modal an action opens (the
+     bucket editor) is not fought over by this one handing focus back to its opener. */
   const then = (run: () => void) => () => { close(); window.setTimeout(run, 40) }
 
   const buckets = p.buckets()
@@ -314,27 +289,9 @@ const appearance = useAppearance()
       : picked.length + ' buckets'
   const toggles = p.toggles()
   const active = toggles.filter(t => t.on).length
-  const boards = sheet === 'board' ? p.boards() : []
 
   return (
     <>
-      <div className="phtop" id="phTop">
-        {p.board ? (
-          <button type="button" className="phboard" id="phBoard" aria-haspopup="dialog" onClick={() => setSheet('board')}>
-            <PhoneBrand /><span className="phdot" aria-hidden="true">·</span>
-            <span className="phname">{p.board}</span><span aria-hidden="true">▾</span>
-          </button>
-        ) : <PhoneBrand />}
-        <button type="button" className="phavatar gap-0.5 px-2" id="phAvatar" aria-haspopup="dialog"
-                aria-label={'Account and options' + (p.accountName ? ', ' + p.accountName : '')}
-                onClick={() => setSheet('account')}>
-          {p.avatarHTML
-            ? <span dangerouslySetInnerHTML={{ __html: p.avatarHTML }} />
-            : <Icon><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z" /></Icon>}
-          <RiArrowDownSLine aria-hidden="true" className="size-3.5 text-muted-foreground" />
-        </button>
-      </div>
-
       {p.showFilters && (
         <div className={'phfilters' + (searching ? ' searching' : '')} id="phFilters">
           {searching ? (
@@ -373,41 +330,6 @@ const appearance = useAppearance()
           </button>
         ))}
       </nav>
-
-      {sheet === 'board' && (
-        <Sheet title="Switch list" onClose={close}>
-          <div className="phrows">
-            {boards.map(b => (
-              <button key={b.id} type="button" className="phrow" data-board={b.id}
-                      aria-current={b.current ? 'true' : undefined}
-                      onClick={b.current ? close : then(() => p.onBoard(b.id))}>
-                <span>{b.label}</span>{b.current && <span aria-hidden="true">✓</span>}
-              </button>
-            ))}
-          </div>
-        </Sheet>
-      )}
-
-      {sheet === 'account' && (
-        <Sheet title={p.accountName || 'Bench'} subtitle={p.status()} onClose={close}>
-          <div className="phrows" data-phone-appearance>
-            <div className="phsection">Appearance</div>
-            {APPEARANCES.flat().map(a => (
-              <button key={a.value} type="button" className="phrow" data-appearance={a.value}
-                      aria-current={a.value === appearance ? 'true' : undefined}
-                      onClick={() => setAppearance(a.value)}>
-                <span>{a.name}</span>{a.value === appearance && <span aria-hidden="true">✓</span>}
-              </button>
-            ))}
-          </div>
-          <div className="phrows">
-            {p.actions().map(a => (
-              <button key={a.id} type="button" className={'phrow' + (a.danger ? ' danger' : '')} data-action={a.id}
-                      disabled={a.disabled} onClick={then(a.run)}>{a.label}</button>
-            ))}
-          </div>
-        </Sheet>
-      )}
 
       {sheet === 'bucket' && (
         <Sheet title="Buckets" onClose={close}>
