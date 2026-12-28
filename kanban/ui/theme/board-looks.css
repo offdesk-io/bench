@@ -189,3 +189,10 @@
   .headline .hlempty strong { @apply font-semibold text-foreground; }
   .headline .hlage { @apply text-xs text-muted-foreground; }
 }
+
+/* A person's face (core/avatar.js): Binder's plain circle, on the page's own
+   fill with a hairline in the OFFDESK looks. On a card it stands alone, with
+   no pill round it. */
+.theme-offdesk svg.person circle { fill: var(--background); stroke: var(--border); }
+.tenon-tag[data-slot="badge"]:has(svg.person) { background: transparent; border: 0; padding: 0; }
+.tenon-tag[data-slot="badge"] .avatar:has(svg.person) { margin-right: 0; }

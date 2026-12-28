@@ -17,6 +17,11 @@
  * card is ticked and goes first. `counts` leaves out the cards of other
  * buckets, which a card is not ordered against.
  *
+ * A column draws its first `limit` cards with Load more under them, and the
+ * count in the head stays the whole column's (18-timeline.js keeps the limit).
+ * A drag only reads the cards drawn, so a drop under the last one lands right
+ * after it, above the hidden ones.
+ *
  * The drop target is the whole column rather than its body, so the head is a
  * valid place to drop and puts the card at the top.
  *
@@ -57,6 +62,8 @@ export interface BoardColumn {
   canEdit: boolean
   canAdd: boolean
   cards: BoardCard[]
+  /** How many of `cards` are drawn; the rest wait behind Load more. */
+  limit: number
   /** A board with no tasks: the column holds one input, and each line typed
    *  into it becomes a task. */
   intake?: { placeholder: string; onSubmit: (lines: string[]) => void }
@@ -77,6 +84,7 @@ export interface BoardViewProps {
   place: (at: { card: string, to: string, after: string }) => string | null
   /** Whether `other` is a card `card` is ordered against. */
   counts: (other: string, card: string) => boolean
+  onMore: (tier: string) => void
   onAdd: (tier: string) => void
   onEdit: (tier: string) => void
   onSort: (tier: string) => void
@@ -102,14 +110,15 @@ function Intake({ placeholder, onSubmit }: { placeholder: string; onSubmit: (lin
 }
 
 export function BoardView(props: BoardViewProps) {
-  const { columns, locked, onOpen, onDragStart, onDragEnd, onHoldStart, onHoldEnd, onDrop, place, counts, onAdd, onEdit, onSort } = props
+  const { columns, locked, onOpen, onDragStart, onDragEnd, onHoldStart, onHoldEnd, onDrop, place, counts, onMore, onAdd, onEdit, onSort } = props
   const drag = useCardDrag({ cardAttribute: 'data-id', onDrop, onStart: onDragStart, onEnd: onDragEnd, place, counts })
 
   return (
     <>
       {columns.map(col => {
         const priority = col.sort === 'priority'
-        const cards = col.cards.map(c => (
+        const hidden = Math.max(0, col.cards.length - col.limit)
+        const cards = col.cards.slice(0, col.limit).map(c => (
           <TaskCard
             key={c.model.id}
             {...(locked ? {} : drag.cardProps(c.model.id, col.tier))}
@@ -175,6 +184,12 @@ export function BoardView(props: BoardViewProps) {
             {...drop}
           >
             {col.intake ? <Intake {...col.intake} /> : shown.length ? shown : <BoardEmpty>Nothing here</BoardEmpty>}
+            {hidden ? (
+              <Button variant="ghost" size="xs" className="loadmore w-full text-muted-foreground" data-more={col.tier}
+                onClick={() => onMore(col.tier)}>
+                Load more ({hidden})
+              </Button>
+            ) : null}
           </BoardColumn>
         )
       })}

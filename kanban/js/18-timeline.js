@@ -28,6 +28,7 @@
    ========================================================================= */
 const TL_DAY_PX = 28;
 const TL_MIN_DAYS = 56;          // ~8 weeks, so a short list isn't a sliver
+const TL_BACK_DAYS = 14;         // how far before today the scale opens
 
 function addDays(d, n){ const r = new Date(d); r.setDate(r.getDate() + n); return r; }
 /* Standard ISO-8601 week number — the same figure `week_tag` in server.py
@@ -105,23 +106,33 @@ function tlSpanOf(steps){
   return lo == null ? null : { start: lo, due: hi };
 }
 
-/* The day range every lane draws against, padded a few days either side so a
-   bar or diamond is never flush against the scroll edge, and floored to a
-   minimum span so three tasks next week don't render as a two-inch strip. */
+/* The day range every lane draws against. It opens two weeks before today, so
+   one old start date does not bring months of empty weeks with it, and goes back
+   further only for a mark that would otherwise be out of view altogether: its
+   due, or its start when it has no due, is before that. A bar that started
+   earlier and is still running is cut at the edge (timelineRowModel()). Only
+   what is drawn counts, so a folded task's steps do not move the start. It runs
+   a few days past the last date, and never has fewer weeks after today than a
+   list with nothing dated. */
 function timelineScale(dated){
-  let min = today(), max = today();
+  const floor = addDays(today(), -TL_BACK_DAYS);
+  let min = floor, max = today();
+  const reach = (start, due) => {
+    const end = parseDue(start && due ? laterOf(start, due) : due || start);
+    if (end && end < floor && addDays(end, -3) < min) min = addDays(end, -3);
+  };
   dated.forEach(row => {
     [row.start, row.due].concat(row.steps.flatMap(s => [s.start, s.due])).forEach(v => {
       const d = parseDue(v);
-      if (!d) return;
-      if (d < min) min = d;
-      if (d > max) max = d;
+      if (d && d > max) max = d;
     });
+    if (row.span) reach(row.span.start, row.span.due);
+    else reach(row.start, row.due);
+    if (tlExpanded.has(row.id)) row.steps.forEach(s => reach(s.start, s.due));
   });
-  min = addDays(min, -3);
   max = addDays(max, 4);
-  let days = Math.round((max - min) / 86400000);
-  if (days < TL_MIN_DAYS) days = TL_MIN_DAYS;
+  const back = Math.round((today() - min) / 86400000);
+  const days = Math.max(Math.round((max - min) / 86400000), TL_MIN_DAYS - 3 + back);
   return { min, days, dayPx: TL_DAY_PX };
 }
 function tlOffset(scale, dateStr){
@@ -135,6 +146,11 @@ function tlMonths(scale){
   const cur = new Date(scale.min.getFullYear(), scale.min.getMonth(), 1);
   const end = addDays(scale.min, scale.days);
   if (cur < scale.min) cur.setMonth(cur.getMonth() + 1);
+  /* The month the scale opens in has no first day on it, so it is named at the
+     left edge when there is room before the next one. */
+  if (cur - scale.min >= 4 * 86400000) {
+    out.push({ offset: 0, label: scale.min.toLocaleDateString(undefined, { month:'short', year:'numeric' }) });
+  }
   while (cur <= end) {
     out.push({ offset: Math.round((cur - scale.min) / 86400000),
                label: cur.toLocaleDateString(undefined, { month:'short', year:'numeric' }) });
@@ -210,6 +226,14 @@ function timelineRowModel(row, scale, sub){
     const a = tlOffset(scale, row.span.start), z = tlOffset(scale, row.span.due);
     mark = { kind: 'span', left: a * scale.dayPx, width: Math.max(1, z - a + 1) * scale.dayPx,
              title: row.title + ' — spans its steps', drag: 'move', handles: true };
+  }
+  /* A bar or span that began before the scale is cut at the left edge. Its
+     dates are untouched, so moving it or its right end keeps the real start;
+     there is no left handle, since the start is not there to grab. */
+  if (mark && mark.kind !== 'milestone' && mark.left < 0) {
+    mark.width += mark.left;
+    mark.left = 0;
+    mark.cut = true;
   }
   // A step carries no colour of its own (see timelineTasks), and never has.
   return { id: row.id, title: row.title, sub: !!sub, draggable: drag,
@@ -526,9 +550,10 @@ function tlMarkPointerDown(e, id, kind){
     const endOf = newDue != null ? newDue : newStart;
     const lo = newStart != null ? Math.min(newStart, endOf) : newDue;
     const hi = newStart != null ? Math.max(newStart, endOf) : newDue;
+    const from = Math.max(0, lo), wide = (Math.max(1, hi - from + 1) * scale.dayPx) + 'px';
     if (bar) {
-      bar.style.left = (lo * scale.dayPx) + 'px';
-      bar.style.width = (Math.max(1, hi - lo + 1) * scale.dayPx) + 'px';
+      bar.style.left = (from * scale.dayPx) + 'px';
+      bar.style.width = wide;
     } else if (milestone && newStart != null && newDue != null) {
       if (!ghost) {
         ghost = document.createElement('div');
@@ -537,8 +562,8 @@ function tlMarkPointerDown(e, id, kind){
         track.appendChild(ghost);
       }
       milestone.style.left = drawn.left;
-      ghost.style.left = (lo * scale.dayPx) + 'px';
-      ghost.style.width = (Math.max(1, hi - lo + 1) * scale.dayPx) + 'px';
+      ghost.style.left = (from * scale.dayPx) + 'px';
+      ghost.style.width = wide;
     } else if (milestone) {
       if (ghost) { ghost.remove(); ghost = null; }
       milestone.style.left = (lo * scale.dayPx) + 'px';
@@ -708,6 +733,22 @@ function sectionsMountPoint(){
   return host;
 }
 
+let tlOpened = false;   // renderView() clears it on leaving the timeline
+/* On a narrow screen the two weeks before today are wider than the track, so a
+   timeline that has just been opened scrolls until today is three days in. Only
+   once per opening, and not when the scale reaches further back for an old mark,
+   which would scroll it out of view again. */
+function openTimelineAtToday(scale){
+  const scroll = document.querySelector('.tlscroll');
+  if (!scroll || !scale || tlOpened) return;
+  tlOpened = true;
+  scroll.scrollLeft = 0;
+  const x = scale.todayOffset * scale.dayPx;
+  if (scale.todayOffset < TL_BACK_DAYS + 1 && x > scroll.clientWidth - scale.labelWidth) {
+    scroll.scrollLeft = x - 3 * scale.dayPx;
+  }
+}
+
 /* The four figures over Overview's panels, counted on the open top-level tasks
    of the buckets on show (a sub-step is part of its task, so it is not counted
    twice). None of them is a count a panel already shows.
@@ -785,6 +826,7 @@ function renderSections(viewId){
       }),
       count: tl.n,
     } }));
+    openTimelineAtToday(tl.model.scale);
   }
 
   capMsgCards();
@@ -863,6 +905,7 @@ function renderView(){
     : isProjects ? { id:'projects', label:'Projects' }
     : defs.find(d => d.id === state.view);
   const isBoard = def.id === 'board';
+  if (def.id !== 'timeline') tlOpened = false;
   // The bulk action bar only ever means anything on the board — its own
   // check on state.view (19-drawer.js) hides it the moment a tab switch takes
   // this away from 'board', same as leaving the selection itself in place
@@ -981,6 +1024,72 @@ function hasAnyTask(){
   return state.doc.buckets.some(b => b.tiers.some(t => t.tasks.length));
 }
 
+/* A column draws its first ten cards, with a Load more under them that adds
+   ten. How far each was opened lives here, so it holds through redraws and view
+   switches and starts at ten again on a reload.
+
+   A card the owner has just added, dropped, moved, opened or selected has to be
+   on screen, so a column grows to reach it. "Just moved" is read off the
+   document: a card is new where it is when the last draw had no card of that
+   title or id under that bucket and heading. That covers a drop, an add, a bulk
+   move and an undo alike, without each of them saying so. */
+const COL_PAGE = 10;
+const colLimits = new Map();   // list + heading -> cards shown
+const colWanted = new Set();   // ids opened since the last draw
+let colSeen = null;            // where every card was at the last draw
+
+function cardPlace(bucket, tierName, t){
+  return bucket.name + '\0' + tierName + '\0' + (t.stableId || titleKey(t.title));
+}
+
+/* The places that have more cards in them than at the last draw. None on the
+   first draw of a list, or when most of the board is different, which is another
+   document rather than a move. A new bucket or column is not counted either. */
+function newPlaces(columns){
+  const now = new Map(), buckets = new Set(state.doc.buckets.map(b => b.name));
+  let total = 0;
+  state.doc.buckets.forEach(b => b.tiers.forEach(tier => tier.tasks.forEach(t => {
+    if (state.draft && t.id === state.draft.id) return;
+    const place = cardPlace(b, tier.name, t);
+    now.set(place, (now.get(place) || 0) + 1);
+    total++;
+  })));
+  const was = colSeen;
+  colSeen = { list: state.dataset, places: now, buckets, columns: new Set(columns) };
+  const fresh = new Set();
+  if (!was || was.list !== state.dataset) return fresh;
+  let kept = 0;
+  now.forEach((n, place) => {
+    const before = was.places.get(place) || 0;
+    kept += Math.min(n, before);
+    const [bucket, column] = place.split('\0');
+    if (n > before && was.buckets.has(bucket) && was.columns.has(column)) fresh.add(place);
+  });
+  return kept * 2 < total ? new Set() : fresh;
+}
+
+/* How many of a column's cards to draw. */
+function columnLimit(tierName, entries, fresh){
+  const key = state.dataset + '\0' + tierName;
+  let limit = colLimits.get(key) || COL_PAGE;
+  entries.forEach((e, i) => {
+    if (i < limit) return;
+    if (colWanted.has(e.t.id) || state.openTask === e.t.id ||
+        (state.selectedIds && state.selectedIds.has(e.t.id)) ||
+        fresh.has(cardPlace(e.bucket, tierName, e.t))) limit = i + 1;
+  });
+  colLimits.set(key, limit);
+  return limit;
+}
+
+/* A task opened by a link or a search result may be past its column's last
+   drawn card, so draw far enough to show it behind the drawer. */
+function revealCard(id){
+  if (!state.doc || (state.draft && state.draft.id === id)) return;
+  colWanted.add(id);
+  if (state.view === 'board' && !document.querySelector('#board .tenon-card[data-id="' + CSS.escape(String(id)) + '"]')) renderBoard();
+}
+
 function renderBoard(){
   if (state.view !== 'board') return;
   renderFilterBar();
@@ -991,6 +1100,7 @@ function renderBoard(){
 
   const columns = boardColumns();
   board.style.setProperty('--cols', columns.length);
+  const fresh = newPlaces(columns);
   const data = columns.map((name, i) => {
     const isDone = isTickedCol(name);
     const mode = sortMode(name);
@@ -1005,12 +1115,12 @@ function renderBoard(){
            read the same way. */
         const tier = bucket.tiers.find(t => t.name === name);
         if (tier) tier.tasks.forEach(t => {
-          if (matches(t, name)) entries.push({ t, color, label });
+          if (matches(t, name)) entries.push({ t, color, label, bucket });
         });
       } else {
         const tier = bucket.tiers.find(t => t.name === name);
         if (tier) tier.tasks.forEach(t => {
-          if (!t.done && matches(t, name)) entries.push({ t, color, label });
+          if (!t.done && matches(t, name)) entries.push({ t, color, label, bucket });
         });
       }
     });
@@ -1052,6 +1162,7 @@ function renderBoard(){
       canEdit: !(isDone || state.locked),
       canAdd: !(isDone || state.locked),
       cards,
+      limit: columnLimit(name, entries, fresh),
       /* Nothing on the list yet: the first column asks what is on the plate
          and makes a task of every line. Gone with the first task. */
       intake: i === 0 && !state.locked && !hasAnyTask()
@@ -1059,6 +1170,8 @@ function renderBoard(){
         : undefined
     };
   });
+
+  colWanted.clear();
 
   /* Flushed, because what follows reads the columns this just drew: the phone's
      tab strip measures their offsets, and every caller that opens a card or
@@ -1102,6 +1215,11 @@ function renderBoard(){
       return a.tier.name === DONE_COL || a.bucket === b.bucket || !bucketHasIn(b.bucket, a.tier.name, card);
     },
     onDrop: ({ card, to, after }) => dropTask(card, to, after),
+    onMore: tier => {
+      const key = state.dataset + '\0' + tier;
+      colLimits.set(key, (colLimits.get(key) || COL_PAGE) + COL_PAGE);
+      renderBoard();
+    },
     onAdd: tier => addTask(tier),
     onEdit: tier => openTierEditor(tier),
     onSort: tier => {
@@ -1150,7 +1268,7 @@ function renderFilterChips(){
       id: 'mineChip',
       hidden: noDoc || !state.who || (mineN === 0 && !state.mineFilter),
       on: state.mineFilter,
-      avatarHTML: state.who ? personAvatarHTML(state.who.email, personFullName(state.who.email), 14) : undefined,
+      avatarHTML: state.who ? personAvatarHTML(state.who.email, personFullName(state.who.email), 20) : undefined,
       text: state.mineFilter ? 'Showing ' + mineN + ' mine · show all' : mineN + ' mine',
       title: state.mineFilter
         ? 'Back to the whole list'

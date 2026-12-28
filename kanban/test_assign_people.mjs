@@ -165,7 +165,23 @@ try {
   check('the card shows the person by face only, name in the tooltip',
     anaCard.includes('title="Delegated to Amy S."') && anaCard.includes('aria-label="Delegated to Amy S."') && !anaCard.includes('→'))
   check('with their face', /svg class="person"/.test(anaCard) && />AS<\/text>/.test(anaCard))
-  check('the same colour every time',
+  check('the card, the chip and the sub-task list draw one and the same face', await evalJS(`(() => {
+    const d = document.createElement('div');
+    const same = (svg, email) => { d.innerHTML = personAvatarSvg(email, personFullName(email), 20); return !!svg && svg.outerHTML === d.innerHTML; };
+    const card = Array.from(document.querySelectorAll('#board .tenon-card')).find(c => c.textContent.includes('For Amy'));
+    const chip = document.querySelector('#mineChip .chipface svg');
+    openDrawer(findTaskByKey('ap0002').id);
+    const sub = document.querySelector('#f-subs-host svg.person');
+    const ok = same(card.querySelector('svg.person'), 'amy@example.com') && same(sub, 'amy@example.com') &&
+      (!chip || same(chip, state.who.email));
+    closeDrawer(); return ok; })()`))
+  const ovFace = await evalJS(`(() => { const t = findTaskByKey('ap0001'), was = t.week; t.week = true; state.view = 'overview'; renderView();
+    const chip = [...document.querySelectorAll('.tenon-board [data-slot="item-card"] svg.person')].map(s => s.closest('[data-slot="badge"]'))
+      .find(c => c.title === 'Delegated to Amy S.');
+    const got = chip ? { text: chip.textContent, html: chip.innerHTML } : null;
+    t.week = was; state.view = 'board'; renderView(); return got; })()`)
+  check('an Overview card shows the same face, name on hover, no email', !!ovFace && ovFace.text === 'AS' && />AS<\/text>/.test(ovFace.html), JSON.stringify(ovFace))
+  check('the same face every time',
     await evalJS(`personAvatarSvg('amy@example.com', 'Amy Silva', 16) === personAvatarSvg('AMY@example.com ', 'Amy Silva', 16)`))
   check('a people.md name still shows as written, with no face',
     (await card('For a people.md name')).includes('→ Mia') && !/svg class="person"/.test(await card('For a people.md name')))

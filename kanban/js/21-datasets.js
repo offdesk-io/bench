@@ -228,7 +228,7 @@ function assigneeLabel(to){
 function assigneeAvatarHTML(to, size){
   const v = String(to || '').trim();
   return agentAvatarHTML(v, size) ||
-    (isPersonEmail(v) ? personAvatarHTML(v.toLowerCase(), personFullName(v.toLowerCase()), size) : '');
+    (isPersonEmail(v) ? personAvatarHTML(v.toLowerCase(), personFullName(v.toLowerCase()), 20) : '');
 }
 /* The board's people, for Delegate to. Signed in only, and asked again when
    the list on screen changes, since each board has its own. */

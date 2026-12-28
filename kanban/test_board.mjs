@@ -874,6 +874,70 @@ await evalJS(`(() => {
 await wait(200)
 check('  and the card lands there', await evalJS(`__titles('Done')`) === 'Cd,Hy', await evalJS(`__titles('Done')`))
 
+/* ---- ten cards a column, then Load more ---- */
+
+await evalJS(`(() => {
+  const many = (p, n) => Array.from({ length: n }, (_, i) => '- [ ] ' + p + (i + 1) + ' \`id:' + p + (i + 1) + '\`');
+  load(['# To-do', '', '## 1. People', '', '### To do', ''].concat(many('t', 35), ['', '### Doing', '', '- [ ] Mover', '', '### Done', ''],
+    many('d', 12).map(l => l.replace('[ ]', '[x]') + ' \`done:2026-12-01\`'), ['']).join('\\n'), 'demo.md', {});
+  state.locked = false; state.view = 'board'; state.bucketFilter = new Set(); renderView();
+})()`)
+const cardsIn = tier => evalJS(`document.querySelectorAll('#board [data-tier="${tier}"] .tenon-card').length`)
+const moreIn = tier => evalJS(`document.querySelector('#board [data-tier="${tier}"] .loadmore')?.textContent || ''`)
+const countIn = tier => evalJS(`document.querySelector('#board [data-tier="${tier}"] .tenon-column__count').textContent`)
+check('a long column draws ten cards, keeps its full count and says how many are left',
+  await cardsIn('To do') === 10 && await countIn('To do') === '35' && await moreIn('To do') === 'Load more (25)',
+  [await cardsIn('To do'), await countIn('To do'), await moreIn('To do')].join(' / '))
+check('  Done too', await cardsIn('Done') === 10 && await moreIn('Done') === 'Load more (2)', await moreIn('Done'))
+check('  Load more sits under the last card and above Add task', await evalJS(`(() => {
+  const col = document.querySelector('#board [data-tier="To do"]'), more = col.querySelector('.loadmore');
+  const last = [...col.querySelectorAll('.tenon-card')].pop(), add = col.querySelector('.addbtn');
+  return !!(last.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+    !!(more.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING);
+})()`))
+check('  a short column has no Load more', await moreIn('Doing') === '')
+
+await evalJS(`document.querySelector('#board [data-tier="To do"] .loadmore').click()`)
+await wait(100)
+check('Load more adds ten', await cardsIn('To do') === 20 && await moreIn('To do') === 'Load more (15)', await moreIn('To do'))
+await evalJS(`state.view = 'overview'; renderView(); state.view = 'board'; renderView()`)
+check('  and stays open after a view switch', await cardsIn('To do') === 20)
+
+/* A real drag under the last drawn card: the card lands right after it, above the hidden ones. */
+await evalJS(`(() => {
+  window.__dt = new DataTransfer();
+  const src = __card('Mover');
+  __drag('dragstart', src, 0);
+})()`)
+await wait(100)
+await evalJS(`(() => {
+  const col = document.querySelector('#board [data-tier="To do"]'), last = [...col.querySelectorAll('.tenon-card')].pop();
+  __drag('dragover', last, last.getBoundingClientRect().bottom - 2);
+})()`)
+await wait(150)
+check('the ghost is under the last drawn card', await ghostAt('To do') === 20, String(await ghostAt('To do')))
+await evalJS(`(() => {
+  const col = document.querySelector('#board [data-tier="To do"]'), last = [...col.querySelectorAll('.tenon-card')].pop();
+  const y = last.getBoundingClientRect().bottom - 2;
+  __drag('drop', last, y);
+  __drag('dragend', __card('Mover'), 0);
+})()`)
+await wait(200)
+const order = (await evalJS(`__order('To do')`)).split(',')
+check('  and lands there in the file, the hidden cards after it in their order',
+  order[20] === 'Mover' && order.slice(21).join() === Array.from({ length: 15 }, (_, i) => 't' + (i + 21)).join(), order.join())
+check('  and the column grows to show it', await evalJS(`__titles('To do').split(',').pop()`) === 'Mover' && await cardsIn('To do') === 21)
+
+await evalJS(`addTask('To do', 'Written just now')`)
+check('a card just added is on screen, past the limit', await evalJS(`__titles('To do').split(',').includes('Written just now')`))
+
+await evalJS(`(() => {
+  const col = state.doc.buckets[0].tiers.find(t => t.name === 'Done');
+  openDrawer(col.tasks[11].id);
+})()`)
+check('a card opened by id is drawn behind the drawer', await cardsIn('Done') === 12 && await moreIn('Done') === '')
+await evalJS(`closeDrawer()`)
+
 /* ---- the point of the guard ---- */
 
 /* The tab is unlocked here, so the board tries to save after every move. The
