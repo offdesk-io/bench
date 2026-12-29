@@ -130,6 +130,12 @@ Two rules for every view in `kanban/ui/`:
   out `#lists` wholesale, which would orphan a mounted root.
 - **Orchestration stays in `kanban/js/`.** Fetch, error branch, sort preference,
   anything reading `state.doc` — handed to the component as props.
+- **Design docs.** UI work opens Tenon's `DESIGN.md` and its `docs/ui-rules.md`
+  first (in the `offdesk-io/tenon` repo, and shipped inside the npm package under
+  the same names). Bench differs from Binder: the board's own styles still live in
+  `kanban/board.css`, and unported views keep their `#lists` markup, so the
+  recipes in `DESIGN.md` apply to new views and ports, not retrofitted onto
+  unported markup.
 
 `kanban/ui/test_primitives.mjs` and `test_board.mjs` hold markup parity: change
 what a card shows in `cardModel()` (`09-columns.js`), and how `TaskCard` (React)
