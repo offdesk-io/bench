@@ -15,6 +15,12 @@ Split below into Small (a sitting change, no new data model or view) and Big
 
 ## Small
 
+- ~~**The board can be pinch-zoomed and double-tap-zoomed on a phone, which breaks the layout.** The viewport tag at `kanban/index.html:5` is `width=device-width, initial-scale=1, viewport-fit=cover`, with no scale limit, so the browser is free to zoom the whole page. Adding `maximum-scale=1, user-scalable=no` to that tag blocks it on Android and in most browsers, and `touch-action: manipulation` on `body` in `kanban/board.css` stops the double-tap zoom. iOS Safari ignores `user-scalable=no` for pinch, so blocking that there would take a `gesturestart` listener calling `preventDefault()` in a file under `kanban/js/`. Blocking zoom also takes away a way for low-vision users to read the board, which is worth a decision before it ships. Logged 30 Nov 2026, same change as Binder's `block-mobile-zoom`.~~
+  ~~Build: Sonnet. Id `block-mobile-zoom`.~~
+  ~~Files: `kanban/index.html`, `kanban/board.css`.~~
+  ~~Tests: `scripts/test-board.sh --all`.~~
+  ~~Open: block pinch on iOS with a script too? Default: no, meta tag and `touch-action` only. Keep the Bench and Binder tags identical? Default: yes. Done 30 Dec 2026, branch vibe-bench-dec30 (code landed 18 Dec 2026 in 31ccffe; this commit strikes the entry).~~
+
 - ~~**The drawer of a read-only backup preview shows a Delete task button.** `#drawer.readonly #del{display:none}` at `kanban/board.css:1794` loses to the button's own display class, the same clash that showed Delete on a draft until `#drawer.drafting #del { display: none; }` at `kanban/ui/theme/overview-looks.css:144` was added. QA loaded a backup through `loadBackupPreview()` (`kanban/js/16-backup-preview.js:16`) and `#del` computed to `display:flex` with a box. The same fix, a rule next to the drafting one, covers it, with a check in `test_backups.mjs`.~~
   ~~Build: Sonnet. Id `backup-preview-no-delete`.~~
   ~~Files: `kanban/ui/theme/overview-looks.css`, `kanban/test_backups.mjs`.~~
