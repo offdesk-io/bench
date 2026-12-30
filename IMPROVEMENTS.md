@@ -15,6 +15,12 @@ Split below into Small (a sitting change, no new data model or view) and Big
 
 ## Small
 
+- ~~**The assistant on the board is called "PA", and it is to be called Julia.** The name is on screen in `AGENT_CARDS` (`kanban/js/02-state.js:450`), the Agents page (`kanban/js/27-agents.js:74`, which finds the card by the name `'PA'`), the chat title "The board · PA", the status line, toast and "Apply the PA's changes?" modal in `kanban/js/10-reference-sections.js` (lines 947, 1182, 1631 to 1640), two settings hints in `kanban/js/29-settings.js:69` and the prompt's aria-label in `kanban/ui/FocusPrompt.tsx:104`. Only what a person reads changes: `board-pa`, `pa-changes`, `pa_save.py`, `agents/pa_agent` and the `/pa` skills are keys and paths that saved chats, the server and other repos depend on.~~
+  ~~Build: Sonnet. Id `pa-named-julia`.~~
+  ~~Files: `kanban/js/02-state.js`, `kanban/js/27-agents.js`, `kanban/js/10-reference-sections.js`, `kanban/js/29-settings.js`, `kanban/ui/FocusPrompt.tsx`.~~
+  ~~Tests: `npm run check && npm test && npm run build`, `node kanban/test_agents.mjs`, `node kanban/test_board.mjs`.~~
+  ~~Open: do the internal names change too? Default: no. Does the README say Julia? Default: yes, where it describes what is on screen. Is the local board's PA Julia as well as the shared one? Default: yes, one name everywhere. Done 30 Dec 2026, branch vibe-bench-dec30 (on-screen rename landed 18 Dec 2026 in 32ad73f; this commit finishes the chat preface string and strikes the entry).~~
+
 - ~~**The Meeting agenda cards in the drawer cut off long agendas and cannot be resized.** `.sugg .msg{max-height:116px; overflow-y:auto}` at `kanban/board.css:2760` caps every suggestion card in the drawer side panel at 116px, and `agendaHTML()` (`kanban/js/11-chat-cards.js:285`), called from `agendaSection()` (`kanban/js/19-drawer.js:1096`), puts the dated agenda inside one of them. A weekly meeting agenda with nested topics shows about four lines and scrolls. Adding `resize:vertical` to that rule lets a card be dragged taller, but the same rule covers the message and prompt cards, and a resized height is lost on every re-render of the drawer. The small version resizes every card in the panel; keeping a chosen height per card needs somewhere to store it. Logged 30 Nov 2026 from a screenshot of the 30 Nov agenda.~~
   ~~Build: Sonnet. Id `resizable-agenda-cards`. With `editable-agendas`.~~
   ~~Files: `kanban/board.css`.~~
