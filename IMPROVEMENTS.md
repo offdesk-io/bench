@@ -15,6 +15,18 @@ Split below into Small (a sitting change, no new data model or view) and Big
 
 ## Small
 
+- ~~**Dragging the right end of a timeline bar puts the due date one day later than where it was dropped.** On `origin/main` (5dd0cd6), a bar's right edge is drawn at the end of its due day, so the handle sits one day past `origDue`. The `due` branch of `tlMarkPointerDown()` (`kanban/js/18-timeline.js:548`) sets `newDue` to `day`, the rounded pointer position (`:537`), so a small drag already adds a day. Moving the end by the distance dragged, `origDue + day - beginDay`, as the `move` branch does with `delta`, would fix it. The same branch serves the right handle on a diamond with only a start date, where `origDue` is empty and needs its own case. Older than the timeline start fix of 27 Dec 2026.~~
+  ~~Build: Opus. With `timeline-overdue-start`. Id `timeline-right-end-day`.~~
+  ~~Files: `kanban/js/18-timeline.js`, `kanban/test_timeline.mjs`.~~
+  ~~Tests: `scripts/test-board.sh test_timeline.mjs test_timeline_reorder.mjs`.~~
+  ~~Open: none. Done 30 Dec 2026, branch vibe-bench-dec30.~~
+
+- ~~**A task that is months overdue pulls the timeline's start back to its due date, and today can end up off screen.** On `origin/main` (5dd0cd6), `timelineScale()` (`kanban/js/18-timeline.js:117`) opens two weeks before today, but `reach()` moves the start to three days before any mark that ended earlier, so that no task disappears. `openTimelineAtToday()` (`:741`) scrolls to today only when the start was not moved. The start could stay at two weeks, with an older overdue task shown as a mark at the left edge that keeps its real date in its label.~~
+  ~~Build: Opus. With `timeline-right-end-day`. Id `timeline-overdue-start`.~~
+  ~~Files: `kanban/js/18-timeline.js`, `kanban/ui/TimelineBody.tsx`, `kanban/board.css`, `kanban/test_timeline.mjs`.~~
+  ~~Tests: `scripts/test-board.sh test_timeline.mjs test_timeline_reorder.mjs`.~~
+  ~~Open: hold the start at two weeks, or keep the long range and scroll to today? Default: hold the start and mark older tasks at the left edge. Done 30 Dec 2026, branch vibe-bench-dec30.~~
+
 - **The top bar scrolls away after about one screen on a phone, so the Data menu and the account menu go with it.** `html,body{height:100%}` at `kanban/board.css:34` makes the body exactly one screen tall, and the sticky `header#hdr` can only stick inside its parent, so it unsticks once the page scrolls past that. At 390 wide on `#board`, `window.scrollTo(0,1e6)` leaves the header at top -99 on the Board, -1052 on Overview and -322 on Settings; at 1280 it stays at 0, and Timeline and Matrix, which are short, stay pinned. `origin/main` carries the same rule, so this is not new, but the release notes called the phone bar pinned. `min-height:100%` in place of `height:100%` is the likely fix, and the suites that measure the header's position (`test_phone.mjs`, `test_header_bars.mjs`) need a check at the end of scroll.
   Build: Sonnet. Id `top-bar-pins-on-phone`.
   Files: `kanban/board.css`, `kanban/test_phone.mjs`.

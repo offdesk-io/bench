@@ -106,29 +106,21 @@ function tlSpanOf(steps){
   return lo == null ? null : { start: lo, due: hi };
 }
 
-/* The day range every lane draws against. It opens two weeks before today, so
-   one old start date does not bring months of empty weeks with it, and goes back
-   further only for a mark that would otherwise be out of view altogether: its
-   due, or its start when it has no due, is before that. A bar that started
-   earlier and is still running is cut at the edge (timelineRowModel()). Only
-   what is drawn counts, so a folded task's steps do not move the start. It runs
-   a few days past the last date, and never has fewer weeks after today than a
+/* The day range every lane draws against. It opens two weeks before today and
+   stays there: a mark older than that draws at the left edge instead
+   (timelineRowModel), so one old due date neither brings months of empty
+   weeks with it nor pulls the start back and pushes today off screen. A bar
+   that started earlier and is still running is cut at the edge. It runs a
+   few days past the last date, and never has fewer weeks after today than a
    list with nothing dated. */
 function timelineScale(dated){
-  const floor = addDays(today(), -TL_BACK_DAYS);
-  let min = floor, max = today();
-  const reach = (start, due) => {
-    const end = parseDue(start && due ? laterOf(start, due) : due || start);
-    if (end && end < floor && addDays(end, -3) < min) min = addDays(end, -3);
-  };
+  const min = addDays(today(), -TL_BACK_DAYS);
+  let max = today();
   dated.forEach(row => {
     [row.start, row.due].concat(row.steps.flatMap(s => [s.start, s.due])).forEach(v => {
       const d = parseDue(v);
       if (d && d > max) max = d;
     });
-    if (row.span) reach(row.span.start, row.span.due);
-    else reach(row.start, row.due);
-    if (tlExpanded.has(row.id)) row.steps.forEach(s => reach(s.start, s.due));
   });
   max = addDays(max, 4);
   const back = Math.round((today() - min) / 86400000);
@@ -215,13 +207,19 @@ function timelineRowModel(row, scale, sub){
              dueCls: di ? di.cls : undefined, title: row.title,
              drag: drag ? 'move' : null, handles: drag };
   } else if (s != null) {
-    mark = { kind: 'milestone', start: true, left: s * scale.dayPx, width: scale.dayPx,
+    /* A start older than the scale's start sits at the left edge, its real
+       date kept in the label, rather than pulling the scale back (see
+       timelineScale). */
+    mark = { kind: 'milestone', start: true, left: Math.max(0, s) * scale.dayPx, width: scale.dayPx,
+             edge: s < 0 || undefined,
              title: row.title + ' — starts ' + dueLabel(row.start) + ', no due date yet',
              drag: drag ? 'start' : null, handles: drag };
   } else if (d != null) {
     const di = dueInfo(row.due);
-    mark = { kind: 'milestone', left: d * scale.dayPx, width: scale.dayPx, dueCls: di ? di.cls : undefined,
-             title: row.title, drag: drag ? 'due' : null, handles: drag };
+    mark = { kind: 'milestone', left: Math.max(0, d) * scale.dayPx, width: scale.dayPx, dueCls: di ? di.cls : undefined,
+             edge: d < 0 || undefined,
+             title: row.title + (d < 0 ? ' — due ' + dueLabel(row.due) + ', before the scale' : ''),
+             drag: drag ? 'due' : null, handles: drag };
   } else if (row.span && !sub) {
     const a = tlOffset(scale, row.span.start), z = tlOffset(scale, row.span.due);
     mark = { kind: 'span', left: a * scale.dayPx, width: Math.max(1, z - a + 1) * scale.dayPx,
@@ -229,11 +227,14 @@ function timelineRowModel(row, scale, sub){
   }
   /* A bar or span that began before the scale is cut at the left edge. Its
      dates are untouched, so moving it or its right end keeps the real start;
-     there is no left handle, since the start is not there to grab. */
+     there is no left handle, since the start is not there to grab. One that
+     ends before the scale does too is still a mark at the edge, never
+     narrower than a day. */
   if (mark && mark.kind !== 'milestone' && mark.left < 0) {
     mark.width += mark.left;
     mark.left = 0;
     mark.cut = true;
+    if (mark.width < scale.dayPx) mark.width = scale.dayPx;
   }
   // A step carries no colour of its own (see timelineTasks), and never has.
   return { id: row.id, title: row.title, sub: !!sub, draggable: drag,
@@ -545,7 +546,20 @@ function tlMarkPointerDown(e, id, kind){
     } else if (kind === 'start') {
       newStart = origDue != null ? Math.min(day, origDue) : day;
     } else if (kind === 'due') {
-      newDue = origStart != null ? Math.max(day, origStart) : day;
+      /* The end moves by the distance dragged, the way `move` does with
+         delta, rather than snapping to the day under the pointer: the bar's
+         right edge is drawn at the end of its due day, so the pointer's day
+         is one past where the handle rests, and a small drag used to add a
+         day. The right handle on a diamond with only a start date has no
+         origDue to move, so it takes the pointer's day, held after the start. */
+      if (origDue != null) {
+        newDue = origDue + day - beginDay;
+        if (origStart != null && newDue < origStart) newDue = origStart;
+      } else if (origStart != null) {
+        newDue = Math.max(day, origStart);
+      } else {
+        newDue = day;
+      }
     }
     const endOf = newDue != null ? newDue : newStart;
     const lo = newStart != null ? Math.min(newStart, endOf) : newDue;
@@ -736,8 +750,9 @@ function sectionsMountPoint(){
 let tlOpened = false;   // renderView() clears it on leaving the timeline
 /* On a narrow screen the two weeks before today are wider than the track, so a
    timeline that has just been opened scrolls until today is three days in. Only
-   once per opening, and not when the scale reaches further back for an old mark,
-   which would scroll it out of view again. */
+   once per opening. The scale always opens two weeks before today now (see
+   timelineScale), so there is no older mark reaching further back that would
+   scroll today out of view again. */
 function openTimelineAtToday(scale){
   const scroll = document.querySelector('.tlscroll');
   if (!scroll || !scale || tlOpened) return;
