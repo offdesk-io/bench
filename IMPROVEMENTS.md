@@ -15,6 +15,12 @@ Split below into Small (a sitting change, no new data model or view) and Big
 
 ## Small
 
+- ~~**The Meeting agenda cards in the drawer cut off long agendas and cannot be resized.** `.sugg .msg{max-height:116px; overflow-y:auto}` at `kanban/board.css:2760` caps every suggestion card in the drawer side panel at 116px, and `agendaHTML()` (`kanban/js/11-chat-cards.js:285`), called from `agendaSection()` (`kanban/js/19-drawer.js:1096`), puts the dated agenda inside one of them. A weekly meeting agenda with nested topics shows about four lines and scrolls. Adding `resize:vertical` to that rule lets a card be dragged taller, but the same rule covers the message and prompt cards, and a resized height is lost on every re-render of the drawer. The small version resizes every card in the panel; keeping a chosen height per card needs somewhere to store it. Logged 30 Nov 2026 from a screenshot of the 30 Nov agenda.~~
+  ~~Build: Sonnet. Id `resizable-agenda-cards`. With `editable-agendas`.~~
+  ~~Files: `kanban/board.css`.~~
+  ~~Tests: `scripts/test-board.sh --all`.~~
+  ~~Open: should only the agenda cards resize, or every suggestion card? Default: only agenda cards, with `.sugg .msg.agenda` as the selector. Open: should a dragged height survive a re-render? Default: no, it resets when the drawer redraws. Done 30 Dec 2026, branch vibe-bench-dec30.~~
+
 - ~~**The board can be pinch-zoomed and double-tap-zoomed on a phone, which breaks the layout.** The viewport tag at `kanban/index.html:5` is `width=device-width, initial-scale=1, viewport-fit=cover`, with no scale limit, so the browser is free to zoom the whole page. Adding `maximum-scale=1, user-scalable=no` to that tag blocks it on Android and in most browsers, and `touch-action: manipulation` on `body` in `kanban/board.css` stops the double-tap zoom. iOS Safari ignores `user-scalable=no` for pinch, so blocking that there would take a `gesturestart` listener calling `preventDefault()` in a file under `kanban/js/`. Blocking zoom also takes away a way for low-vision users to read the board, which is worth a decision before it ships. Logged 30 Nov 2026, same change as Binder's `block-mobile-zoom`.~~
   ~~Build: Sonnet. Id `block-mobile-zoom`.~~
   ~~Files: `kanban/index.html`, `kanban/board.css`.~~
