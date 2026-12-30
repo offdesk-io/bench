@@ -144,6 +144,9 @@
 /* A draft is not a task yet, so there is nothing to delete. board.css says the same, but the button's own
    display (.btn, in the components layer) outranks it. */
 #drawer.drafting #del { display: none; }
+/* A read-only preview (a backup, the demo) is not today's list either, so there is nothing to delete from it.
+   Same clash as drafting: board.css's #drawer.readonly #del sits in the legacy layer and loses to .btn's display. */
+#drawer.readonly #del { display: none; }
 
 /* ---- OFFDESK: one sheet, split by hairlines (Binder's theme-offdesk.css) ---- */
 

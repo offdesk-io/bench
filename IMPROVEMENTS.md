@@ -15,6 +15,12 @@ Split below into Small (a sitting change, no new data model or view) and Big
 
 ## Small
 
+- ~~**The drawer of a read-only backup preview shows a Delete task button.** `#drawer.readonly #del{display:none}` at `kanban/board.css:1794` loses to the button's own display class, the same clash that showed Delete on a draft until `#drawer.drafting #del { display: none; }` at `kanban/ui/theme/overview-looks.css:144` was added. QA loaded a backup through `loadBackupPreview()` (`kanban/js/16-backup-preview.js:16`) and `#del` computed to `display:flex` with a box. The same fix, a rule next to the drafting one, covers it, with a check in `test_backups.mjs`.~~
+  ~~Build: Sonnet. Id `backup-preview-no-delete`.~~
+  ~~Files: `kanban/ui/theme/overview-looks.css`, `kanban/test_backups.mjs`.~~
+  ~~Tests: `scripts/test-board.sh test_backups.mjs test_add_draft.mjs`.~~
+  ~~Open: none. Done 30 Dec 2026, branch vibe-bench-dec30.~~
+
 - ~~**Dragging the right end of a timeline bar puts the due date one day later than where it was dropped.** On `origin/main` (5dd0cd6), a bar's right edge is drawn at the end of its due day, so the handle sits one day past `origDue`. The `due` branch of `tlMarkPointerDown()` (`kanban/js/18-timeline.js:548`) sets `newDue` to `day`, the rounded pointer position (`:537`), so a small drag already adds a day. Moving the end by the distance dragged, `origDue + day - beginDay`, as the `move` branch does with `delta`, would fix it. The same branch serves the right handle on a diamond with only a start date, where `origDue` is empty and needs its own case. Older than the timeline start fix of 27 Dec 2026.~~
   ~~Build: Opus. With `timeline-overdue-start`. Id `timeline-right-end-day`.~~
   ~~Files: `kanban/js/18-timeline.js`, `kanban/test_timeline.mjs`.~~
