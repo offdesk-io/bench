@@ -268,6 +268,21 @@ check('the Data menu is out of reach while it is up', await evalJS(`
   $('#dataMenu').classList.contains('hidden')
 `))
 
+/* The drawer the preview opens is read-only, and its Delete task button must
+   not show: #drawer.readonly #del in board.css sits in the legacy layer and
+   loses to the button's own .btn display, so the rule lives beside the
+   drafting one in kanban/ui/theme/overview-looks.css. */
+await evalJS(`openDrawer(state.doc.buckets[0].tiers[0].tasks[0].id)`)
+await new Promise(r => setTimeout(r, 300))
+check('the drawer of a backup preview is read-only', await evalJS(`
+  document.querySelector('#drawer').classList.contains('readonly')
+`))
+check('and its Delete task button is not displayed', await evalJS(`(() => {
+  const del = document.querySelector('#drawer #del');
+  return !!del && getComputedStyle(del).display === 'none';
+})()`))
+await evalJS(`closeDrawer()`)
+
 /* The guards, one by one. Each of these is a writer that has to check the lock
    before doing anything, and each is the sort of thing a refactor quietly
    drops. */

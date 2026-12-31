@@ -64,6 +64,12 @@ async function evalJS (expr) {
   return r.result?.result?.value
 }
 
+/* Dates relative to today, so a fixture stays on the scale however long the
+   suite sits: the scale opens two weeks before today and never reaches further
+   back (timelineScale in 18-timeline.js), so a fixed old date would land off
+   the left edge as an edge mark. */
+const rel = n => { const t = new Date(); t.setDate(t.getDate() + n); return [t.getFullYear(), t.getMonth() + 1, t.getDate()].map(v => String(v).padStart(2, '0')).join('-') }
+
 try {
 // Poll for the page rather than sleeping: a fixed wait fails when the machine is busy.
 for (let i = 0; i < 120 && !(await evalJS(`document.readyState === 'complete' && typeof state !== 'undefined' && !!state.doc`).catch(() => false)); i++) await new Promise(r => setTimeout(r, 250))
@@ -88,8 +94,8 @@ await evalJS(`(() => {
   load([
     '# To-do', '', '## 1. Tasks', '',
     '### To do', '',
-    '- [ ] Dated one \`id:tl0001\` [bucket:: People] [impact:: high] [effort:: S] \`start:2026-09-10\` \`due:2026-09-12\`',
-    '- [ ] Dated two \`id:tl0003\` [bucket:: People] [impact:: low] [effort:: S] \`start:2026-09-15\` \`due:2026-09-17\`',
+    '- [ ] Dated one \`id:tl0001\` [bucket:: People] [impact:: high] [effort:: S] \`start:${rel(5)}\` \`due:${rel(7)}\`',
+    '- [ ] Dated two \`id:tl0003\` [bucket:: People] [impact:: low] [effort:: S] \`start:${rel(10)}\` \`due:${rel(12)}\`',
     // Both kept last so the reorder drag below, worked out against the
     // lane's first two rows, still lands on the two dated ones untouched by
     // either one's arrival. Two undated ones, the second gets clicked on its own row's track.
@@ -199,28 +205,28 @@ check('dragging a row label below the next row reorders the lane',
 {
   const one = await taskDates(ID.one), two = await taskDates(ID.two)
   check('and writes tlrank 0.. in the new order, leaving both dates alone',
-    two.tlrank === 0 && one.tlrank === 1 && one.start === '2026-09-10' && one.due === '2026-09-12' &&
-    two.start === '2026-09-15' && two.due === '2026-09-17', JSON.stringify({ one, two }))
+    two.tlrank === 0 && one.tlrank === 1 && one.start === rel(5) && one.due === rel(7) &&
+    two.start === rel(10) && two.due === rel(12), JSON.stringify({ one, two }))
 }
 
 /* A press on a bar that never moves is a click: it opens the drawer and
    writes nothing. */
 {
-  const s = await offsetOf('2026-09-10')
+  const s = await offsetOf(rel(5))
   const p = await dayX(ID.one, s + 1)
   await mouse('mousePressed', p.x, p.y)
   await mouse('mouseReleased', p.x, p.y)
   await new Promise(r => setTimeout(r, 50))
   const d = await taskDates(ID.one)
   check('a press on a bar without moving opens its drawer and moves nothing',
-    await evalJS(`state.openTask`) === ID.one && d.start === '2026-09-10' && d.due === '2026-09-12',
+    await evalJS(`state.openTask`) === ID.one && d.start === rel(5) && d.due === rel(7),
     JSON.stringify({ open: await evalJS(`state.openTask`), d }))
   await evalJS(`closeDrawer()`)
 }
 
 /* A bar dragged three days right moves start and due together. */
 {
-  const s = await offsetOf('2026-09-10')
+  const s = await offsetOf(rel(5))
   const p = await dayX(ID.one, s + 1)
   check('the press lands on the bar itself', await evalJS(`document.elementFromPoint(${p.x}, ${p.y})?.dataset.tldrag`) === 'move')
   await mouse('mousePressed', p.x, p.y)
@@ -231,10 +237,10 @@ check('dragging a row label below the next row reorders the lane',
   await new Promise(r => setTimeout(r, 50))
   const d = await taskDates(ID.one)
   check('dragging a bar three days right moves both its dates three days',
-    d.start === '2026-09-13' && d.due === '2026-09-15', JSON.stringify(d))
+    d.start === rel(8) && d.due === rel(10), JSON.stringify(d))
   check('and the bar is redrawn at its new place', await evalJS(`(() => {
     const bar = document.querySelector('.tlbar[data-tlrow="${ID.one}"]');
-    return bar && parseInt(bar.style.left) === tlOffset(timelineScale(timelineTasks().dated), '2026-09-13') * TL_DAY_PX;
+    return bar && parseInt(bar.style.left) === tlOffset(timelineScale(timelineTasks().dated), '${rel(8)}') * TL_DAY_PX;
   })()`))
   check('and the release after a real drag does not open the drawer', await evalJS(`state.openTask`) == null, String(await evalJS(`state.openTask`)))
   check('and the popover is gone', await evalJS(`!document.querySelector('.tlpopover.on')`))
@@ -243,7 +249,7 @@ check('dragging a row label below the next row reorders the lane',
 /* The right-hand handle moves only the due date. It sits inside the bar,
    whose own handler must not take the drag over. */
 {
-  const due = await offsetOf('2026-09-15')
+  // The bar now sits at start rel(8), due rel(10), after the move drag above.
   const h = await evalJS(`(() => {
     const el = document.querySelector('.tlbar[data-tlrow="${ID.one}"] .tlhandle-r');
     el.scrollIntoView({ block: 'center', inline: 'nearest' });
@@ -251,9 +257,9 @@ check('dragging a row label below the next row reorders the lane',
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   })()`)
-  // A handle takes the day under the pointer, not a delta from where it was
-  // picked up, so the release point is day (due + 2) itself.
-  const to = await dayX(ID.one, due + 2)
+  // The handle moves by the distance dragged, not to the day under the
+  // pointer, so the release point is two days of distance from the press.
+  const to = { x: h.x + 2 * 28, y: h.y }
   check('the press lands on the right handle', await evalJS(`document.elementFromPoint(${h.x}, ${h.y})?.classList.contains('tlhandle-r')`) === true)
   await mouse('mousePressed', h.x, h.y)
   await mouse('mouseMoved', h.x + 10, h.y)
@@ -261,20 +267,20 @@ check('dragging a row label below the next row reorders the lane',
   await mouse('mouseReleased', to.x, h.y)
   await new Promise(r => setTimeout(r, 50))
   const d = await taskDates(ID.one)
-  check('dragging the right handle two days moves the due date alone',
-    d.start === '2026-09-13' && d.due === '2026-09-17', JSON.stringify(d))
+  check('dragging the right handle two days moves the due date alone, by the distance dragged',
+    d.start === rel(8) && d.due === rel(12), JSON.stringify(d))
 }
 
 /* A click on a row's empty track, clear of its bar, sets the due date to the
    day clicked. */
 {
-  const p = await dayX(ID.two, await offsetOf('2026-09-22'))
+  const p = await dayX(ID.two, await offsetOf(rel(17)))
   check('the click lands on the empty track', await evalJS(`document.elementFromPoint(${p.x}, ${p.y})?.classList.contains('tltrack')`) === true)
   await mouse('mousePressed', p.x, p.y)
   await mouse('mouseReleased', p.x, p.y)
   await new Promise(r => setTimeout(r, 50))
   const d = await taskDates(ID.two)
-  check('clicking the empty track sets the due date to that day', d.start === '2026-09-15' && d.due === '2026-09-22', JSON.stringify(d))
+  check('clicking the empty track sets the due date to that day', d.start === rel(10) && d.due === rel(17), JSON.stringify(d))
   await evalJS(`closeDrawer()`)
 }
 
@@ -329,8 +335,8 @@ check('dragging a row label below the next row reorders the lane',
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   })()`)
-  await evalJS(`(() => { const t = locate('${ID.two}').task; t.due = null; refreshView(); })()`)
-  const s = await offsetOf('2026-09-15')
+  await evalJS(`(() => { const t = locate('${ID.two}').task; t.due = null; t.start = '${rel(-2)}'; refreshView(); })()`)
+  const s = await offsetOf(rel(-2))
   check('a start in the past with no due draws a diamond on its start', await leftOf() === s * 28, String(await leftOf()))
   check('and no bar', await evalJS(`!document.querySelector('.tlbar[data-tlrow="${ID.two}"]')`))
   check('with a handle at each edge', await evalJS(`
@@ -343,7 +349,7 @@ check('dragging a row label below the next row reorders the lane',
   check('a start still to come draws the same diamond on its start', await leftOf() === (await offsetOf(ahead)) * 28,
     JSON.stringify({ left: await leftOf(), want: (await offsetOf(ahead)) * 28 }))
   check('and no bar back to today', await evalJS(`!document.querySelector('.tlbar[data-tlrow="${ID.two}"]')`))
-  await evalJS(`(() => { const t = locate('${ID.two}').task; t.start = '2026-09-15'; refreshView(); })()`)
+  await evalJS(`(() => { const t = locate('${ID.two}').task; t.start = '${rel(-2)}'; refreshView(); })()`)
 
   {
     const p = await centre()
@@ -357,8 +363,8 @@ check('dragging a row label below the next row reorders the lane',
     await new Promise(r => setTimeout(r, 50))
     const d = await taskDates(ID.two)
     check('dragging a start-only diamond two days moves its start and adds no due',
-      d.start === '2026-09-17' && d.due === null, JSON.stringify(d))
-    check('and it settles as a diamond on the new start', await leftOf() === (await offsetOf('2026-09-17')) * 28, String(await leftOf()))
+      d.start === rel(0) && d.due === null, JSON.stringify(d))
+    check('and it settles as a diamond on the new start', await leftOf() === (await offsetOf(rel(0))) * 28, String(await leftOf()))
     check('and the release does not open the drawer', await evalJS(`state.openTask`) == null, String(await evalJS(`state.openTask`)))
   }
 
@@ -369,7 +375,7 @@ check('dragging a row label below the next row reorders the lane',
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   })()`)
-  const sOff = await offsetOf('2026-09-17')
+  const sOff = await offsetOf(rel(0))
   const to = await dayX(ID.two, sOff + 3)
   check('the press lands on the start-only diamond’s right handle', await evalJS(`document.elementFromPoint(${h.x}, ${h.y})?.classList.contains('tlhandle-r')`) === true)
   await mouse('mousePressed', h.x, h.y)
@@ -381,7 +387,7 @@ check('dragging a row label below the next row reorders the lane',
   const d = await taskDates(ID.two)
   const want = await dateAt(sOff + 3)
   check('dragging its right edge sets the due date and keeps its start',
-    d.start === '2026-09-17' && d.due === want, JSON.stringify({ d, want }))
+    d.start === rel(0) && d.due === want, JSON.stringify({ d, want }))
   check('and it is drawn as an ordinary bar', await evalJS(`
     !!document.querySelector('.tlbar[data-tlrow="${ID.two}"]') && !document.querySelector('${startOnly}') && !document.querySelector('.tlghostbar')
   `))
@@ -424,10 +430,10 @@ await evalJS(`(() => {
   load([
     '# To-do', '', '## 1. Tasks', '',
     '### To do', '',
-    '- [ ] Parent \`id:tlpar1\` [bucket:: People] [impact:: high] [effort:: S] \`start:2026-09-10\` \`due:2026-09-20\`',
-    '  - [ ] Own dates \`id:sb0001\` \`start:2026-09-12\` [due:: 2026-09-14]',
+    '- [ ] Parent \`id:tlpar1\` [bucket:: People] [impact:: high] [effort:: S] \`start:${rel(5)}\` \`due:${rel(15)}\`',
+    '  - [ ] Own dates \`id:sb0001\` \`start:${rel(7)}\` [due:: ${rel(9)}]',
     '  - [ ] Inherits \`id:sb0002\`',
-    '  - [ ] No id [due:: 2026-09-16]',
+    '  - [ ] No id [due:: ${rel(11)}]',
     ''
   ].join('\\n'), 'demo.md', {});
   state.view = 'timeline'; renderView();
@@ -453,7 +459,7 @@ await settle(50)
 check('sub-tasks are drawn under their task once opened', await subCount() === 3, await subCount())
 check("one with no date of its own shows the task's due", await evalJS(`(() => {
   const r = timelineTasks().dated[0].steps.find(s => s.id === 'sb0002');
-  return !!r && r.due === '2026-09-20';
+  return !!r && r.due === '${rel(15)}';
 })()`))
 check('one with an id takes drags, one without does not', await evalJS(`
   !!document.querySelector('.tlsub [data-tlrow="sb0001"][data-tldrag]') &&
@@ -478,13 +484,13 @@ check('a sub-task bar is filled with its bucket colour', await evalJS(`(() => {
   await new Promise(r => setTimeout(r, 80))
   const line = await evalJS(`locateSub('sb0001') && readSub(locateSub('sb0001').loc.task, locateSub('sb0001').step.line)`)
   check("dragging a sub-task's bar moves both of its own dates by two days",
-    line && line.start === '2026-09-14' && line.due === '2026-09-16', JSON.stringify(line))
+    line && line.start === rel(9) && line.due === rel(11), JSON.stringify(line))
   const parent = await evalJS(`(() => { const t = allItems().find(i => i.title === 'Parent' && !i.sub).task; return t.start + ' ' + t.due })()`)
-  check("and leaves its task's dates alone", parent === '2026-09-10 2026-09-20', parent)
+  check("and leaves its task's dates alone", parent === rel(5) + ' ' + rel(15), parent)
 }
-await evalJS(`tlTarget('sb0002').write(null, '2026-09-18')`)
+await evalJS(`tlTarget('sb0002').write(null, '${rel(13)}')`)
 check('a drag on an inheriting sub-task writes a due of its own', await evalJS(`
-  readSub(locateSub('sb0002').loc.task, locateSub('sb0002').step.line).due === '2026-09-18'`))
+  readSub(locateSub('sb0002').loc.task, locateSub('sb0002').step.line).due === '${rel(13)}'`))
 await evalJS(`document.querySelector('.tlchevron').click()`)
 await new Promise(r => setTimeout(r, 50))
 check('the chevron folds them away', await evalJS(`document.querySelectorAll('.tlrow.tlsub').length`) === 0)
@@ -500,8 +506,6 @@ await evalJS(`closeDrawer && closeDrawer()`)
    The span runs from the earliest to the latest step date (a step with one
    date gives that one), only while the task has neither date itself. Dragging
    it writes the task's own start and due, both, and never a step. */
-/* Days from today, so the span never falls behind the scale's start. */
-const rel = n => { const t = new Date(); t.setDate(t.getDate() + n); return [t.getFullYear(), t.getMonth() + 1, t.getDate()].map(v => String(v).padStart(2, '0')).join('-') }
 const spanFixture = () => evalJS(`(() => {
   load([
     '# To-do', '', '## 1. Tasks', '',
@@ -561,14 +565,16 @@ await spanFixture()
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   })()`)
-  const to = await dayX(S.span, await offsetOf(rel(20)))
+  // Two days of distance from where the handle was picked up: the far edge
+  // moves two days, to rel(20), not to the day under the pointer.
+  const to = { x: h.x + 2 * 28, y: h.y }
   await mouse('mousePressed', h.x, h.y)
   await mouse('mouseMoved', h.x + 10, h.y)
   await mouse('mouseMoved', to.x, h.y)
   await mouse('mouseReleased', to.x, h.y)
   await new Promise(r => setTimeout(r, 50))
   const d = await taskDates(S.span)
-  check('dragging the right handle writes both dates onto the task, the far edge moved',
+  check('dragging the right handle writes both dates onto the task, the far edge moved by the distance dragged',
     d.start === rel(10) && d.due === rel(20), JSON.stringify(d))
   check('and leaves every sub-task date alone', await stepDates(S.span) === before)
 }
@@ -693,7 +699,8 @@ const drag = async (sel, days) => {
 let got = await drag(`__bar('Long running')`, 2)
 check('moving a cut bar keeps its real start', got[0] === await evalJS(`__day(-88)`) && got[1] === await evalJS(`__day(9)`), JSON.stringify(got))
 got = await drag(`__bar('Long running').querySelector('.tlhandle-r')`, 3)
-check('and its right handle moves the due alone', got[0] === await evalJS(`__day(-88)`) && got[1] > await evalJS(`__day(9)`), JSON.stringify(got))
+check('and its right handle moves the due alone, three days by the distance dragged',
+  got[0] === await evalJS(`__day(-88)`) && got[1] === await evalJS(`__day(12)`), JSON.stringify(got))
 
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
 check('on a narrow screen it opens with today in view', await evalJS(`(() => {
@@ -704,10 +711,19 @@ check('on a narrow screen it opens with today in view', await evalJS(`(() => {
 await send('Emulation.clearDeviceMetricsOverride', {})
 
 await evalJS(`closeDrawer(); tlExpanded.add(__task('With an old step').id); renderView()`)
-check('an open step left behind pulls the start back once it is drawn, a finished one does not',
-  await evalJS(`__from() === __day(-43)`), await evalJS(`__from()`))
+check('an open step left behind does not pull the start back: the scale still opens 14 days before today',
+  await evalJS(`__from() === __day(-14)`), await evalJS(`__from()`))
+check('and the old open step draws as a mark at the left edge, keeping its real date in its label', await evalJS(`(() => {
+  const m = [...document.querySelectorAll('.tlmilestone')].find(m => m.title.includes(dueLabel(__day(-40))));
+  return !!m && parseFloat(m.style.left) === 0 && m.classList.contains('tledge');
+})()`))
 await evalJS(`tlExpanded.clear(); __task('Next month').due = __day(-30); renderView()`)
-check('a task that fell due a month ago is brought into view', await evalJS(`__from() === __day(-33)`), await evalJS(`__from()`))
+check('a task that fell due a month ago does not pull the start back either',
+  await evalJS(`__from() === __day(-14)`), await evalJS(`__from()`))
+check('and it draws as a mark at the left edge, keeping its real due date in its label', await evalJS(`(() => {
+  const m = [...document.querySelectorAll('.tlmilestone')].find(m => m.title.includes(dueLabel(__day(-30))));
+  return !!m && parseFloat(m.style.left) === 0 && m.classList.contains('tledge');
+})()`))
 
 /* ---- the point of the guard ---- */
 

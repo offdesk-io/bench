@@ -940,6 +940,10 @@
   .tlrow:hover .tlmhandle{background:color-mix(in srgb, var(--bc) 35%, transparent); border-radius:var(--tenon-radius-sm)}
   .tlmilestone.over{background:var(--tenon-status-over)}
   .tlmilestone.soon{background:var(--tenon-status-soon)}
+  /* A mark whose date is before the scale's start sits flush at the left edge
+     (timelineRowModel in 18-timeline.js), with its real date in its label —
+     the scale itself does not go back for it. */
+  .tlmilestone.tledge{margin-left:2px}
   .tlsub .tlmilestone{top:7px; width:9px; height:9px; cursor:pointer; margin-left:calc((var(--tldaypx, 28px) - 9px) / 2)}
 
   /* Under the scale — the last thing read rather than a header the eye has to

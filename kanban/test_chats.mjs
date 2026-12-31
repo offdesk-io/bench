@@ -465,7 +465,7 @@ check('sending on a PA window saves unsaved changes first', paTurn.log[0] === 's
 check('  and reloads todo.md once the reply has landed', paTurn.log[paTurn.log.length - 1] === 'reload', JSON.stringify(paTurn.log))
 check('the run is filed under the board’s PA key', paTurn.owner === 'board-pa', paTurn.owner)
 check('the first message is seeded for /pa with the current dataset and asks for the status lines',
-  paTurn.prompt.startsWith('/pa What is due this week?') && paTurn.prompt.includes('PA prompt') &&
+  paTurn.prompt.startsWith('/pa What is due this week?') && paTurn.prompt.includes('Julia prompt') &&
   paTurn.prompt.includes('"doing:') && paTurn.prompt.includes('"done:') &&
   (!paTurn.dataset || paTurn.prompt.includes('data/' + paTurn.dataset + '/todo.md')), paTurn.prompt)
 check('closing a PA window closes it, rather than putting it down as a bar', await evalJS(`(() => {

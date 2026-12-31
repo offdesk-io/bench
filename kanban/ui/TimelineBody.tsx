@@ -46,6 +46,9 @@ export interface TimelineMark {
   handles: boolean
   /** It began before the scale does: cut at the left edge, with no start handle. */
   cut?: boolean
+  /** Its date is before the scale's start: drawn at the left edge, with the
+   *  real date kept in its title, since the scale does not go back for it. */
+  edge?: boolean
 }
 
 export interface TimelineRow {
@@ -137,7 +140,7 @@ function Mark({ row, h }: { row: TimelineRow, h: TimelineHandlers | null }) {
   const dragAttrs = drag ? { 'data-tlrow': row.id, 'data-tldrag': drag, ...down(drag) } : {}
   if (m.kind === 'milestone') {
     const diamond = (
-      <div className={'tlmilestone' + (m.start ? ' tlstartonly' : '') + (m.dueCls ? ' ' + m.dueCls : '')}
+      <div className={'tlmilestone' + (m.start ? ' tlstartonly' : '') + (m.edge ? ' tledge' : '') + (m.dueCls ? ' ' + m.dueCls : '')}
         style={bc(row.color, { left: m.left + 'px' })}
         data-open={row.id} {...dragAttrs} title={m.title} />
     )
